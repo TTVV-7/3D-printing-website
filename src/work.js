@@ -43,11 +43,16 @@ export const work = [
     alt: "Red and white 3D-printed candy-bar keychains with the BONK logo in several sizes",
   },
   {
+    title: "Mascot desk organizers",
+    kind: "Branded small batch",
+    photo: "/work/mascot-desk-organizers.webp",
+    alt: "Eight 3D-printed fox mascots in black hard hats and work gear, each on a black desk organizer with a pen cup and card tray trimmed in yellow",
+  },
+  {
     title: "Drying rack clips",
     kind: "Replacement part",
     photo: "/work/drying-rack-clips.webp",
     alt: "Purple 3D-printed replacement clip installed on a drying rack post, and two new clips beside the cracked white original",
-    wide: true,
   },
   {
     title: "Multi-colour cosplay mask",
