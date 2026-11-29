@@ -97,6 +97,29 @@ export const pricing = {
   ],
 };
 
+// Text and images customers add to an uploaded model in the quote form
+// (src/personalise/). A preview only: I set it up in the slicer. `filaments`
+// are the colours offered for the part and for Colour items; `hex` is how it
+// looks on screen. One part can use at most `maxColours` (the AMS limit), and
+// items smaller than the 0.4 mm nozzle can manage get a warning.
+export const personalise = {
+  filaments: [
+    { key: "black", name: "Black", hex: "#1a1a1a" },
+    { key: "white", name: "White", hex: "#f5f5f4" },
+    { key: "grey", name: "Grey", hex: "#9ca3af" },
+    { key: "red", name: "Red", hex: "#dc2626" },
+    { key: "orange", name: "Orange", hex: "#ff5b1f" },
+    { key: "yellow", name: "Yellow", hex: "#facc15" },
+    { key: "green", name: "Green", hex: "#16a34a" },
+    { key: "blue", name: "Blue", hex: "#2563eb" },
+  ],
+  other: { key: "other", name: "Other (tell me)", hex: "#c4b5fd" },
+  maxColours: 4,
+  minTextMm: 4, // text shorter than this may not print cleanly
+  minDetailMm: 0.8, // two nozzle widths
+  defaultPartColour: "white",
+};
+
 // Instant estimate shown when someone drops an STL or 3MF in the quote form.
 // It's a ballpark only: every request still lands in the admin panel for you
 // to review and price. DRAFT numbers -- tune them against a few real slices.
