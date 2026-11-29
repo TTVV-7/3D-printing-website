@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, AlertCircle, Calculator, Copy } from "lucide-react";
+import { Loader2, AlertCircle, Calculator, Copy, Type } from "lucide-react";
 import { clsx } from "clsx";
 import { estimate as cfg } from "../../site.config.js";
 
@@ -66,7 +66,7 @@ const fmtMoney = (n) => `$${Math.round(n)}`;
 
 // The spinning model. Mounts three.js once, then swaps in whichever part is
 // selected. If WebGL isn't available the box simply has no preview.
-function Preview({ part }) {
+function Preview({ part, children }) {
   const canvasRef = useRef(null);
   const stage = useRef(null);
   const [ready, setReady] = useState(false);
@@ -113,7 +113,45 @@ function Preview({ part }) {
       {ready && part && (
         <span className="pointer-events-none absolute bottom-2 right-3 text-[11px] text-ink/35">Drag to rotate</span>
       )}
+      {ready && part && children}
     </div>
+  );
+}
+
+// Opens the personalise editor (src/personalise/), loaded on first use.
+function PersonaliseButton({ part, value, onChange }) {
+  const [Editor, setEditor] = useState(null);
+  const [open, setOpen] = useState(false);
+  const count = value?.items?.filter((it) => it.type !== "text" || it.text.trim()).length ?? 0;
+  async function start() {
+    if (!Editor) {
+      const mod = await import("../personalise/Editor.jsx");
+      setEditor(() => mod.default);
+    }
+    setOpen(true);
+  }
+  return (
+    <>
+      <button
+        type="button"
+        onClick={start}
+        className="absolute left-2 top-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-ink shadow ring-1 ring-ink/10 hover:ring-flame"
+      >
+        <Type size={13} className="text-flame" />
+        {count ? `Edit text and images (${count})` : "Add text or image"}
+      </button>
+      {open && Editor && (
+        <Editor
+          part={part}
+          value={value}
+          onClose={() => setOpen(false)}
+          onDone={(v) => {
+            onChange(v);
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -181,7 +219,7 @@ function PartRow({ part, onToggleInches, selected, onSelect }) {
 // goes through the normal review and the customer gets a firm quote by email.
 // `children` are the material / quality / quantity fields, shown inside the box
 // so changing them visibly moves the price. `onQuantity` sets the quantity.
-export function InstantEstimate({ estimate, material, quality, onQuantity, children }) {
+export function InstantEstimate({ estimate, material, quality, onQuantity, personalise, onPersonalise, children }) {
   const { parts, order, toggleInches } = estimate;
   const [selectedKey, setSelectedKey] = useState(null);
   if (!parts.length) return null;
@@ -201,7 +239,13 @@ export function InstantEstimate({ estimate, material, quality, onQuantity, child
       </p>
 
       <div className="mt-3">
-        {viewable.length > 0 && <Preview part={shown} />}
+        {viewable.length > 0 && (
+          <Preview part={shown}>
+            {onPersonalise && (
+              <PersonaliseButton key={shown.key} part={shown} value={personalise?.[shown.key]} onChange={(v) => onPersonalise(shown.key, v)} />
+            )}
+          </Preview>
+        )}
         <ul className="space-y-2.5">
           {parts.map((p) => (
             <PartRow

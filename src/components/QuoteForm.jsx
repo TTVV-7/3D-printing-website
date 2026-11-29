@@ -124,6 +124,8 @@ export function QuoteForm({
     return () => window.removeEventListener("quote:prefill", take);
   }, []);
   const [files, setFiles] = useState([]);
+  // Text and images added to each model, by part key (src/personalise/).
+  const [personalise, setPersonalise] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [progress, setProgress] = useState(null);
   const [submitted, setSubmitted] = useState(null);
@@ -299,6 +301,7 @@ export function QuoteForm({
       setSubmitted(entry);
       setForm(EMPTY);
       setFiles([]);
+      setPersonalise({});
       turnstile.reset();
     } catch (err) {
       setError(err.message || "Something went wrong. Please try again.");
@@ -342,6 +345,8 @@ export function QuoteForm({
         material={form.material}
         quality={form.quality}
         onQuantity={(q) => setForm((f) => ({ ...f, quantity: String(q) }))}
+        personalise={personalise}
+        onPersonalise={(key, v) => setPersonalise((p) => ({ ...p, [key]: v }))}
       >
         {printOptions}
       </InstantEstimate>
