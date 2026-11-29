@@ -59,6 +59,27 @@ function nearby(geometry, centre, radius) {
   return g;
 }
 
+// Emboss artwork: the shape in white over a soft dark rim offset down and
+// right, so a raised item reads as raised even in the part's own colour.
+// Cached per artwork canvas.
+const embossCache = new WeakMap();
+function embossed(art) {
+  if (embossCache.has(art)) return embossCache.get(art);
+  const o = Math.max(2, Math.round(Math.max(art.width, art.height) * 0.025));
+  const c = document.createElement("canvas");
+  c.width = art.width + o;
+  c.height = art.height + o;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(art, o, o);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = "rgba(40, 40, 40, 0.85)";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.drawImage(art, 0, 0);
+  embossCache.set(art, c);
+  return c;
+}
+
 const SNAP_VIEWS = [
   new Vector3(-1, 0.6, 1), // front left
   new Vector3(1, 0.6, 1), // front right
@@ -172,17 +193,18 @@ export function mountEditor(canvas, { geometries, scale = 1, size = null, onPlac
     target.matrixAutoUpdate = false;
     const geometry = new DecalGeometry(target, p, helper.rotation, new Vector3(w, h, d));
     near.dispose();
-    if (!entry.texture || entry.texture.image !== art.canvas) {
+    const emboss = item.finish === "emboss";
+    const image = emboss ? embossed(art.canvas) : art.canvas;
+    if (!entry.texture || entry.texture.image !== image) {
       entry.texture?.dispose();
-      entry.texture = new CanvasTexture(art.canvas);
+      entry.texture = new CanvasTexture(image);
       entry.texture.colorSpace = SRGBColorSpace;
       entry.texture.anisotropy = 4;
     }
-    const emboss = item.finish === "emboss";
     // Emboss: the part's own colour, a touch lighter, with bump shading at
     // the edges so it reads as raised. Colour: flat in its filament colour.
     const dark = new Color(partHex).getHSL({}).l < 0.25;
-    const colour = emboss ? new Color(partHex).offsetHSL(0, 0, dark ? 0.15 : -0.22) : new Color(entry.hex);
+    const colour = emboss ? new Color(partHex).offsetHSL(0, 0, dark ? 0.1 : -0.04) : new Color(entry.hex);
     const material = new MeshStandardMaterial({
       map: entry.texture, color: colour, transparent: true, alphaTest: 0.4, depthWrite: false,
       roughness: emboss ? 0.45 : 0.7, metalness: 0,
