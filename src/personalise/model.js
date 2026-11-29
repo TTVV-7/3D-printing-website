@@ -74,3 +74,20 @@ export function summaryLines(fileName, partColour, items, cfg) {
     }),
   ];
 }
+
+// Models to send personalisation for: still attached, with something on them.
+// `personalise` is {[partKey]: {partColour, items, art}}.
+export function personaliseForFiles(files, parts, personalise) {
+  return parts
+    .filter((part) => files.includes(part.file))
+    .map((part) => ({ file: part.file, part, value: personalise[part.key] }))
+    .filter(({ value }) => value?.items?.some((it) => !isEmpty(it)));
+}
+
+// Does this uploaded file leave the instant estimate incomplete? Personalise
+// snapshots and artwork never do; photos don't; models do only if unreadable.
+export function needsHandPricing(file, imageExtensions) {
+  if (file.kind === "personalise") return false;
+  if (file.estimate) return Boolean(file.estimate.error);
+  return !imageExtensions.some((x) => file.name.toLowerCase().endsWith(x));
+}

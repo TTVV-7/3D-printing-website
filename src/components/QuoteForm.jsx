@@ -8,7 +8,9 @@ import { QuoteGolem } from "./QuoteGolem.jsx";
 import { track } from "@vercel/analytics";
 import { printRequests as api } from "../lib/api.js";
 import { NOT_VERIFIED, turnstileHeaders, useTurnstile } from "../lib/turnstile.js";
-import { site, estimate as estimateConfig } from "../../site.config.js";
+import { site, estimate as estimateConfig, personalise as personaliseConfig } from "../../site.config.js";
+import { personaliseForFiles, summaryLines, isEmpty, needsHandPricing } from "../personalise/model.js";
+import { modelScale } from "../personalise/units.js";
 
 const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".heic"];
 
@@ -230,7 +232,48 @@ export function QuoteForm({
         }
       }
     }
-    const thumbnailUrl = uploaded.find((f) => f.previewUrl)?.previewUrl ?? null;
+    // Text and images added to models: snapshots, the original pictures and a
+    // line per item for me to redo in the slicer. Best effort: a failed
+    // upload here never stops the request.
+    const personaliseNotes = [];
+    let personaliseThumb = null;
+    const toPersonalise = personaliseForFiles(files, estimate.parts.filter((p) => p.status === "ok"), personalise);
+    if (toPersonalise.length) {
+      const { renderSnapshots } = await import("../personalise/EditorScene.js").catch(() => ({ renderSnapshots: null }));
+      const { uploadPresigned } = await import("@vercel/blob/client");
+      const hexOf = (key) => [...personaliseConfig.filaments, personaliseConfig.other].find((f) => f.key === key)?.hex ?? "#9ca3af";
+      const put = async (name, blob) => {
+        const res = await uploadPresigned(`requests/${id}/${name}`, blob, { access: "private", handleUploadUrl: "/api/quote-upload" });
+        const url = `${location.origin}/api/sticker-file?p=${encodeURIComponent(res.pathname)}`;
+        uploaded.push({ name, size: blob.size, url, kind: "personalise" });
+        return url;
+      };
+      for (const [i, { file, part, value }] of toPersonalise.entries()) {
+        personaliseNotes.push(summaryLines(file.name, value.partColour, value.items, personaliseConfig).join("\n"));
+        setProgress(`Saving your text and images on ${file.name}`);
+        const real = value.items.filter((it) => !isEmpty(it));
+        try {
+          const shots = renderSnapshots?.(part.geometries, modelScale(part.inches), hexOf(value.partColour),
+            real.map((item) => ({ item, art: value.art[item.id], hex: hexOf(item.colour) }))) ?? [];
+          for (const [n, png] of shots.entries()) {
+            const url = await put(`personalise-${i + 1}-${n + 1}.png`, await (await fetch(png)).blob());
+            personaliseThumb ??= url;
+          }
+        } catch (err) {
+          console.warn("personalise snapshots skipped:", err);
+        }
+        for (const item of real) {
+          const original = value.art[item.id]?.file;
+          if (!original) continue;
+          try {
+            await put(`personalise-${i + 1}-${original.name}`, original);
+          } catch (err) {
+            console.warn("personalise image skipped:", err);
+          }
+        }
+      }
+    }
+    const thumbnailUrl = personaliseThumb ?? uploaded.find((f) => f.previewUrl)?.previewUrl ?? null;
 
     setProgress(null);
 
@@ -248,7 +291,7 @@ export function QuoteForm({
       email: form.email.trim(),
       // How it gets to them, in the details too, so it shows wherever the
       // request does (the store backend keeps only the fields it knows).
-      details: `${form.details.trim()}\n\nDelivery: ${delivery.summary}`,
+      details: [form.details.trim(), ...personaliseNotes, `Delivery: ${delivery.summary}`].filter(Boolean).join("\n\n"),
       url: form.url.trim() || null,
       material: form.material || null,
       quality: form.quality || null,
@@ -272,7 +315,7 @@ export function QuoteForm({
             // Some of what was sent still needs pricing by hand.
             partial:
               Boolean(form.url.trim()) ||
-              uploaded.some((f) => (f.estimate ? f.estimate.error : !IMAGE_EXTENSIONS.some((x) => f.name.toLowerCase().endsWith(x)))),
+              uploaded.some((f) => needsHandPricing(f, IMAGE_EXTENSIONS)),
           }
         : null,
       shipping: deliveryEntry(delivery),

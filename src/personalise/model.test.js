@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { personalise as cfg } from "../../site.config.js";
 import {
   newTextItem, newImageItem, isEmpty, coloursUsed, canUseColour, sizeWarning, faceLabel, summaryLines,
+  personaliseForFiles, needsHandPricing,
 } from "./model.js";
 
 const text = (id, over = {}) => ({ ...newTextItem(id), text: "Hi", aspect: 0.3, thinnest: 0.05, ...over });
@@ -62,4 +63,30 @@ test("summaryLines describes image items in their colour, and unplaced items", (
 test("empty text items are left out entirely", () => {
   assert.equal(isEmpty(newTextItem("x")), true);
   assert.deepEqual(summaryLines("a.stl", "white", [newTextItem("x")], cfg), []);
+});
+
+test("personaliseForFiles keeps only models still attached that have real items", () => {
+  const kept = { name: "a.stl" }, gone = { name: "b.stl" }, blank = { name: "c.stl" };
+  const parts = [
+    { key: "a", file: kept },
+    { key: "b", file: gone },
+    { key: "c", file: blank },
+  ];
+  const value = (items) => ({ partColour: "white", items, art: {} });
+  const out = personaliseForFiles([kept, blank], parts, {
+    a: value([text("1", { text: "Hi" })]),
+    b: value([text("2", { text: "Hi" })]),
+    c: value([newTextItem("3")]),
+  });
+  assert.deepEqual(out.map((e) => e.part.key), ["a"]);
+  assert.equal(out[0].file, kept);
+});
+
+test("needsHandPricing ignores personalise attachments", () => {
+  const IMAGES = [".jpg", ".png"];
+  assert.equal(needsHandPricing({ name: "logo.svg", kind: "personalise" }, IMAGES), false);
+  assert.equal(needsHandPricing({ name: "logo.svg" }, IMAGES), true);
+  assert.equal(needsHandPricing({ name: "photo.png" }, IMAGES), false);
+  assert.equal(needsHandPricing({ name: "a.stl", estimate: { price: [1, 2] } }, IMAGES), false);
+  assert.equal(needsHandPricing({ name: "a.stl", estimate: { error: "x" } }, IMAGES), true);
 });
