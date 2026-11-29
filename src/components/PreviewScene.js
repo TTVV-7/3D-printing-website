@@ -6,6 +6,38 @@ import {
   SRGBColorSpace, Box3, Group, DirectionalLight, Mesh, MeshStandardMaterial, Sphere, Vector3,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { mergeParts, decalGeometry, decalImage, decalTexture, decalMaterial } from "../personalise/decals.js";
+
+const ORANGE = 0xff5b1f;
+
+// The customer's text and images on the part (src/personalise/), added to
+// `group` (which holds the part in file coordinates). `decoration` is
+// {partHex, scale, entries: [{item, art, hex}]}. Returns the meshes added.
+function addDecals(group, geometries, decoration) {
+  if (!decoration?.entries.length) return [];
+  const merged = mergeParts(geometries);
+  const meshes = [];
+  for (const { item, art, hex } of decoration.entries) {
+    if (!art || art.empty) continue;
+    const geometry = decalGeometry(merged, item, decoration.scale);
+    if (!geometry) continue;
+    const mesh = new Mesh(geometry, decalMaterial(item, decalTexture(decalImage(item, art)), hex, decoration.partHex));
+    mesh.renderOrder = 1;
+    group.add(mesh);
+    meshes.push(mesh);
+  }
+  merged.dispose();
+  return meshes;
+}
+
+function disposeDecals(meshes) {
+  for (const m of meshes) {
+    m.parent?.remove(m);
+    m.geometry.dispose();
+    m.material.map?.dispose();
+    m.material.dispose();
+  }
+}
 
 // Looks down on the part a little so the top face catches the light.
 const TILT = 0.35;
@@ -26,7 +58,7 @@ export function mountPreview(canvas, { reducedMotion }) {
 
   // Flat shading: STL normals are often missing or wrong, and faceted reads
   // as "printed part" anyway. Hot-end orange to match the page.
-  const material = new MeshStandardMaterial({ color: 0xff5b1f, roughness: 0.55, metalness: 0, flatShading: true });
+  const material = new MeshStandardMaterial({ color: ORANGE, roughness: 0.55, metalness: 0, flatShading: true });
 
   const camera = new PerspectiveCamera(30, 1, 1, 10000);
   const pivot = new Group();
@@ -58,10 +90,15 @@ export function mountPreview(canvas, { reducedMotion }) {
 
   // `geometries` come straight from measureFile; they're owned by the caller
   // and reused when the customer switches back, so they aren't disposed here.
-  function show(geometries) {
+  // `decoration`: the customer's text and images, if any (see addDecals).
+  let decals = [];
+  function show(geometries, decoration = null) {
     if (current) pivot.remove(current);
+    disposeDecals(decals);
     current = new Group();
     for (const g of geometries) current.add(new Mesh(g, material));
+    material.color.set(decoration?.partHex ?? ORANGE);
+    decals = addDecals(current, geometries, decoration);
     // Print files are Z-up; three.js is Y-up.
     current.rotation.x = -Math.PI / 2;
     current.updateMatrixWorld(true);
@@ -156,6 +193,7 @@ export function mountPreview(canvas, { reducedMotion }) {
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
+      disposeDecals(decals);
       material.dispose();
       envMap.dispose();
       pmrem.dispose();

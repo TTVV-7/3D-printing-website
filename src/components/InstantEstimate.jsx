@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, AlertCircle, Calculator, Copy, Type } from "lucide-react";
 import { clsx } from "clsx";
-import { estimate as cfg } from "../../site.config.js";
+import { estimate as cfg, personalise as personaliseCfg } from "../../site.config.js";
 
 const MESH_EXTENSIONS = [".stl", ".3mf"];
 const INCH = 25.4;
@@ -66,7 +66,26 @@ const fmtMoney = (n) => `$${Math.round(n)}`;
 
 // The spinning model. Mounts three.js once, then swaps in whichever part is
 // selected. If WebGL isn't available the box simply has no preview.
-function Preview({ part, children }) {
+// What the preview draws of the customer's text and images on `part`.
+function decorationOf(part, value) {
+  const items = value?.items?.filter((it) => it.type !== "text" || it.text.trim()) ?? [];
+  if (!items.length) return null;
+  const hexOf = (key) => [...personaliseCfg.filaments, personaliseCfg.other].find((f) => f.key === key)?.hex ?? "#9ca3af";
+  return {
+    partHex: hexOf(value.partColour),
+    scale: part.inches ? 25.4 : 1,
+    entries: items.map((item) => ({ item, art: value.art[item.id], hex: hexOf(item.colour) })),
+  };
+}
+
+function Preview({ part, personalised, children }) {
+  // Rebuilt only when the model or its text and images change, not on every
+  // keystroke in the form.
+  const decoration = useMemo(
+    () => (part ? decorationOf(part, personalised) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [part?.key, part?.geometries, part?.inches, personalised],
+  );
   const canvasRef = useRef(null);
   const stage = useRef(null);
   const [ready, setReady] = useState(false);
@@ -96,8 +115,8 @@ function Preview({ part, children }) {
   }, []);
 
   useEffect(() => {
-    if (ready && part) stage.current.show(part.geometries);
-  }, [ready, part?.key, part?.geometries]);
+    if (ready && part) stage.current.show(part.geometries, decoration);
+  }, [ready, part?.key, part?.geometries, decoration]);
 
   if (failed) return null;
   return (
@@ -240,7 +259,7 @@ export function InstantEstimate({ estimate, material, quality, onQuantity, perso
 
       <div className="mt-3">
         {viewable.length > 0 && (
-          <Preview part={shown}>
+          <Preview part={shown} personalised={personalise?.[shown.key]}>
             {onPersonalise && (
               <PersonaliseButton key={shown.key} part={shown} value={personalise?.[shown.key]} onChange={(v) => onPersonalise(shown.key, v)} />
             )}
