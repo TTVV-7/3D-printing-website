@@ -45,7 +45,7 @@ function Swatches({ value, onPick, isAllowed = () => true, label }) {
   );
 }
 
-export default function Editor({ part, value, onDone, onClose }) {
+export default function Editor({ part, value, onDone }) {
   const canvasRef = useRef(null);
   const stage = useRef(null);
   const fileInput = useRef(null);
@@ -92,9 +92,14 @@ export default function Editor({ part, value, onDone, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Escape and the close buttons keep what's been done (same as Done), so
+  // nothing is lost by closing; Remove is how to take items off.
+  const latest = useRef(null);
+  latest.current = () => onDone({ partColour, items, art });
+  const close = () => latest.current();
   // Close on Escape; keep the page behind from scrolling.
   useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
+    const onKey = (e) => e.key === "Escape" && latest.current();
     window.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -102,7 +107,7 @@ export default function Editor({ part, value, onDone, onClose }) {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
     };
-  }, [onClose]);
+  }, []);
 
   // Text artwork follows the text and font (once the fonts have loaded).
   useEffect(() => {
@@ -181,7 +186,7 @@ export default function Editor({ part, value, onDone, onClose }) {
               <Loader2 size={13} className="animate-spin" /> {busy}
             </p>
           )}
-          <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 rounded-full bg-white p-1.5 shadow ring-1 ring-ink/10 lg:hidden">
+          <button type="button" onClick={close} aria-label="Close" className="absolute right-3 top-3 rounded-full bg-white p-1.5 shadow ring-1 ring-ink/10 lg:hidden">
             <X size={18} />
           </button>
         </div>
@@ -189,7 +194,7 @@ export default function Editor({ part, value, onDone, onClose }) {
         <div className="flex min-h-0 flex-1 flex-col border-t border-ink/10 lg:w-96 lg:flex-none lg:border-l lg:border-t-0">
           <div className="flex items-center justify-between px-4 pt-4">
             <h2 className="font-display text-lg font-semibold">Add text or image</h2>
-            <button type="button" onClick={onClose} aria-label="Close" className="hidden rounded-full p-1 hover:bg-ink/5 lg:block">
+            <button type="button" onClick={close} aria-label="Close" className="hidden rounded-full p-1 hover:bg-ink/5 lg:block">
               <X size={18} />
             </button>
           </div>

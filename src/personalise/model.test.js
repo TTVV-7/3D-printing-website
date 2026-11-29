@@ -90,3 +90,13 @@ test("needsHandPricing ignores personalise attachments", () => {
   assert.equal(needsHandPricing({ name: "a.stl", estimate: { price: [1, 2] } }, IMAGES), false);
   assert.equal(needsHandPricing({ name: "a.stl", estimate: { error: "x" } }, IMAGES), true);
 });
+
+import { withTimeout } from "./model.js";
+
+test("withTimeout settles when the promise hangs", async () => {
+  const hang = new Promise(() => {});
+  const t0 = Date.now();
+  assert.equal(await withTimeout(hang, 50, "late"), "late");
+  assert.ok(Date.now() - t0 < 500);
+  assert.equal(await withTimeout(Promise.resolve("ok"), 50, "late"), "ok");
+});

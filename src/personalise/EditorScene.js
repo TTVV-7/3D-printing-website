@@ -11,7 +11,7 @@ import {
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
-import { decalSize } from "./units.js";
+import { decalSize, facingTriangles } from "./units.js";
 
 // Above this many triangles, decals are cut from just the nearby ones.
 const NEARBY_FROM = 50000;
@@ -157,15 +157,21 @@ export function mountEditor(canvas, { geometries, scale = 1, size = null, onPlac
     helper.lookAt(p.clone().add(n));
     helper.rotateZ((-item.rotationDeg * Math.PI) / 180);
     const [w, h, d] = decalSize(item, scale);
-    let target = part;
-    if (merged.getAttribute("position").count / 3 > NEARBY_FROM) {
-      const local = p.clone().applyMatrix4(toFile);
-      target = new Mesh(nearby(merged, local, Math.hypot(w, h, d)), partMaterial);
-      target.matrixWorld.copy(part.matrixWorld);
-      target.matrixAutoUpdate = false;
-    }
+    // Project only onto faces turned toward the item (and, on big parts,
+    // only nearby ones), so it never shows through on the far side.
+    const source = merged.getAttribute("position").count / 3 > NEARBY_FROM
+      ? nearby(merged, p.clone().applyMatrix4(toFile), Math.hypot(w, h, d))
+      : merged;
+    const facing = facingTriangles(source.getAttribute("position").array, source.getAttribute("normal").array, item.normal, 0.2);
+    if (source !== merged) source.dispose();
+    const near = new BufferGeometry();
+    near.setAttribute("position", new Float32BufferAttribute(facing.positions, 3));
+    near.setAttribute("normal", new Float32BufferAttribute(facing.normals, 3));
+    const target = new Mesh(near, partMaterial);
+    target.matrixWorld.copy(part.matrixWorld);
+    target.matrixAutoUpdate = false;
     const geometry = new DecalGeometry(target, p, helper.rotation, new Vector3(w, h, d));
-    if (target !== part) target.geometry.dispose();
+    near.dispose();
     if (!entry.texture || entry.texture.image !== art.canvas) {
       entry.texture?.dispose();
       entry.texture = new CanvasTexture(art.canvas);

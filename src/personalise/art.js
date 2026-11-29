@@ -3,6 +3,7 @@
 // into one-colour silhouettes.
 import { FONTS } from "../stickers/fonts.js";
 import { toSilhouette, bounds, thinnest } from "./mask.js";
+import { withTimeout } from "./model.js";
 
 const MAX_SIDE = 1024;
 
@@ -19,6 +20,9 @@ export function ensureFonts() {
       link.onload = resolve;
       link.onerror = resolve; // falls back to the browser's own fonts
     }).then(() => Promise.all(FONTS.map((f) => document.fonts.load(`${f.weight} 40px "${f.family}"`).catch(() => {}))));
+    // A stalled font request shouldn't keep text from showing: after 4 s the
+    // browser's own fonts stand in until the real ones arrive.
+    fontsLoading = withTimeout(fontsLoading, 4000);
   }
   return fontsLoading;
 }

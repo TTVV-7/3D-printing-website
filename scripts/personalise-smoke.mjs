@@ -122,7 +122,9 @@ async function run(viewport, label) {
     await dialog.getByRole("button", { name: "Remove" }).click();
   }
 
-  await dialog.getByRole("button", { name: "Done" }).click();
+  // Closing with Escape keeps the edits, same as Done.
+  if (label === "desktop") await page.keyboard.press("Escape");
+  else await dialog.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: /Edit text and images \(2\)/ }).waitFor();
 
   // The cookie banner stayed up the whole time (the editor must sit above it);

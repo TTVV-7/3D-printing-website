@@ -91,3 +91,12 @@ export function needsHandPricing(file, imageExtensions) {
   if (file.estimate) return Boolean(file.estimate.error);
   return !imageExtensions.some((x) => file.name.toLowerCase().endsWith(x));
 }
+
+// `promise`, or `fallback` once `ms` have passed without it settling.
+export function withTimeout(promise, ms, fallback) {
+  let timer;
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    new Promise((resolve) => (timer = setTimeout(() => resolve(fallback), ms))),
+  ]);
+}
