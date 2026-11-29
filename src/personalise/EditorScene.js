@@ -176,7 +176,7 @@ export function mountEditor(canvas, { geometries, scale = 1, size = null, onPlac
     // Emboss: the part's own colour, a touch lighter, with bump shading at
     // the edges so it reads as raised. Colour: flat in its filament colour.
     const dark = new Color(partHex).getHSL({}).l < 0.25;
-    const colour = emboss ? new Color(partHex).offsetHSL(0, 0, dark ? 0.12 : -0.12) : new Color(entry.hex);
+    const colour = emboss ? new Color(partHex).offsetHSL(0, 0, dark ? 0.15 : -0.22) : new Color(entry.hex);
     const material = new MeshStandardMaterial({
       map: entry.texture, color: colour, transparent: true, alphaTest: 0.4, depthWrite: false,
       roughness: emboss ? 0.45 : 0.7, metalness: 0,
