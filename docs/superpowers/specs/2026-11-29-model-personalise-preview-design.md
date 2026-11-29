@@ -71,10 +71,34 @@ section around this tool, (3) re-curate the /models page. Neither is in scope.
   - each original image file the customer added;
   - a plain-text summary appended to `details`, one line per item, e.g.
     `Personalise model.stl: text "Freddie" (Pacifico), embossed, ~40 mm wide,
-    rotated 0°, front` and `image logo.png, colour #1a1a1a, ~25 mm wide, top`;
+    rotated 0°, front` and `image logo.png, colour Black, ~25 mm wide, top`;
   - the same as structured data on the file entry (`item.personalise = [...]`)
     with the surface point, normal, size and rotation, so a future tool could
     use it. The store backend ignores fields it doesn't know.
+
+## Decided after review
+
+- **Pictures become a one-colour silhouette.** Every image item (logo or photo)
+  is reduced to one colour: background removed (reuse the sticker maker's
+  background removal, `src/stickers/cutout.js`, for photos; keep existing
+  transparency for PNG/SVG logos), then thresholded. Both Emboss and Colour
+  apply to it like text.
+- **Colours come from Thomas's filament list**, a short editable list in
+  `site.config.js` (start: black, white, grey, red, orange, yellow, green,
+  blue), plus "Other (tell me)". The part colour and Colour items use it, and
+  the chosen colours are a real instruction, written into the summary.
+- **At most 4 colours per part** (the part plus distinct Colour-item colours;
+  Emboss items use the part colour). Picking a 5th colour is blocked with a
+  short note.
+- **0.4 mm nozzle limits.** Warn (don't block) when an item is too small to
+  print cleanly: text shorter than about 4 mm, or strokes / image details
+  thinner than about 0.8 mm (two nozzle widths) at the chosen size. The
+  thresholds live in `site.config.js`.
+- **Attachments:** snapshots and the customer's original images go into
+  `entry.files` like any other file, so they show on the admin card and in
+  emails. They're tagged (`kind: "personalise"`) and excluded from the
+  "needs pricing by hand" (`estimate.partial`) check. *(Builder's call,
+  settled by Claude.)*
 
 ## Constraints
 
