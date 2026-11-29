@@ -167,7 +167,7 @@ export default function Editor({ part, value, onDone, onClose }) {
   const placingHint = useMemo(() => (current && !current.point ? "Tap the model where it should go" : null), [current]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-ink/60 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Add text or image">
+    <div className="fixed inset-0 z-[60] flex items-stretch justify-center bg-ink/60 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Add text or image">
       <div className="flex h-full w-full flex-col overflow-hidden bg-white sm:h-[min(44rem,100%)] sm:max-w-5xl sm:rounded-2xl lg:flex-row">
         <div className="relative h-[45vh] flex-none bg-white lg:h-auto lg:flex-1">
           <canvas ref={canvasRef} className="h-full w-full touch-none" aria-label={`3D preview of ${part.file.name}`} />

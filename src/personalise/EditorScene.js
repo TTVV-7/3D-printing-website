@@ -101,7 +101,13 @@ export function mountEditor(canvas, { geometries, scale = 1, size = null, onPlac
   controls.enableDamping = !size;
   controls.minDistance = radius * 1.2;
   controls.maxDistance = radius * 8;
-  camera.position.set(-radius * 1.6, radius * 1.2, radius * 2.6);
+  const VIEW = new Vector3(-0.55, 0.6, 1).normalize();
+  // Far enough back that the whole part fits whichever side of the view is shorter.
+  const fitDistance = () => {
+    const tanV = Math.tan((camera.fov * Math.PI) / 360);
+    return (radius / Math.min(tanV, tanV * (camera.aspect || 1))) * 1.1;
+  };
+  camera.position.copy(VIEW).multiplyScalar(fitDistance());
   camera.near = radius / 50;
   camera.far = radius * 40;
   controls.update();
@@ -117,8 +123,15 @@ export function mountEditor(canvas, { geometries, scale = 1, size = null, onPlac
   function setSize(w, h) {
     if (!w || !h) return;
     renderer.setSize(w, h, false);
+    const fresh = camera.aspect === 1 && !setSize.done;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    // Frame the part for the real canvas shape the first time it's known.
+    if (fresh) {
+      setSize.done = true;
+      camera.position.copy(VIEW).multiplyScalar(fitDistance());
+      controls.update();
+    }
     render();
   }
 
@@ -162,11 +175,14 @@ export function mountEditor(canvas, { geometries, scale = 1, size = null, onPlac
     const emboss = item.finish === "emboss";
     // Emboss: the part's own colour, a touch lighter, with bump shading at
     // the edges so it reads as raised. Colour: flat in its filament colour.
-    const colour = emboss ? new Color(partHex).offsetHSL(0, 0, partHex === "#1a1a1a" ? 0.08 : -0.04) : new Color(entry.hex);
+    const dark = new Color(partHex).getHSL({}).l < 0.25;
+    const colour = emboss ? new Color(partHex).offsetHSL(0, 0, dark ? 0.12 : -0.12) : new Color(entry.hex);
     const material = new MeshStandardMaterial({
       map: entry.texture, color: colour, transparent: true, alphaTest: 0.4, depthWrite: false,
       roughness: emboss ? 0.45 : 0.7, metalness: 0,
-      bumpMap: emboss ? entry.texture : null, bumpScale: emboss ? 6 : 0,
+      bumpMap: emboss ? entry.texture : null, bumpScale: emboss ? 12 : 0,
+      // Filament colours shown as picked, not washed out by tone mapping.
+      toneMapped: emboss,
       polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     });
     entry.mesh = new Mesh(geometry, material);
