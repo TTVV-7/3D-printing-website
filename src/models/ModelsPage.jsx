@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Box, Loader2, Play, RotateCcw, X } from "lucide-react";
+import { ArrowRight, Box, Camera, Loader2, Play, RotateCcw, X } from "lucide-react";
 import { clsx } from "clsx";
 import { track } from "@vercel/analytics";
 import { models, MODELS_REPO } from "./catalog.js";
@@ -44,6 +44,8 @@ function Viewer({ model, onClose }) {
   const canvasRef = useRef(null);
   const [state, setState] = useState({ loading: true });
   const [watching, setWatching] = useState(false);
+  const photos = model.photos || [];
+  const [photo, setPhoto] = useState(null); // index into photos, or null for the 3D view
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -94,10 +96,38 @@ function Viewer({ model, onClose }) {
               This one couldn't be shown in 3D. Ask about it in a free quote and I'll send pictures.
             </p>
           )}
-          {!state.loading && !state.error && (
+          {!state.loading && !state.error && photo === null && (
             <p className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-ink/70 px-3 py-1 text-xs text-white">
               <RotateCcw size={12} /> Drag to turn, scroll or pinch to zoom
             </p>
+          )}
+          {photo !== null && (
+            <img src={photos[photo]} alt={`${model.name}, printed`} className="absolute inset-0 h-full w-full bg-ink object-contain" />
+          )}
+          {photos.length > 0 && (
+            // Switch between the 3D view and photos of the real print.
+            <div className="absolute bottom-3 right-3 flex gap-1.5 rounded-full bg-ink/70 p-1" role="group" aria-label="3D view or photos">
+              <button
+                type="button"
+                onClick={() => setPhoto(null)}
+                aria-pressed={photo === null}
+                className={clsx("flex h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold", photo === null ? "bg-white text-ink" : "text-white hover:bg-white/15")}
+              >
+                <Box size={14} /> 3D
+              </button>
+              {photos.map((src, i) => (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={() => setPhoto(i)}
+                  aria-pressed={photo === i}
+                  aria-label={`Photo ${i + 1} of the printed ${model.name.toLowerCase()}`}
+                  className={clsx("h-9 w-9 overflow-hidden rounded-full ring-2", photo === i ? "ring-white" : "ring-transparent hover:ring-white/50")}
+                >
+                  <img src={src} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
           )}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
@@ -214,6 +244,11 @@ export function ModelsPage() {
                       {m.video && (
                         <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] font-medium text-white sm:left-3 sm:top-3 sm:px-2.5 sm:py-1 sm:text-xs">
                           <Play size={10} fill="currentColor" /> Video
+                        </span>
+                      )}
+                      {m.photos && (
+                        <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] font-medium text-white sm:right-3 sm:top-3 sm:px-2.5 sm:py-1 sm:text-xs">
+                          <Camera size={10} /> Photos
                         </span>
                       )}
                     </span>

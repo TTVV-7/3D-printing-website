@@ -44,6 +44,19 @@ export const work = [
     alt: "Angled view of the printed Vancouver relief map showing raised North Shore mountains",
   },
   {
+    title: "PNW tree magnets",
+    kind: "Multi-colour batch, one plate",
+    photo: "/work/tree-magnets-plate.webp",
+    alt: "A printer bed full of 3D-printed tree magnets in greens and browns: spruces, firs, maples, madrones and drooping hemlocks",
+  },
+  {
+    title: "Tree magnet on the fridge",
+    kind: "PNW tree magnets",
+    photo: "/work/tree-magnet-fridge.webp",
+    focus: "center 55%",
+    alt: "A green and brown 3D-printed hemlock tree magnet holding a drawing on a stainless steel fridge",
+  },
+  {
     title: "Media keys",
     kind: "Custom keycaps",
     photo: "/work/media-keys.webp",
