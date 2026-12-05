@@ -26,6 +26,10 @@
 export const MODELS_REPO = "TTVV-7/Weave-Trial";
 
 export const models = [
+  // Print-in-place articulated fidget, from Weave-Trial's claude/admiring-edison-z7ag8i
+  // branch (fidgets/, made by make_capybara.py). The coloured GLB is made from that 3MF
+  // with `node scripts/painted-glb.mjs <3mf> public/models/fidgets/pocket-capybara.glb 0.5`.
+  {id: "fidgets-pocket-capybara", name: "Pocket capybara", collection: "Fidgets", file: "/models/fidgets/pocket-capybara.glb", printFile: "fidgets/stl/pocket-capybara.3mf", preview: "/models/fidgets/pocket-capybara.webp", mb: 0.2, price: 10, show: true},
   {id: "pnw-tree-magnets-bigleaf-maple", name: "Bigleaf maple", collection: "PNW tree magnets", file: "/models/trees/bigleaf-maple-magnet.glb", printFile: "pnw-tree-magnets/stl/bigleaf-maple-half.3mf", preview: "/models/trees/bigleaf-maple-magnet.webp", mb: 0.3, price: 10, show: true},
   {id: "pnw-tree-magnets-douglas-fir", name: "Douglas fir", collection: "PNW tree magnets", file: "/models/trees/douglas-fir-magnet.glb", printFile: "pnw-tree-magnets/stl/douglas-fir-half.3mf", preview: "/models/trees/douglas-fir-magnet.webp", mb: 0.3, price: 10, show: true},
   {id: "pnw-tree-magnets-pacific-madrone", name: "Pacific madrone", collection: "PNW tree magnets", file: "/models/trees/pacific-madrone-magnet.glb", printFile: "pnw-tree-magnets/stl/pacific-madrone-half.3mf", preview: "/models/trees/pacific-madrone-magnet.webp", mb: 0.4, price: 10, show: true},

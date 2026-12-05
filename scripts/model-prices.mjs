@@ -8,7 +8,7 @@
 // checkout of the models repo, measures it, and prints the grams, hours and
 // price for one copy. Paste the prices into catalog.js as `price` (and set
 // `material` there first if a model isn't PLA).
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { unzipSync, strFromU8 } from "three/examples/jsm/libs/fflate.module.js";
 
@@ -133,11 +133,18 @@ export function catalogPrice(m, material) {
 const rows = [];
 for (const m of models.filter((x) => x.show)) {
   const path = m.printFile || m.file;
-  if (path.startsWith("/")) {
-    rows.push({ id: m.id, note: "no print file in the repo" });
+  // A "/" path is served by this site from public/; only STL and 3MF can be measured.
+  if (!/\.(3mf|stl)$/i.test(path)) {
+    rows.push({ id: m.id, note: "no STL or 3MF to measure" });
     continue;
   }
-  const buf = readFileSync(join(repo, path));
+  const full = path.startsWith("/") ? join(import.meta.dirname, "..", "public", path) : join(repo, path);
+  // Some print files are on a branch of the models repo: check that branch out to price them.
+  if (!existsSync(full)) {
+    rows.push({ id: m.id, note: `not in this checkout: ${path}` });
+    continue;
+  }
+  const buf = readFileSync(full);
   const tris = path.toLowerCase().endsWith(".3mf") ? triangles3mf(buf) : trianglesStl(buf);
   const mm = measure(tris);
   const material = m.material || estimate.defaultMaterial;
