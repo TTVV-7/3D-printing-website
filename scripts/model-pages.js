@@ -21,7 +21,7 @@ const shown = models.filter((m) => m.show);
 for (const m of shown) {
   const page = `${url}/models/${m.id}/`;
   const title = `${m.name} | ${m.collection} | Print Yours`;
-  const description = `${m.name} from the ${m.collection} collection, designed in Vancouver. Turn it around in 3D and have one printed by Print Yours.`;
+  const description = `${m.name} from the ${m.collection} collection, designed in Vancouver. Turn it around in 3D and have one printed by Print Yours${m.price ? ` for $${m.price} CAD` : ""}.`;
   const image = m.preview ? raw(m.preview) : `${url}/og-image.jpg`;
 
   const data = [
@@ -34,6 +34,15 @@ for (const m of shown) {
       image,
       isPartOf: { "@type": "Collection", name: m.collection },
       creator: { "@id": `${url}/#business` },
+      ...(m.price && {
+        offers: {
+          "@type": "Offer",
+          price: m.price,
+          priceCurrency: "CAD",
+          url: page,
+          seller: { "@id": `${url}/#business` },
+        },
+      }),
     },
     {
       "@context": "https://schema.org",

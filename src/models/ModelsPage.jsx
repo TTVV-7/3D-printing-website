@@ -25,10 +25,13 @@ const fileUrl = (p) =>
     ? `/api/model-file?p=${encodeURIComponent(p)}`
     : `https://raw.githubusercontent.com/${MODELS_REPO}/HEAD/${p.split("/").map(encodeURIComponent).join("/")}`;
 
+// The material a model's catalog price assumes.
+const priceMaterial = (m) => m.material || "PLA";
+
 // Fills in the quote form with the model and takes them there.
 function requestPrint(m, sizeMm) {
   track("Get this printed", { model: m.id });
-  const details = `I'd like this printed: ${m.name} (${m.collection}) from the 3D models page${sizeMm ? `, about ${sizeMm.join(" × ")} mm${m.scale ? ` (${m.scale} scale)` : ""}` : ""}. How many / any changes: `;
+  const details = `I'd like this printed: ${m.name} (${m.collection}) from the 3D models page${m.price ? ` (listed at $${m.price} in ${priceMaterial(m)})` : ""}${sizeMm ? `, about ${sizeMm.join(" × ")} mm${m.scale ? ` (${m.scale} scale)` : ""}` : ""}. How many / any changes: `;
   try {
     sessionStorage.setItem("quote-prefill", JSON.stringify({ details }));
   } catch {
@@ -102,6 +105,12 @@ function Viewer({ model, onClose }) {
             <p className="text-xs font-medium uppercase tracking-wider text-flame">{model.collection}</p>
             <p className="text-lg font-semibold">{model.name}</p>
             {state.sizeMm && <p className="text-sm text-ink/55">{model.scale ? `${model.scale} scale, about` : "About"} {state.sizeMm.join(" × ")} mm</p>}
+            {model.price && (
+              <p className="mt-1 text-sm">
+                <span className="font-semibold text-ink">${model.price}</span>{" "}
+                <span className="text-ink/55">printed in {priceMaterial(model)}, before tax</span>
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             {model.video && (
@@ -147,8 +156,8 @@ export function ModelsPage() {
           <p className="eyebrow text-flame">3D models</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-bold sm:text-6xl">Things I've designed.</h1>
           <p className="mt-5 max-w-2xl text-white/70 sm:text-lg">
-            Original models, made here in Vancouver. Turn them around in 3D, then have one printed in the colours and
-            material you like.
+            Original models I've designed and printed here in Vancouver. Turn them around in 3D, check the price, then
+            have one printed in the colours you like.
           </p>
         </div>
       </section>
@@ -212,6 +221,7 @@ export function ModelsPage() {
                       <span className="min-w-0">
                         <span className="block text-[10px] font-medium uppercase leading-tight tracking-wider text-flame sm:text-xs">{m.collection}</span>
                         <span className="mt-0.5 block text-sm font-semibold leading-snug sm:mt-0 sm:text-lg">{m.name}</span>
+                        {m.price && <span className="mt-0.5 block text-sm font-semibold text-ink/70 sm:text-base">${m.price}</span>}
                       </span>
                       <span className="hidden flex-none text-sm font-semibold text-ink/60 group-hover:text-flame sm:block">View in 3D</span>
                     </span>
@@ -224,6 +234,11 @@ export function ModelsPage() {
           )}
 
           <p className="mt-10 max-w-2xl text-sm text-ink/60">
+            Prices are for one copy in CAD, before tax and shipping, worked out from each model's print time and
+            filament. Other colours or materials can change the price; I'll confirm it when I reply to your request.
+          </p>
+
+          <p className="mt-4 max-w-2xl text-sm text-ink/60">
             Want something like these, but your own? I design custom parts and gifts from a photo, a sketch or a few
             measurements.{" "}
             <a href="/#quote" className="font-medium text-ink underline decoration-flame underline-offset-4 hover:text-flame">
