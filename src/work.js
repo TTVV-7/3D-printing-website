@@ -57,6 +57,18 @@ export const work = [
     alt: "A green and brown 3D-printed hemlock tree magnet holding a drawing on a stainless steel fridge",
   },
   {
+    title: "Pocket capybaras",
+    kind: "Print-in-place fidget",
+    photo: "/work/pocket-capybaras.webp",
+    alt: "Four 3D-printed brown capybara fidgets with orange balls on their heads, their jointed bodies wiggled into curves on a wooden desk",
+  },
+  {
+    title: "Excavator bucket key holder",
+    kind: "Branded two-colour gift",
+    photo: "/work/excavator-bucket-key-holder.webp",
+    alt: "Yellow 3D-printed excavator bucket key holder with SWC Southwest Contracting lettering and black teeth, mounted on a wall with keys hanging from it",
+  },
+  {
     title: "Media keys",
     kind: "Custom keycaps",
     photo: "/work/media-keys.webp",
