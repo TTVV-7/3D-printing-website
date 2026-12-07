@@ -127,18 +127,24 @@ function Label({ children, hint }) {
 // bike templates (presets.js) to start from, or full-colour bike stickers
 // (BikeStudio.jsx, coming soon). #colour, #bike or #bike-colour in the
 // address opens those.
-const MODES = [
+//
+// Parked for now (Dec 2026): only thermal labels are offered. Set `parked`
+// back to false on a tab to bring it back; its code is all still here.
+const ALL_MODES = [
   { key: "thermal", name: "Thermal labels", sub: "Black ink on die-cut labels · cheapest" },
-  { key: "colour", name: "Full colour, custom cut", sub: "Any image, any shape, cut to fit", soon: !stickers.colour.available },
-  { key: "bike", name: "Bike", sub: "Frame names, trail stickers, ID" },
+  { key: "colour", name: "Full colour, custom cut", sub: "Any image, any shape, cut to fit", soon: !stickers.colour.available, parked: true },
+  { key: "bike", name: "Bike", sub: "Frame names, trail stickers, ID", parked: true },
 ];
+const MODES = ALL_MODES.filter((m) => !m.parked);
+const offered = (key) => MODES.some((m) => m.key === key);
 
 export function StickerStudio() {
   const [maker, setMakerState] = useState("thermal");
   useEffect(() => {
-    if (location.hash === "#colour") setMakerState("colour");
-    if (location.hash === "#bike" || new URLSearchParams(location.search).has("preset")) setMakerState("bike");
-    if (location.hash === "#bike-colour") {
+    // Old links to a parked tab open the thermal maker.
+    if (location.hash === "#colour" && offered("colour")) setMakerState("colour");
+    if ((location.hash === "#bike" || new URLSearchParams(location.search).has("preset")) && offered("bike")) setMakerState("bike");
+    if (location.hash === "#bike-colour" && offered("bike")) {
       setMakerState("bike");
       setBikeKind("colour");
     }
@@ -516,6 +522,7 @@ export function StickerStudio() {
           </p>
         </div>
 
+        {MODES.length > 1 && (
         <div className="mt-8 grid max-w-3xl grid-cols-1 gap-2 rounded-2xl sm:grid-cols-3 bg-white p-1.5 ring-1 ring-ink/10" role="tablist">
           {MODES.map((m) => (
             <button
@@ -541,6 +548,7 @@ export function StickerStudio() {
             </button>
           ))}
         </div>
+        )}
 
         {/* Both makers stay mounted (the other one hidden), so switching tabs
             keeps each design as it was. */}
