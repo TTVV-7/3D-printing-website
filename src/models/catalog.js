@@ -12,6 +12,7 @@
 //            `node scripts/model-prices.mjs /path/to/weave-trial` measures the
 //            print file and prints it. Rerun it when the file or rates change.
 //   material what that price assumes (default PLA)
+//   etsy     its Etsy listing URL: the viewer shows "Buy on Etsy" beside "Get this printed"
 //
 // Each shown model also gets its own page, /models/<id>/ (scripts/model-pages.js).
 //

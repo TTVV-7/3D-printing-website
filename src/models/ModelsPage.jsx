@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Box, Camera, Loader2, Play, RotateCcw, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Box, Camera, Loader2, Play, RotateCcw, ShoppingBag, X } from "lucide-react";
 import { clsx } from "clsx";
 import { track } from "@vercel/analytics";
 import { models, MODELS_REPO } from "./catalog.js";
 import { ShortPlayer } from "../components/ShortPlayer.jsx";
+import { site } from "../../site.config.js";
 
 // The /models page: models from the Weave-Trial repo marked `show: true` in
 // catalog.js, each with a picture, a 3D view (ModelScene.js) and a button
@@ -148,8 +149,19 @@ function Viewer({ model, onClose }) {
                 <Play size={16} fill="currentColor" /> Watch it print
               </button>
             )}
+            {model.etsy && (
+              <a
+                href={model.etsy}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => track("Buy on Etsy", { model: model.id })}
+                className="btn-outline-dark"
+              >
+                <ShoppingBag size={16} /> Buy on Etsy
+              </a>
+            )}
             <button type="button" onClick={() => requestPrint(model, state.sizeMm)} className="btn-primary">
-              Get this printed <ArrowRight size={16} />
+              {model.etsy ? "Custom version" : "Get this printed"} <ArrowRight size={16} />
             </button>
           </div>
         </div>
@@ -183,12 +195,23 @@ export function ModelsPage() {
     <>
       <section className="bg-ink pb-14 pt-28 text-white sm:pb-16 sm:pt-32">
         <div className="container-page">
-          <p className="eyebrow text-flame">3D models</p>
-          <h1 className="mt-3 max-w-3xl text-4xl font-bold sm:text-6xl">Things I've designed.</h1>
+          <p className="eyebrow text-flame">Shop</p>
+          <h1 className="mt-3 max-w-3xl text-4xl font-bold sm:text-6xl">Things I've designed and printed.</h1>
           <p className="mt-5 max-w-2xl text-white/70 sm:text-lg">
-            Original models I've designed and printed here in Vancouver. Turn them around in 3D, check the price, then
-            have one printed in the colours you like.
+            Original pieces, made here in Vancouver. Turn them around in 3D and check the price, then buy one or have it
+            printed your way.
           </p>
+          {site.social.etsy && (
+            <a
+              href={site.social.etsy}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => track("Shop on Etsy")}
+              className="btn-primary mt-7 inline-flex"
+            >
+              <ShoppingBag size={16} /> Shop on Etsy
+            </a>
+          )}
         </div>
       </section>
 
@@ -281,6 +304,27 @@ export function ModelsPage() {
             </a>
             .
           </p>
+
+          {site.worldDriveBuildUrl && (
+            // Construction equipment and site layouts live in World Drive Build,
+            // which does them far better than a gallery of models here.
+            <a
+              href={site.worldDriveBuildUrl}
+              target="_blank"
+              rel="noopener"
+              onClick={() => track("World Drive Build")}
+              className="group mt-10 flex max-w-2xl items-center justify-between gap-4 rounded-2xl bg-ink p-5 text-white transition hover:bg-ink/90 sm:p-6"
+            >
+              <span>
+                <span className="block text-xs font-medium uppercase tracking-wider text-flame">World Drive Build</span>
+                <span className="mt-1 block font-display text-lg font-semibold">Planning a construction site?</span>
+                <span className="mt-1 block text-sm text-white/65">
+                  Lay it out in 3D on a real map, with excavators, trailers, fencing and more, at worlddrive.app/build.
+                </span>
+              </span>
+              <ArrowUpRight size={22} className="flex-none text-flame transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </a>
+          )}
         </div>
       </section>
 

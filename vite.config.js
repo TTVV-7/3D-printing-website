@@ -153,7 +153,7 @@ const pageData = {
           .map((m, i) => ({ "@type": "ListItem", position: i + 1, name: `${m.name} (${m.collection})`, url: `${url}/models/${m.id}/` })),
       },
     },
-    breadcrumbs("3D models", "/models/"),
+    breadcrumbs("Shop", "/models/"),
   ],
 };
 const ldJson = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;

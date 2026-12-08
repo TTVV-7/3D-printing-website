@@ -49,7 +49,7 @@ for (const m of shown) {
       "@type": "BreadcrumbList",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: site.name, item: `${url}/` },
-        { "@type": "ListItem", position: 2, name: "3D models", item: `${url}/models/` },
+        { "@type": "ListItem", position: 2, name: "Shop", item: `${url}/models/` },
         { "@type": "ListItem", position: 3, name: m.name, item: page },
       ],
     },

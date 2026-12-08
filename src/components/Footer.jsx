@@ -10,6 +10,7 @@ const LABELS = {
   linkedin: "LinkedIn",
   facebook: "Facebook",
   makerworld: "MakerWorld",
+  etsy: "Etsy",
 };
 
 // The site's main pages, linked from every page so search engines can find
@@ -18,7 +19,7 @@ const LABELS = {
 const PAGES = [
   { href: "/", label: "3D printing" },
   { href: "/stickers/", label: "Thermal stickers" },
-  { href: "/models/", label: "3D models" },
+  { href: "/models/", label: "Shop" },
 ];
 
 export function Footer({ home = "" }) {

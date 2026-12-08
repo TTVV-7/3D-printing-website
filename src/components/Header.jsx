@@ -12,7 +12,7 @@ const NAV = [
   { href: "#services", label: "Pricing" },
   { href: "#work", label: "Work" },
   { href: "#materials", label: "Materials" },
-  { href: "/models/", label: "3D models" },
+  { href: "/models/", label: "Shop" },
   hasReviews && { href: "#reviews", label: "Reviews" },
 ].filter(Boolean);
 
