@@ -56,7 +56,15 @@ export const site = {
     linkedin: "",
     facebook: "",
     makerworld: "",
+    // Your Etsy shop (e.g. https://www.etsy.com/shop/PrintYours): shown in the
+    // footer, and on the 3D models page as "Shop on Etsy". Each model can also
+    // link its own listing (`etsy` in src/models/catalog.js).
+    etsy: "",
   },
+
+  // World Drive Build: lay out a construction site on a 3D map. The 3D models
+  // page sends people there for construction equipment and site layouts.
+  worldDriveBuildUrl: "https://worlddrive.app/build",
 };
 
 // Prices shown in the "Services & pricing" section. All CAD, before tax.

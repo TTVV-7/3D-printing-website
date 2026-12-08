@@ -153,7 +153,7 @@ const pageData = {
           .map((m, i) => ({ "@type": "ListItem", position: i + 1, name: `${m.name} (${m.collection})`, url: `${url}/models/${m.id}/` })),
       },
     },
-    breadcrumbs("3D models", "/models/"),
+    breadcrumbs("Shop", "/models/"),
   ],
 };
 const ldJson = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
@@ -203,7 +203,7 @@ function seo() {
           `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
           `  <url><loc>${url}/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>\n` +
           `  <url><loc>${url}/stickers/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
-          `  <url><loc>${url}/bike/</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n` +
+          // /bike/ is parked (still served, not listed).
           `  <url><loc>${url}/models/</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n` +
           models
             .filter((m) => m.show)

@@ -10,15 +10,16 @@ const LABELS = {
   linkedin: "LinkedIn",
   facebook: "Facebook",
   makerworld: "MakerWorld",
+  etsy: "Etsy",
 };
 
 // The site's main pages, linked from every page so search engines can find
-// each one (/bike/ isn't in the header) and see how the site fits together.
+// each one and see how the site fits together. (/bike/ is parked: still served,
+// but not linked or in the sitemap.)
 const PAGES = [
   { href: "/", label: "3D printing" },
-  { href: "/stickers/", label: "Custom stickers" },
-  { href: "/bike/", label: "Bike stickers & parts" },
-  { href: "/models/", label: "3D models" },
+  { href: "/stickers/", label: "Thermal stickers" },
+  { href: "/models/", label: "Shop" },
 ];
 
 export function Footer({ home = "" }) {

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Box, Loader2, Play, RotateCcw, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Box, Camera, Loader2, Play, RotateCcw, ShoppingBag, X } from "lucide-react";
 import { clsx } from "clsx";
 import { track } from "@vercel/analytics";
 import { models, MODELS_REPO } from "./catalog.js";
 import { ShortPlayer } from "../components/ShortPlayer.jsx";
+import { site } from "../../site.config.js";
 
 // The /models page: models from the Weave-Trial repo marked `show: true` in
 // catalog.js, each with a picture, a 3D view (ModelScene.js) and a button
@@ -25,10 +26,13 @@ const fileUrl = (p) =>
     ? `/api/model-file?p=${encodeURIComponent(p)}`
     : `https://raw.githubusercontent.com/${MODELS_REPO}/HEAD/${p.split("/").map(encodeURIComponent).join("/")}`;
 
+// The material a model's catalog price assumes.
+const priceMaterial = (m) => m.material || "PLA";
+
 // Fills in the quote form with the model and takes them there.
 function requestPrint(m, sizeMm) {
   track("Get this printed", { model: m.id });
-  const details = `I'd like this printed: ${m.name} (${m.collection}) from the 3D models page${sizeMm ? `, about ${sizeMm.join(" × ")} mm${m.scale ? ` (${m.scale} scale)` : ""}` : ""}. How many / any changes: `;
+  const details = `I'd like this printed: ${m.name} (${m.collection}) from the 3D models page${m.price ? ` (listed at $${m.price} in ${priceMaterial(m)})` : ""}${sizeMm ? `, about ${sizeMm.join(" × ")} mm${m.scale ? ` (${m.scale} scale)` : ""}` : ""}. How many / any changes: `;
   try {
     sessionStorage.setItem("quote-prefill", JSON.stringify({ details }));
   } catch {
@@ -41,6 +45,8 @@ function Viewer({ model, onClose }) {
   const canvasRef = useRef(null);
   const [state, setState] = useState({ loading: true });
   const [watching, setWatching] = useState(false);
+  const photos = model.photos || [];
+  const [photo, setPhoto] = useState(null); // index into photos, or null for the 3D view
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -91,10 +97,38 @@ function Viewer({ model, onClose }) {
               This one couldn't be shown in 3D. Ask about it in a free quote and I'll send pictures.
             </p>
           )}
-          {!state.loading && !state.error && (
+          {!state.loading && !state.error && photo === null && (
             <p className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-ink/70 px-3 py-1 text-xs text-white">
               <RotateCcw size={12} /> Drag to turn, scroll or pinch to zoom
             </p>
+          )}
+          {photo !== null && (
+            <img src={photos[photo]} alt={`${model.name}, printed`} className="absolute inset-0 h-full w-full bg-ink object-contain" />
+          )}
+          {photos.length > 0 && (
+            // Switch between the 3D view and photos of the real print.
+            <div className="absolute bottom-3 right-3 flex gap-1.5 rounded-full bg-ink/70 p-1" role="group" aria-label="3D view or photos">
+              <button
+                type="button"
+                onClick={() => setPhoto(null)}
+                aria-pressed={photo === null}
+                className={clsx("flex h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold", photo === null ? "bg-white text-ink" : "text-white hover:bg-white/15")}
+              >
+                <Box size={14} /> 3D
+              </button>
+              {photos.map((src, i) => (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={() => setPhoto(i)}
+                  aria-pressed={photo === i}
+                  aria-label={`Photo ${i + 1} of the printed ${model.name.toLowerCase()}`}
+                  className={clsx("h-9 w-9 overflow-hidden rounded-full ring-2", photo === i ? "ring-white" : "ring-transparent hover:ring-white/50")}
+                >
+                  <img src={src} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
           )}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
@@ -102,6 +136,12 @@ function Viewer({ model, onClose }) {
             <p className="text-xs font-medium uppercase tracking-wider text-flame">{model.collection}</p>
             <p className="text-lg font-semibold">{model.name}</p>
             {state.sizeMm && <p className="text-sm text-ink/55">{model.scale ? `${model.scale} scale, about` : "About"} {state.sizeMm.join(" × ")} mm</p>}
+            {model.price && (
+              <p className="mt-1 text-sm">
+                <span className="font-semibold text-ink">${model.price}</span>{" "}
+                <span className="text-ink/55">printed in {priceMaterial(model)}, before tax</span>
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             {model.video && (
@@ -109,8 +149,19 @@ function Viewer({ model, onClose }) {
                 <Play size={16} fill="currentColor" /> Watch it print
               </button>
             )}
+            {model.etsy && (
+              <a
+                href={model.etsy}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => track("Buy on Etsy", { model: model.id })}
+                className="btn-outline-dark"
+              >
+                <ShoppingBag size={16} /> Buy on Etsy
+              </a>
+            )}
             <button type="button" onClick={() => requestPrint(model, state.sizeMm)} className="btn-primary">
-              Get this printed <ArrowRight size={16} />
+              {model.etsy ? "Custom version" : "Get this printed"} <ArrowRight size={16} />
             </button>
           </div>
         </div>
@@ -144,12 +195,23 @@ export function ModelsPage() {
     <>
       <section className="bg-ink pb-14 pt-28 text-white sm:pb-16 sm:pt-32">
         <div className="container-page">
-          <p className="eyebrow text-flame">3D models</p>
-          <h1 className="mt-3 max-w-3xl text-4xl font-bold sm:text-6xl">Things I've designed.</h1>
+          <p className="eyebrow text-flame">Shop</p>
+          <h1 className="mt-3 max-w-3xl text-4xl font-bold sm:text-6xl">Things I've designed and printed.</h1>
           <p className="mt-5 max-w-2xl text-white/70 sm:text-lg">
-            Original models, made here in Vancouver. Turn them around in 3D, then have one printed in the colours and
-            material you like.
+            Original pieces, made here in Vancouver. Turn them around in 3D and check the price, then buy one or have it
+            printed your way.
           </p>
+          {site.social.etsy && (
+            <a
+              href={site.social.etsy}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => track("Shop on Etsy")}
+              className="btn-primary mt-7 inline-flex"
+            >
+              <ShoppingBag size={16} /> Shop on Etsy
+            </a>
+          )}
         </div>
       </section>
 
@@ -207,11 +269,17 @@ export function ModelsPage() {
                           <Play size={10} fill="currentColor" /> Video
                         </span>
                       )}
+                      {m.photos && (
+                        <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] font-medium text-white sm:right-3 sm:top-3 sm:px-2.5 sm:py-1 sm:text-xs">
+                          <Camera size={10} /> Photos
+                        </span>
+                      )}
                     </span>
                     <span className="flex flex-1 items-end justify-between gap-3 p-3 sm:p-5">
                       <span className="min-w-0">
                         <span className="block text-[10px] font-medium uppercase leading-tight tracking-wider text-flame sm:text-xs">{m.collection}</span>
                         <span className="mt-0.5 block text-sm font-semibold leading-snug sm:mt-0 sm:text-lg">{m.name}</span>
+                        {m.price && <span className="mt-0.5 block text-sm font-semibold text-ink/70 sm:text-base">${m.price}</span>}
                       </span>
                       <span className="hidden flex-none text-sm font-semibold text-ink/60 group-hover:text-flame sm:block">View in 3D</span>
                     </span>
@@ -224,6 +292,11 @@ export function ModelsPage() {
           )}
 
           <p className="mt-10 max-w-2xl text-sm text-ink/60">
+            Prices are for one copy in CAD, before tax and shipping, worked out from each model's print time and
+            filament. Other colours or materials can change the price; I'll confirm it when I reply to your request.
+          </p>
+
+          <p className="mt-4 max-w-2xl text-sm text-ink/60">
             Want something like these, but your own? I design custom parts and gifts from a photo, a sketch or a few
             measurements.{" "}
             <a href="/#quote" className="font-medium text-ink underline decoration-flame underline-offset-4 hover:text-flame">
@@ -231,6 +304,27 @@ export function ModelsPage() {
             </a>
             .
           </p>
+
+          {site.worldDriveBuildUrl && (
+            // Construction equipment and site layouts live in World Drive Build,
+            // which does them far better than a gallery of models here.
+            <a
+              href={site.worldDriveBuildUrl}
+              target="_blank"
+              rel="noopener"
+              onClick={() => track("World Drive Build")}
+              className="group mt-10 flex max-w-2xl items-center justify-between gap-4 rounded-2xl bg-ink p-5 text-white transition hover:bg-ink/90 sm:p-6"
+            >
+              <span>
+                <span className="block text-xs font-medium uppercase tracking-wider text-flame">World Drive Build</span>
+                <span className="mt-1 block font-display text-lg font-semibold">Planning a construction site?</span>
+                <span className="mt-1 block text-sm text-white/65">
+                  Lay it out in 3D on a real map, with excavators, trailers, fencing and more, at worlddrive.app/build.
+                </span>
+              </span>
+              <ArrowUpRight size={22} className="flex-none text-flame transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </a>
+          )}
         </div>
       </section>
 
