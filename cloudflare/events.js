@@ -32,6 +32,9 @@ export const EVENTS = [
   "Get this printed",
   "Video played",
   "Subscribe clicked",
+  "Buy on Etsy",
+  "Shop on Etsy",
+  "World Drive Build",
 ];
 const clip = (v, n) => (typeof v === "string" ? v.slice(0, n) : null);
 const ID = /^[\w-]{8,40}$/;
