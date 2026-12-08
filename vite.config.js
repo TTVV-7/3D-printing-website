@@ -167,8 +167,53 @@ const lastmod = (() => {
   }
 })() || new Date().toISOString().slice(0, 10);
 
+// printyours.ca/llms.txt (https://llmstxt.org): who Print Yours is, what it
+// costs and how to order, in plain Markdown for AI assistants and search tools.
+const SOCIAL_NAMES = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn", facebook: "Facebook", makerworld: "MakerWorld", etsy: "Etsy" };
+function llmsTxt() {
+  const services = pricing.services
+    .map((s) => `- **${s.title}** (${s.price} ${s.unit}): ${s.body} ${s.includes.join(". ")}.`)
+    .join("\n");
+  const shown = models.filter((m) => m.show);
+  const collections = [...new Set(shown.map((m) => m.collection).filter(Boolean))];
+  const links = [
+    reviews.googleUrl && `- [Google reviews](${reviews.googleUrl})`,
+    ...Object.entries(site.social || {})
+      .filter(([, v]) => v)
+      .map(([k, v]) => `- [${SOCIAL_NAMES[k] || k}](${v})`),
+  ].filter(Boolean);
+  return [
+    `# ${site.name}`,
+    "",
+    `> ${site.description}`,
+    "",
+    `${site.name} is a small custom 3D printing service based in ${site.city}, ${site.region}, Canada. ` +
+      `It serves Vancouver and Metro Vancouver (Burnaby, Richmond, Surrey, the North Shore) with free local pickup, and ships anywhere in Canada.`,
+    "",
+    "## Services and prices (CAD, before tax)",
+    "",
+    services,
+    ...pricing.extras.map((e) => `- ${e}`),
+    "",
+    "## How to order",
+    "",
+    `- [Get a free quote](${url}/#quote): upload an STL, 3MF, STEP or OBJ file, paste a MakerWorld or Printables link, or describe the part with photos. Quotes come back within one business day.`,
+    `- Email: ${site.email}`,
+    "",
+    "## Pages",
+    "",
+    `- [Home](${url}/): services, pricing, recent work, materials and the quote form`,
+    `- [Custom stickers](${url}/stickers/)`,
+    `- [3D models shop](${url}/models/): ready-made designs${collections.length ? ` (${collections.join(", ")})` : ""}`,
+    ...(site.designerUrl ? [`- [Design your own](${site.designerUrl}): customise fobs, keyrings, pet tags and signs in the browser`] : []),
+    ...(links.length ? ["", "## Elsewhere", "", ...links] : []),
+    "",
+  ].join("\n");
+}
+
 // Fills %SITE_*% placeholders in index.html and emits robots.txt + sitemap.xml
 // with the right absolute URLs for whichever domain the build targets.
+
 function seo() {
   return {
     name: "site-seo",
@@ -211,6 +256,9 @@ function seo() {
             .join("") +
           `</urlset>\n`,
       });
+      // llms.txt: a plain summary for AI assistants (ChatGPT sends more visits than
+      // Google search does), built from the same config as the page so prices stay in step.
+      this.emitFile({ type: "asset", fileName: "llms.txt", source: llmsTxt() });
       // printyours.ca/review: a short link to the Google review box for receipts and QR codes.
       if (reviews.googleReviewUrl) {
         const to = reviews.googleReviewUrl.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
