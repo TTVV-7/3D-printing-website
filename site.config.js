@@ -235,6 +235,9 @@ export const reviews = {
   // Also served at printyours.ca/review, a short link for receipts, cards and QR codes.
   googleReviewUrl: "https://g.page/r/Cfy-tqRciC8XEBM/review",
   items: [
+    // Copied from Google reviews (Dec 8 2026; "…" marks a cut). Add new ones at the top.
+    { name: "Michael P.", rating: 5, text: "Quick, helpful, flexible, good detail quality, and very good rates. Would recommend for hobbyists.", source: "Google" },
+    { name: "Alwin M.", rating: 5, text: "Had three custom media keycaps 3D-printed from my own STL files for my FiiO KB1K. The seller was friendly, accommodating, and reasonably priced. The finished keycaps turned out great, especially with the RGB lighting! … Would definitely recommend him for custom 3D-printing projects!", source: "Google" },
     // { name: "Sarah K.", rating: 5, text: "Printed a replacement dishwasher clip in two days. Fits perfectly.", source: "Facebook Marketplace" },
   ],
 };
