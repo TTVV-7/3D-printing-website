@@ -3,6 +3,9 @@
 // or side-by-side photos to give them a double-width tile. Photos of real parts you've
 // made -- brackets, enclosures, prototypes -- sell the service better than
 // anything else on the page.
+// Tapping a photo opens it full screen (src/components/WorkViewer.jsx) with a
+// "Get one like this" button. Add an optional `story` (a sentence or two: who
+// it was for, what it fixed, how long it took) to show under the photo there.
 export const work = [
   {
     title: "Good Kid figurine",
