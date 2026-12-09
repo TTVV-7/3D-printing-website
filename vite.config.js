@@ -238,9 +238,12 @@ export default defineConfig({
         bike: fileURLToPath(new URL("./bike/index.html", import.meta.url)),
         models: fileURLToPath(new URL("./models/index.html", import.meta.url)),
         account: fileURLToPath(new URL("./account/index.html", import.meta.url)),
+        design: fileURLToPath(new URL("./design/index.html", import.meta.url)),
       },
     },
   },
+  // The /design editor's geometry worker imports modules (src/design/kernel/worker.js).
+  worker: { format: "es" },
   server: {
     proxy: {
       "/api": {
