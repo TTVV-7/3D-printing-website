@@ -13,10 +13,10 @@ import { track } from "@vercel/analytics";
 // where the chat route exists. The Vercel build never shows it.
 export const PRICE_CHAT = import.meta.env.VITE_PRICE_CHAT === "1";
 
-const STARTERS = ["How much for a small bracket?", "What do stickers cost?", "Which material for outdoors?", "Do you ship?"];
+const STARTERS = ["How much for a small bracket?", "Can it be more than one colour?", "Which material for outdoors?", "Do you ship?"];
 const GREETING = {
   role: "assistant",
-  content: "Hi! Tell me what you'd like printed, roughly how big it is and how many, and I'll give you a ballpark price. Or ask about stickers, materials or delivery.",
+  content: "Hi! Tell me what you'd like printed, roughly how big it is and how many, and I'll give you a ballpark price. Or ask about materials, colours or turnaround.",
 };
 const STORE = "price-chat";
 
@@ -122,7 +122,7 @@ export function PriceChat() {
           <div className="flex items-center justify-between bg-ink px-4 py-3 text-white">
             <div>
               <p className="text-sm font-semibold">Ask about a price</p>
-              <p className="text-xs text-white/60">Ballpark prices, materials, stickers, delivery</p>
+              <p className="text-xs text-white/60">Ballpark prices, materials, colours, turnaround</p>
             </div>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="rounded-full p-1.5 hover:bg-white/10">
               <X size={18} />
