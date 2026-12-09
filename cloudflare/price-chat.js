@@ -3,8 +3,8 @@
 //   { messages: [{ role: "user" | "assistant", content }] }
 //   -> { reply, estimate?, left }
 //
-// A Workers AI model talks to the customer, knowing the services, materials,
-// sticker prices and delivery from site.config.js (so it follows price
+// A Workers AI model talks to the customer, knowing the 3D printing services,
+// materials and prices from site.config.js (so it follows price
 // changes there). It never does price maths itself: once it knows roughly
 // what a part is, it writes an <estimate> block with the part's size and
 // build, and this works out the price with the quote form's own formula
@@ -14,9 +14,8 @@
 // CHAT_PER_VISITOR messages per visitor (by IP) per UTC day, default 30, and
 // CHAT_PER_DAY across the site, default 400. No Turnstile check: the chat
 // sends no email and stores nothing, and those limits cap what a bot can use.
-import { site, pricing, estimate as cfg, stickers } from "../site.config.js";
+import { site, pricing, estimate as cfg } from "../site.config.js";
 import { partEstimate } from "../src/lib/estimateMath.js";
-import { priceEach, priceColourEach, deliveryCost } from "../src/stickers/pricing.js";
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_TURNS = 16;
@@ -35,35 +34,17 @@ function facts() {
   const materials = Object.entries(cfg.materials)
     .map(([name, m]) => `${name} ($${m.perGram.toFixed(2)}/g)`)
     .join(", ");
-  const thermal = [
-    ["round-2in", 10], ["round-2in", 25], ["round-2in", 100], ["sq-3in", 10], ["50x30", 25], ["4x2in", 10],
-  ].map(([key, qty]) => {
-    const s = stickers.sizes.find((x) => x.key === key);
-    const each = priceEach(s, "matte", qty);
-    return `${qty} × ${s.name}: ${money(each)} each (${money(each * qty)})`;
-  });
-  const colour = [[50.8, 50.8, 10], [76.2, 76.2, 10], [76.2, 76.2, 50]].map(
-    ([w, h, qty]) => `${qty} × ${Math.round(w / 25.4)}" × ${Math.round(h / 25.4)}": ${money(priceColourEach({ w, h }, qty))} each`,
-  );
-  const delivery = stickers.delivery
-    .map((d) => `${d.name}: ${deliveryCost(d, 0) ? money(d.amount) : "free"}${d.freeOver ? `, free over $${d.freeOver}` : ""}`)
-    .join("; ");
   return `Business: ${site.name}, ${site.tagline}. One person (Thomas) runs it in ${site.city}, ${site.region}.
 Services:
 ${services}
 Extras: ${pricing.extras.join("; ")}.
 Materials: ${materials}. PLA is the general-purpose choice with the best detail; PETG is tougher, handles heat and sun better and is water resistant (good outdoors); TPU is flexible and rubbery.
 3D print pricing: filament by weight plus $${cfg.machinePerHour}/hour of print time, $${cfg.setupPerPart} setup per different part, $${cfg.orderMinimum} order minimum. ${cfg.bulk.map((b) => `${b.min}+ copies: ${b.off * 100}% off`).join(", ")}. Largest part: ${cfg.maxSizeMm} mm on a side.
-Stickers (made at printyours.ca/stickers, where people design them and see the exact price):
-- Thermal labels, black ink on white or coloured die-cut labels, sizes from 40 × 30 mm to 3" × 4.4". Examples: ${thermal.join("; ")}. Discounts at 25+ and 100+.
-- Full colour vinyl, cut to any shape: ${stickers.colour.available ? "available" : "coming soon, not on sale yet"}. Examples: ${colour.join("; ")}.
-- Bike stickers (frame name, trail sticker, emergency ID) are on the stickers page's Bike tab; clubs and teams order at printyours.ca/bike.
-Sticker delivery: ${delivery}. Usually printed in ${stickers.shipping.printDays.join("–")} business days.
 Design your own (free, at printyours.ca/design): a 3D modeller in the browser. Sketch and extrude parts, put names on them in 48 typefaces (raised, engraved or inlaid flush in a second colour), add dowels, bolts and nuts, threaded holes, magnet pockets and screw-top jars, or start from a name keyring, pet tag or stencil. Up to four colours for the same price as one. Its Get a quote button sends the design for a fixed price.
 Quotes: free, a reply within one business day, a fixed price before anything prints. Contact: ${site.email}.`;
 }
 
-const SYSTEM = () => `You are the price helper on the ${site.name} website. Answer questions about prices, materials, stickers, turnaround and delivery using only the facts below. Be brief and friendly: two to four short sentences, plain text, no markdown headings.
+const SYSTEM = () => `You are the price helper on the ${site.name} website. Answer questions about 3D printing prices, materials, design and turnaround using only the facts below. Be brief and friendly: two to four short sentences, plain text, no markdown headings.
 
 ${facts()}
 
@@ -73,9 +54,9 @@ Rules:
 - When you know enough, end your reply with exactly one line:
 <estimate>{"name": "short description", "lengthMm": 80, "widthMm": 30, "heightMm": 20, "build": "normal", "material": "PLA", "quantity": 4}</estimate>
   build is "solid", "normal" or "thin". material is one of ${Object.keys(cfg.materials).join(", ")}. Do not write a price yourself; the website adds it.
-- For stickers, give the example prices and point them to printyours.ca/stickers for the exact price.
+- This helper is only about 3D printing and design. Never mention stickers, labels, decals or a stickers or bike page, and never link to them. If someone asks about stickers, say this chat covers 3D printing and they can email ${site.email}.
 - If someone needs a part designed (no file), mention the custom design service, or that they can design simple parts, name keyrings and pet tags themselves at printyours.ca/design.
-- Stay on topic: printing, stickers and this business. Politely decline anything else.`;
+- Stay on topic: 3D printing, design and this business. Politely decline anything else.`;
 
 // How much of a part's bounding box is plastic, by how it's built.
 const FILL = { solid: 0.55, normal: 0.3, thin: 0.12 };
@@ -159,5 +140,5 @@ export default async function priceChat(request, env) {
   return json({ reply: text, estimate, left: Math.max(0, perVisitor - nowMine) });
 }
 
-// For tests: the price maths on its own.
-export { priceFor };
+// For tests: the price maths and the prompt on their own.
+export { priceFor, SYSTEM };
