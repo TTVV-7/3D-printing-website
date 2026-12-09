@@ -27,6 +27,7 @@ so new requests show up in the same admin panel as before. Nothing to migrate.
 | Sticker page (/stickers): paper colours, finishes, max width, prices | `site.config.js` → `stickers`, code in `src/stickers/` |
 | Full-colour, custom-cut stickers (/stickers/#colour): materials, size limits, prices | `site.config.js` → `stickers.colour`, code in `src/stickers/ColourStudio.jsx` + `colour.js`, crop / auto-crop in `CropDialog.jsx` |
 | Generator cards | `src/components/Designer.jsx` + `public/designer/` |
+| Part editor (/design): presets, their sizes and clearances | `src/design/kernel/presets.js` (see below) |
 | Portfolio photos | `public/work/` + `src/work.js` |
 | Specs & materials (confirm before launch) | `src/components/Materials.jsx` |
 | Link-preview image (1200×630) | `public/og-image.jpg` |
@@ -35,6 +36,24 @@ so new requests show up in the same admin panel as before. Nothing to migrate.
 | Tree magnets on the 3D models page | `node scripts/tree-magnet-models.mjs ../Weave-Trial/pnw-tree-magnets/stl` → `public/models/trees/` (card pictures are renders of the same models) |
 | Construction models on the 3D models page (1:50, in mm) | `node scripts/construction-models.mjs ../Weave-Trial origin/claude/zen-darwin-fzhu3j` → `public/models/construction/`; names and collections in `src/models/catalog.js` |
 | Google Search Console verification | `site.config.js` → `googleSiteVerification` |
+
+## Part editor (/design)
+
+A CAD editor in the browser, unlisted for now (not in the sitemap, `noindex`, not linked
+from the home page; the "Design your own" section and its generators are unchanged).
+People sketch on the bed or on a face, extrude and cut, move and turn parts, and add
+presets: dowels and their holes, M3–M12 bolts and nuts, nut traps, threaded and
+heat-set insert holes, countersunk or counterbored screw holes, magnet pockets, and
+screw-top jars and lids, with 0.2 mm clearance by default. Up to four colours, same price. "Get a quote" opens the usual
+quote form with the design attached as a 3MF (with colours) and a summary of it; the
+request is tagged "Design your own: ".
+
+- Geometry: Manifold (WebAssembly) in a worker, `src/design/kernel/`
+- The design: `src/design/model/doc.js`, kept in the browser (local storage) and
+  saved or opened as a `.json` or `.3mf` file
+- The view: `src/design/viewport/` (three.js); the panels: `src/design/ui/`
+- `/design/?debug` puts the editor on `window.__dz`, for poking at from the console
+- Tests run with `npm test`
 
 ## Google reviews
 

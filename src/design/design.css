@@ -1,0 +1,252 @@
+/* /design: the editor fills the window, with the 3D view's own overlays
+   (viewport/Viewport.js) and the view cube (viewport/viewCube.js). */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body.dz-app {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.dz-stage {
+  background:
+    radial-gradient(ellipse at 50% 35%, rgb(255 255 255 / 0.9) 0%, rgb(255 255 255 / 0) 65%),
+    linear-gradient(180deg, #f4f1eb 0%, #e9e4da 100%);
+}
+
+.dz-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Labels over the canvas, put in place with transform: translate(x, y). */
+.dz-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dz-overlay > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  will-change: transform;
+}
+
+/* The snap marker: AutoCAD's shapes, in flame. */
+.dz-snap {
+  width: 0;
+  height: 0;
+  font-size: 0;
+}
+
+.dz-snap::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  background: center / 14px 14px no-repeat;
+}
+
+.dz-snap[data-kind="end"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Crect x='2' y='2' width='10' height='10' fill='white' fill-opacity='.7' stroke='%23ff5b1f' stroke-width='2'/%3E%3C/svg%3E");
+}
+
+.dz-snap[data-kind="mid"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 1.8 12.4 12H1.6Z' fill='white' fill-opacity='.7' stroke='%23ff5b1f' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.dz-snap[data-kind="centre"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='5' fill='white' fill-opacity='.7' stroke='%23ff5b1f' stroke-width='2'/%3E%3C/svg%3E");
+}
+
+.dz-snap[data-kind="intersection"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 2 12 12M12 2 2 12' stroke='%23ff5b1f' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+.dz-snap[data-kind="perpendicular"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 12H12M7 12V2M2 7H7' fill='none' stroke='%23ff5b1f' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+.dz-snap[data-kind="nearest"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 2H12L2 12H12Z' fill='white' fill-opacity='.7' stroke='%23ff5b1f' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.dz-snap[data-kind="grid"]::before {
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff5b1f;
+  opacity: 0.85;
+}
+
+.dz-snap::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 12px;
+  top: -26px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: #fff;
+  color: #0c1a2e;
+  box-shadow: 0 1px 4px rgb(12 26 46 / 0.2);
+  font: 500 11px/1.2 Inter, ui-sans-serif, system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.dz-snap[data-tip=""]::after {
+  display: none;
+}
+
+/* The rubber band's size, and the extrude's distance by its arrow. */
+.dz-label {
+  margin: 14px 0 0 14px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: #0c1a2e;
+  color: #fff;
+  box-shadow: 0 2px 6px rgb(12 26 46 / 0.25);
+  font: 500 11px/1.2 "JetBrains Mono", ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+.dz-label-arrow {
+  margin: -11px 0 0 12px;
+  background: #ff5b1f;
+}
+
+.dz-plane-label {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.8);
+  color: #1d3a5c;
+  font: 600 11px/1.2 Inter, ui-sans-serif, system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+/* The view cube, top right of the view. */
+.dz-cube {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 5;
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.dz-cube button {
+  font: inherit;
+  color: inherit;
+}
+
+.dz-cube-home {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgb(12 26 46 / 0.15);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.9);
+  color: #0c1a2e;
+  cursor: pointer;
+}
+
+.dz-cube-home:hover {
+  border-color: #ff5b1f;
+  background: #ff5b1f;
+  color: #fff;
+}
+
+.dz-cube-view {
+  position: relative;
+  width: 84px;
+  height: 84px;
+}
+
+.dz-cube-body {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+
+.dz-cube-face {
+  position: absolute;
+  left: -27px;
+  top: -27px;
+  display: grid;
+  grid-template-columns: 11px 1fr 11px;
+  grid-template-rows: 11px 1fr 11px;
+  width: 54px;
+  height: 54px;
+  box-sizing: border-box;
+  border: 1px solid rgb(12 26 46 / 0.55);
+  background: #faf8f4;
+  color: #0c1a2e;
+  transform-origin: 50% 50%;
+}
+
+.dz-cube-face.away {
+  visibility: hidden;
+}
+
+.dz-cube-face.bottom {
+  background: #e4ded3;
+}
+
+.dz-cube-face.current {
+  background: #ffe4d6;
+}
+
+.dz-cube .cell {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: 700 7.5px/1 "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.dz-cube .cell.edge,
+.dz-cube .cell.corner {
+  background: rgb(12 26 46 / 0.06);
+}
+
+.dz-cube .cell:hover {
+  background: #5aa9e6;
+  color: #fff;
+}
+
+@media (max-width: 767px) {
+  .dz-cube {
+    top: 6px;
+    right: 4px;
+    transform: scale(0.85);
+    transform-origin: top right;
+  }
+}
