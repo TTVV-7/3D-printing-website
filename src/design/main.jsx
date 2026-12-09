@@ -6,6 +6,7 @@ import { ConsentAnalytics } from "../components/ConsentAnalytics.jsx";
 import { personalise } from "../../site.config.js";
 import { createKernel } from "./kernel/client.js";
 import { createEditor } from "./state/editor.js";
+import { openFromAccount, signedIn, syncToAccount } from "./state/account.js";
 import { DesignApp } from "./ui/DesignApp.jsx";
 import "../index.css";
 import "./design.css";
@@ -24,15 +25,32 @@ if (/[?&]debug\b/.test(location.search)) window.__dz = { editor, kernel };
 // /design/?start=keyring (pettag, stencil), from the home page, opens on that
 // template; the design from last time is one Undo away. Taken off the address
 // so a reload keeps whatever has been made since.
+// /design/?open=<id>, from the account page, opens a saved design the same way.
 const query = new URLSearchParams(location.search);
 const start = query.get("start");
-if (start) {
+const open = query.get("open");
+if (start || open) {
   query.delete("start");
+  query.delete("open");
   const rest = query.toString().replace(/=(?=&|$)/g, "");
   history.replaceState(history.state, "", `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}`);
-  editor.useTemplate(start, { fresh: true });
+  if (start) editor.useTemplate(start, { fresh: true });
 }
-window.addEventListener("pagehide", () => editor.saveNow());
+// Signed in (accounts are in the Cloudflare build only), designs are saved to
+// the account as well. Signed out, nothing changes: the editor never asks.
+let account = null;
+if (import.meta.env.VITE_ACCOUNTS === "1") {
+  signedIn().then((user) => {
+    if (!user) return open && editor.toast("Sign in on your account page to open your saved designs.", "error");
+    account = syncToAccount(editor);
+    if (window.__dz) window.__dz.account = account;
+    if (open) openFromAccount(editor, open);
+  });
+}
+window.addEventListener("pagehide", () => {
+  editor.saveNow();
+  account?.flush();
+});
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

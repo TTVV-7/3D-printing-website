@@ -1244,6 +1244,44 @@ export class Viewport {
     this.fit(HOME_DIR.clone(), animate);
   }
 
+  // A small square picture of the parts from the home angle, without the
+  // tools drawn over them: the design's card on the account page. A JPEG
+  // data URL, or null when there's nothing to show or the GPU says no.
+  thumbnail(px = 256) {
+    const live = liveBodies(this.editor.get().built);
+    if (!live.length || !this.size.x || !this.size.y) return null;
+    const min = [0, 1, 2].map((i) => Math.min(...live.map((b) => b.bbox.min[i])));
+    const max = [0, 1, 2].map((i) => Math.max(...live.map((b) => b.bbox.max[i])));
+    const centre = v3(min).add(v3(max)).multiplyScalar(0.5);
+    const radius = Math.max(10, v3(max).sub(v3(min)).length() / 2);
+    const cam = this.camera.clone();
+    const fov = (cam.fov * Math.PI) / 180;
+    const across = Math.atan(Math.tan(fov / 2) * Math.min(1, this.size.x / this.size.y));
+    cam.position.copy(centre).addScaledVector(HOME_DIR, (radius / Math.sin(across)) * 1.2);
+    cam.lookAt(centre);
+    cam.updateMatrixWorld();
+    const over = [this.arrow, this.marker, this.hoverMesh, this.gizmo.getHelper(), this.sketchGroup, this.draftGroup, this.planesGroup, this.selFaceMesh].filter(Boolean);
+    const shown = over.map((o) => o.visible);
+    over.forEach((o) => (o.visible = false));
+    try {
+      this.renderer.render(this.scene, cam);
+      const src = this.renderer.domElement;
+      const side = Math.min(src.width, src.height);
+      const out = document.createElement("canvas");
+      out.width = out.height = px;
+      const g = out.getContext("2d");
+      g.fillStyle = "#f5f2ec";
+      g.fillRect(0, 0, px, px);
+      g.drawImage(src, (src.width - side) / 2, (src.height - side) / 2, side, side, 0, 0, px, px);
+      return out.toDataURL("image/jpeg", 0.82);
+    } catch {
+      return null;
+    } finally {
+      over.forEach((o, i) => (o.visible = shown[i]));
+      this.render();
+    }
+  }
+
   // A new sketch or one opened again: look square at its plane. A design
   // opened or started: the home view, again once it's built.
   focus(s) {

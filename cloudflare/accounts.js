@@ -1,6 +1,7 @@
 // Customer accounts (Cloudflare only): sign in with Google or an emailed link,
 // then /account/ shows every quote and sticker order sent from that email,
-// with its status, and the sticker designs they made. Everything lives in the
+// with its status, the sticker designs they made and the parts they drew in
+// the /design editor (kind "part"). Everything lives in the
 // D1 database bound as DB (tables in cloudflare/schema.sql).
 //
 //   GET  /api/auth/google            start Google sign-in, and its return
@@ -9,7 +10,9 @@
 //   GET  /api/auth/email?t=...       the link itself
 //   POST /api/auth/logout
 //   GET  /api/account/me             who's signed in, their orders and designs
-//   POST /api/account/designs        save a design {kind, title, preview, data}
+//                                    (a part's history left out: it's big)
+//   POST /api/account/designs        save a design {id, kind, title, preview, data}
+//   GET  /api/account/designs?id=    one design, whole (to open a part again)
 //   DELETE /api/account/designs?id=
 //   GET  /api/account/orders         every order (admins only)
 //   POST /api/account/orders         set an order's status {id, status, note,
@@ -315,26 +318,43 @@ async function me(request, env) {
     admin: admins(env).includes(user.email),
     statuses: STATUSES,
     orders: orders.results.map(orderOut),
-    designs: designs.results.map((d) => ({ ...d, data: JSON.parse(d.data) })),
+    designs: designs.results.map((d) => ({ ...d, data: d.kind === "part" ? null : JSON.parse(d.data) })),
   });
 }
+
+// A part from the editor is its whole history (sketches, features, text),
+// so it may be bigger than a sticker, and its preview is a small picture
+// made in the browser rather than an uploaded file.
+const PART_LIMIT = 300000;
+const thumbnail = (u) => (typeof u === "string" && u.length <= 60000 && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : null);
 
 async function designs(request, env) {
   const user = await currentUser(request, env);
   if (!user) return json({ error: "Sign in first" }, 401);
+  const url = new URL(request.url);
   if (request.method === "DELETE") {
-    await env.DB.prepare("DELETE FROM designs WHERE id = ? AND user_id = ?").bind(new URL(request.url).searchParams.get("id") || "", user.id).run();
+    await env.DB.prepare("DELETE FROM designs WHERE id = ? AND user_id = ?").bind(url.searchParams.get("id") || "", user.id).run();
     return json({ ok: true });
   }
-  if (request.method !== "POST") return json({ error: "POST or DELETE" }, 405);
+  if (request.method === "GET") {
+    const d = await env.DB.prepare("SELECT id, kind, title, preview, data, created_at FROM designs WHERE id = ? AND user_id = ?")
+      .bind(url.searchParams.get("id") || "", user.id)
+      .first();
+    if (!d) return json({ error: "Not found" }, 404);
+    return json({ design: { ...d, data: JSON.parse(d.data) } });
+  }
+  if (request.method !== "POST") return json({ error: "GET, POST or DELETE" }, 405);
   const body = await request.json().catch(() => ({}));
+  const kind = String(body.kind || "sticker").slice(0, 20);
+  const part = kind === "part";
   const data = JSON.stringify(body.data ?? null);
   // Designs keep links to their pictures, never the pictures themselves.
-  if (!body.data || data.length > 20000 || data.includes("data:image")) return json({ error: "Not a design" }, 400);
-  const preview = filePath(body.preview);
+  if (!body.data || data.length > (part ? PART_LIMIT : 20000) || data.includes("data:image")) return json({ error: "Not a design" }, 400);
+  if (part && body.data.format !== "printyours-design") return json({ error: "Not a design" }, 400);
+  const preview = part ? thumbnail(body.preview) : filePath(body.preview);
   const id = typeof body.id === "string" && /^[\w-]{1,60}$/.test(body.id) ? `${user.id.slice(0, 8)}-${body.id}` : crypto.randomUUID();
   await env.DB.prepare("INSERT OR REPLACE INTO designs (id, user_id, kind, title, preview, data) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(id, user.id, String(body.kind || "sticker").slice(0, 20), String(body.title || "").slice(0, 120), preview, data)
+    .bind(id, user.id, kind, String(body.title || "").slice(0, 120), preview, data)
     .run();
   return json({ ok: true, id });
 }

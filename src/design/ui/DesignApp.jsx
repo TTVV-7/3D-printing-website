@@ -26,10 +26,12 @@ function ViewportView() {
   useEffect(() => {
     const view = new Viewport(box.current, editor);
     ref.current = view;
+    editor.thumbnail = (px) => view.thumbnail(px);
     if (window.__dz) window.__dz.viewport = view;
     return () => {
       view.dispose();
       if (ref.current === view) ref.current = null;
+      editor.thumbnail = null;
     };
   }, [editor, ref]);
   return <div ref={box} className="absolute inset-0" />;

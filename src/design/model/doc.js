@@ -23,8 +23,13 @@ export const MAX_COLOURS = 4;
 export const DEFAULT_COLOUR = "white";
 export const BED = { x: 256, y: 256, z: 256 };
 
+// `uid` names the design for good (a signed-in customer's account keeps one
+// copy of each); a new design, or a template started fresh, gets a new one.
+export const newUid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const UID = /^[\w-]{4,40}$/;
+
 export function emptyDoc(name = "Untitled part") {
-  return { format: FORMAT, version: VERSION, name, clearance: 0.2, features: [], bodies: {}, seq: { f: 0, b: 0, e: 0 } };
+  return { format: FORMAT, version: VERSION, uid: newUid(), name, clearance: 0.2, features: [], bodies: {}, seq: { f: 0, b: 0, e: 0 } };
 }
 
 // A fresh id of a kind ('f' feature, 'b' body, 'e' sketch entity): [doc, id].
@@ -256,6 +261,7 @@ export function readDoc(json) {
   return {
     ...emptyDoc(),
     ...d,
+    uid: typeof d.uid === "string" && UID.test(d.uid) ? d.uid : newUid(),
     name: String(d.name ?? "Untitled part").slice(0, 80),
     clearance: Number.isFinite(d.clearance) ? Math.min(1, Math.max(0, d.clearance)) : 0.2,
     bodies: d.bodies && typeof d.bodies === "object" ? d.bodies : {},

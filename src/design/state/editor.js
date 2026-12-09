@@ -885,6 +885,12 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     setClearance,
     newDesign,
     openFile,
+    // A design from somewhere else (the account page): undoable, like a template.
+    open(doc, note = `Opened ${doc.name}.`) {
+      const had = get().doc.features.length > 0;
+      load(doc);
+      toast(had ? `${note} Your last design is one Undo away.` : note, "info", had ? 7000 : 3500);
+    },
     exportAs,
     openQuote,
     closeQuote: () => set({ quote: null }),

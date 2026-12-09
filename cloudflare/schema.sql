@@ -63,14 +63,16 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE INDEX IF NOT EXISTS orders_email ON orders(email, created_at);
 CREATE INDEX IF NOT EXISTS orders_created ON orders(created_at);
 
--- Sticker designs a signed-in customer put in their cart, to order again.
+-- Sticker designs a signed-in customer put in their cart, to order again, and
+-- parts they drew in the /design editor (kind "part", data is the editor's
+-- design file and preview a small JPEG data URL).
 CREATE TABLE IF NOT EXISTS designs (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
   kind TEXT NOT NULL,
   title TEXT,
   preview TEXT,
-  data TEXT NOT NULL,            -- the cart item, with links in place of images
+  data TEXT NOT NULL,            -- the cart item, with links in place of images, or a part's design
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS designs_user ON designs(user_id, created_at);
