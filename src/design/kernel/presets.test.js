@@ -25,7 +25,8 @@ const ok = (m) => {
 };
 
 test("every preset builds a valid solid with its defaults", () => {
-  for (const key of Object.keys(PRESETS)) {
+  // Lettering needs its typefaces: lettering.test.js loads them.
+  for (const key of Object.keys(PRESETS).filter((k) => !PRESETS[k].fonts)) {
     const { solid } = build(key);
     ok(solid);
     assert.ok(solid.volume() > 0, key);

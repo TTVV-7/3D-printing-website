@@ -110,6 +110,17 @@ export function prism(ctx, polygon, z0, z1, { top = "top", bottom = "bottom", si
   });
 }
 
+// A CrossSection (left as it is) extruded from z0 to z1: faces `top`,
+// `bottom` and `side`, for lettering and outlines too fiddly for a polygon.
+export function slab(ctx, section, z0, z1, { top = "top", bottom = "bottom", side = "side" } = {}) {
+  const { wasm } = ctx;
+  const raw = section.extrude(z1 - z0);
+  const moved = raw.translate([0, 0, z0]);
+  raw.delete();
+  const idTop = ctx.id(top), idBottom = ctx.id(bottom), idSide = ctx.id(side);
+  return labelled(wasm, moved, (nx, ny, nz) => (nz > 0.999 ? idTop : nz < -0.999 ? idBottom : idSide));
+}
+
 // A box centred on X and Y, from z = 0 up: faces top, bottom, +x, -x, +y, -y.
 export function box(ctx, [sx, sy, sz]) {
   const { wasm } = ctx;

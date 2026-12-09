@@ -10,6 +10,7 @@
 
 import { METRIC, METRIC_SIZES, isoThread, printableThread, threadSolid } from "./threads.js";
 import { common, cut, cylinder, lathe, prism, regularPolygon, unite } from "./solids.js";
+import { LETTERING } from "./lettering.js";
 
 // How far a cutter reaches above the face it's cut into, so the cut is clean.
 const EPS = 0.05;
@@ -37,9 +38,13 @@ function mouth(ctx, r, c, key = "chamfer") {
 }
 
 // The parameters each preset takes, for the inspector:
-//   { key, label, type: 'mm' | 'number' | 'select' | 'fit', min, max, step, options, hint }
-// 'fit' is a clearance: empty means the design's.
+//   { key, label, type: 'mm' | 'number' | 'select' | 'segmented' | 'fit' |
+//     'text' | 'font' | 'bool', min, max, step, options, hint, when }
+// 'fit' is a clearance: empty means the design's. `when(params, { onFace })`
+// hides one that doesn't apply. The lettering presets (lettering.js) come
+// first, and say a little more: the fonts they need and the bodies they make.
 export const PRESETS = {
+  ...LETTERING,
   dowel: {
     name: "Dowel",
     group: "Dowels",
@@ -332,7 +337,7 @@ export const PRESETS = {
 };
 
 // The groups in the library, in order.
-export const PRESET_GROUPS = ["Dowels", "Threads", "Holes", "Containers"];
+export const PRESET_GROUPS = ["Text & tags", "Dowels", "Threads", "Holes", "Containers"];
 
 // A preset's parameters with its defaults filled in.
 export function presetParams(key, params = {}) {
@@ -346,6 +351,23 @@ export function presetMode(key, params) {
   const def = PRESETS[key];
   if (!def) return "new";
   return def.modes[params?.style] ?? def.modes.any ?? "new";
+}
+
+// The bodies a preset makes besides its main one (an inlay, a keyring's
+// letters): [{ key, name, colour, clip }].
+export function presetParts(key, params) {
+  return PRESETS[key]?.parts?.(presetParams(key, params)) ?? [];
+}
+
+// The typefaces a design's lettering needs, so the kernel can load them
+// before it builds.
+export function fontsNeeded(doc) {
+  const keys = new Set();
+  for (const f of doc?.features ?? []) {
+    if (f.type !== "preset") continue;
+    for (const k of PRESETS[f.preset]?.fonts?.(presetParams(f.preset, f.params)) ?? []) if (k) keys.add(k);
+  }
+  return [...keys];
 }
 
 // ISO 273 medium clearance holes, nudged by the clearance beyond 0.2 mm.

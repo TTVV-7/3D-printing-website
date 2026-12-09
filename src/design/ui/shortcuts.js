@@ -4,7 +4,7 @@
 
 import { useEffect } from "react";
 import { newDraft } from "../viewport/drawing.js";
-import { extrudeNow } from "./Tools.jsx";
+import { extrudeNow, textNow } from "./Tools.jsx";
 import { startTyping } from "./DimensionInput.jsx";
 
 const TOOL_KEYS = { l: "line", r: "rect", c: "circle", a: "arc", g: "polygon" };
@@ -76,6 +76,10 @@ export function useShortcuts(editor, viewport) {
           break;
         case "p":
           editor.set({ library: !s.library });
+          break;
+        case "t":
+          if (s.sketch) return;
+          textNow(editor);
           break;
         case "f":
           viewport.current?.fit();

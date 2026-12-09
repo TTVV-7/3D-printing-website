@@ -10,9 +10,10 @@ import {
 import { PRESETS, presetParams } from "../kernel/presets.js";
 import { BASE_PLANES } from "../kernel/frame.js";
 import { acrossFlats, lineAngle, lineLength, radiusForFlats, sketchRegions, withAngle, withLength, withSize, ENTITY_NAMES } from "../kernel/sketch.js";
-import { colourAllowed, dependents, findFeature, madeBody, MAX_COLOURS } from "../model/doc.js";
+import { colourAllowed, dependents, findFeature, madeBodies, MAX_COLOURS } from "../model/doc.js";
 import { extentOf, liveBodies } from "../state/editor.js";
-import { Button, NumberField, Section, Segmented, SelectField, Swatches, TextField, Toggle } from "./fields.jsx";
+import { Button, LiveTextField, NumberField, Section, Segmented, SelectField, Swatches, TextField, Toggle } from "./fields.jsx";
+import { FontField } from "./FontPicker.jsx";
 import { featureIcon } from "./icons.js";
 import { useEditor, useEditorState } from "./context.js";
 
@@ -272,18 +273,26 @@ function PresetPanel({ f }) {
   const def = PRESETS[f.preset];
   if (!def) return <FeatureHeader f={f} />;
   const p = presetParams(f.preset, f.params);
+  // On a part's face, or standing on the bed: text can only be raised,
+  // engraved or inlaid on a face.
+  const at = { onFace: Boolean(f.at?.ref) };
   const hint = def.hint?.(p);
   const set = (key) => (v) => editor.changeParams(f.id, { [key]: v });
   return (
     <FeatureHeader f={f}>
       <div className="space-y-2.5">
-        {def.params.filter((q) => !q.when || q.when(p)).map((q) => {
-          if (q.type === "select") return <SelectField key={q.key} label={q.label} value={p[q.key]} options={q.options} onChange={set(q.key)} />;
+        {def.params.filter((q) => !q.when || q.when(p, at)).map((q) => {
+          const label = typeof q.label === "function" ? q.label(p) : q.label;
+          if (q.type === "text") return <LiveTextField key={q.key} label={label} value={p[q.key]} maxLength={q.maxLength} lines={q.lines ?? 1} onChange={set(q.key)} />;
+          if (q.type === "font") return <FontField key={q.key} label={label} value={p[q.key]} keyring={q.keyring} onChange={set(q.key)} />;
+          if (q.type === "bool") return <Toggle key={q.key} label={label} hint={q.hint} checked={Boolean(p[q.key])} onChange={set(q.key)} />;
+          if (q.type === "segmented") return <Segmented key={q.key} label={label} value={p[q.key]} options={q.options} onChange={set(q.key)} />;
+          if (q.type === "select") return <SelectField key={q.key} label={label} value={p[q.key]} options={q.options} onChange={set(q.key)} />;
           const placeholder = q.type === "fit" ? `${doc.clearance} (the design's)` : typeof q.placeholder === "function" ? q.placeholder(p, doc.clearance) : undefined;
           return (
             <div key={q.key} className="space-y-1.5">
               <NumberField
-                label={q.label}
+                label={label}
                 value={p[q.key]}
                 unit={q.unit ?? "mm"}
                 min={q.min}
@@ -305,10 +314,30 @@ function PresetPanel({ f }) {
           );
         })}
       </div>
+      {def.onBed && !at.onFace && <p className="text-xs text-ink/55">Letters of their own, standing on the bed. To raise, engrave or inlay text, put it on a flat face of a part.</p>}
       {hint && <p className="rounded-lg bg-amber-50 px-2.5 py-2 text-xs text-amber-900">{hint}</p>}
       <p className="text-xs text-ink/55">{def.describe(p, doc.clearance)}.</p>
+      <MadeColours f={f} />
       <Position f={f} />
     </FeatureHeader>
+  );
+}
+
+// The colours of the bodies a preset makes (a keyring and its letters, an
+// inlay), right where its words are changed.
+function MadeColours({ f }) {
+  const doc = useEditorState((s) => s.doc);
+  const ids = madeBodies(f).filter((id) => doc.bodies[id]);
+  if (!ids.length) return null;
+  return (
+    <div className="space-y-2.5 border-t border-ink/10 pt-3">
+      {ids.map((id, i) => (
+        <div key={id} className="space-y-1.5">
+          <p className="text-xs font-medium text-ink/60">{ids.length > 1 || id !== f.body ? `${doc.bodies[id].name} colour` : "Colour"}</p>
+          <ColourPicker id={id} quiet={i < ids.length - 1} />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -414,7 +443,7 @@ function FeaturePanel({ id, live }) {
 
 // --- bodies ----------------------------------------------------------------------
 
-function ColourPicker({ id }) {
+function ColourPicker({ id, quiet = false }) {
   const editor = useEditor();
   const doc = useEditorState((s) => s.doc);
   const bodies = useBodies();
@@ -423,7 +452,7 @@ function ColourPicker({ id }) {
   return (
     <div className="space-y-1.5">
       <Swatches filaments={editor.filaments} value={doc.bodies[id]?.colour} onChange={(key) => editor.setColour(id, key)} allowed={(key) => colourAllowed(doc, id, key, live.includes(id) ? live : [...live, id])} />
-      <p className="text-[11px] text-ink/45">{used.size} of {MAX_COLOURS} colours used. Up to four colours print for the same price.</p>
+      {!quiet && <p className="text-[11px] text-ink/45">{used.size} of {MAX_COLOURS} colours used. Up to four colours print for the same price.</p>}
     </div>
   );
 }
@@ -462,7 +491,7 @@ function BodyPanel({ id, face }) {
   const b = bodies.find((x) => x.id === id);
   const info = doc.bodies[id];
   if (!info) return null;
-  const maker = doc.features.find((f) => madeBody(f) === id);
+  const maker = doc.features.find((f) => madeBodies(f).includes(id));
   const faceFeature = face?.feature ? findFeature(doc, face.feature) : null;
   return (
     <>
@@ -587,7 +616,7 @@ function DesignPanel() {
       </Section>
       <Section title="Keys">
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-ink/60">
-          {[["S", "Sketch"], ["L R C A G", "Line, rectangle, circle, arc, polygon"], ["E", "Extrude"], ["P", "Presets"], ["M", "Move"], ["F / H", "Fit the view / home"], ["Esc", "Back out"], ["Del", "Delete"], ["Ctrl Z", "Undo"]].map(([k, v]) => (
+          {[["S", "Sketch"], ["L R C A G", "Line, rectangle, circle, arc, polygon"], ["E", "Extrude"], ["T", "Text"], ["P", "Presets"], ["M", "Move"], ["F / H", "Fit the view / home"], ["Esc", "Back out"], ["Del", "Delete"], ["Ctrl Z", "Undo"]].map(([k, v]) => (
             <div key={k} className="contents"><dt className="font-mono text-ink/80">{k}</dt><dd>{v}</dd></div>
           ))}
         </dl>

@@ -3,7 +3,7 @@
 
 import { clsx } from "clsx";
 import {
-  ArrowUpFromLine, Box, Check, Circle, Combine, Cylinder, Globe, Hexagon, Library, MousePointer2, Move3d, PenLine, Slash, Spline, Square,
+  ArrowUpFromLine, Box, Check, Circle, Combine, Cylinder, Globe, Hexagon, Library, MousePointer2, Move3d, PenLine, Slash, Spline, Square, Type,
 } from "lucide-react";
 import { findFeature } from "../model/doc.js";
 import { useEditor, useEditorState } from "./context.js";
@@ -48,6 +48,14 @@ export function extrudeNow(editor) {
   editor.toast("Draw a closed shape in a sketch first, then pull it up with Extrude.");
 }
 
+// Text: on the face picked, if one is, else wait for a click.
+export function textNow(editor) {
+  const s = editor.get();
+  editor.beginPlace({ kind: "preset", preset: "text" });
+  const sel = s.selection;
+  if (sel?.kind === "body" && sel.face?.planar) editor.placeAt({ point: sel.face.centroid, face: sel.face, body: sel.id });
+}
+
 export function combineNow(editor) {
   const s = editor.get();
   if (s.selection?.kind === "bodies") return;
@@ -65,7 +73,8 @@ export function MainTools({ layout = "rail" }) {
     { icon: MousePointer2, label: "Select", key: "V", active: tool === "select" && !extrude, onClick: () => editor.setTool("select") },
     { icon: PenLine, label: "Sketch", key: "S", active: tool === "plane", onClick: () => editor.beginSketch() },
     { icon: ArrowUpFromLine, label: "Extrude", key: "E", active: Boolean(extrude), onClick: () => extrudeNow(editor) },
-    { icon: Library, label: "Presets", key: "P", active: library || placing?.kind === "preset", onClick: () => editor.set({ library: !library }) },
+    { icon: Type, label: "Text", key: "T", active: placing?.preset === "text", onClick: () => textNow(editor) },
+    { icon: Library, label: "Presets", key: "P", active: library || (placing?.kind === "preset" && placing.preset !== "text"), onClick: () => editor.set({ library: !library }) },
     // On a phone the shapes are in Presets, and combining is in a part's panel.
     { icon: Box, label: "Box", key: "B", rail: true, active: shape === "box", onClick: () => editor.beginPlace({ kind: "shape", shape: "box" }) },
     { icon: Cylinder, label: "Cylinder", rail: true, active: shape === "cylinder", onClick: () => editor.beginPlace({ kind: "shape", shape: "cylinder" }) },
@@ -77,7 +86,7 @@ export function MainTools({ layout = "rail" }) {
     <div className={clsx(layout === "rail" ? "flex flex-col gap-1 rounded-2xl border border-ink/10 bg-white/90 p-1.5 shadow-sm backdrop-blur" : "flex justify-around gap-0.5 overflow-x-auto px-1.5 py-1")} role="toolbar" aria-label="Tools">
       {items.map((it, i) => (
         <div key={it.label} className="contents">
-          {layout === "rail" && (i === 3 || i === 4 || i === 7) && <div className="mx-2 my-0.5 h-px bg-ink/10" />}
+          {layout === "rail" && (i === 3 || i === 5 || i === 8) && <div className="mx-2 my-0.5 h-px bg-ink/10" />}
           <ToolButton icon={it.icon} label={it.label} keyHint={it.key} active={it.active} onClick={it.onClick} layout={layout} />
         </div>
       ))}

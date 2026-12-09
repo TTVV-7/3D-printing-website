@@ -141,6 +141,65 @@ export function TextField({ label, value, onChange, placeholder, maxLength = 60 
   );
 }
 
+// Words that change the part as they're typed (lettering): sent a moment
+// after the typing stops and on leaving the box, never empty. `lines` over 1
+// makes it a box that takes line breaks (Ctrl+Enter to finish).
+export function LiveTextField({ label, value, onChange, maxLength = 60, lines = 1, placeholder }) {
+  const id = useId();
+  const [text, setText] = useState(value ?? "");
+  const focused = useRef(false);
+  const timer = useRef(null);
+  useEffect(() => {
+    if (!focused.current) setText(value ?? "");
+  }, [value]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const send = (t) => {
+    clearTimeout(timer.current);
+    if (t.trim() && t !== value) onChange(t);
+  };
+  const Box = lines > 1 ? "textarea" : "input";
+  return (
+    <div className="space-y-1">
+      {label && <Label htmlFor={id}>{label}</Label>}
+      <Box
+        id={id}
+        rows={lines > 1 ? lines : undefined}
+        className="block w-full resize-none rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-sm text-ink outline-none transition focus:border-flame focus:ring-2 focus:ring-flame/20"
+        value={text}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        spellCheck={false}
+        onFocus={() => {
+          focused.current = true;
+        }}
+        onBlur={() => {
+          focused.current = false;
+          send(text);
+          if (!text.trim()) setText(value ?? "");
+        }}
+        onChange={(e) => {
+          const t = e.target.value;
+          setText(t);
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => send(t), 350);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (lines === 1 || e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+          if (e.key === "Escape") {
+            clearTimeout(timer.current);
+            setText(value ?? "");
+            e.currentTarget.blur();
+          }
+          e.stopPropagation();
+        }}
+      />
+    </div>
+  );
+}
+
 export function SelectField({ label, value, options, onChange }) {
   const id = useId();
   return (

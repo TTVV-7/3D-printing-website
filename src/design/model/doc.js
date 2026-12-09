@@ -9,8 +9,12 @@
 //     bodies: { b1: { name, colour } }   colour: a filament key (site.config.js)
 //     seq: { f, b, e }    the last ids handed out
 //   }
+//
+// A feature makes at most one body of its own (`body`), except a preset with
+// parts (lettering.js): an inlay or a keyring's letters are bodies too, kept
+// in `parts: { key: bodyId }` so each can have its own colour.
 
-import { PRESETS, presetMode, presetParams } from "../kernel/presets.js";
+import { PRESETS, presetMode, presetParams, presetParts } from "../kernel/presets.js";
 import { ENTITY_NAMES } from "../kernel/sketch.js";
 
 export const FORMAT = "printyours-design";
@@ -55,6 +59,29 @@ export function withBody(doc, f) {
   return [{ ...next, bodies: { ...next.bodies, [bodyId]: { name: bodyName(g, bodyId, null), colour: DEFAULT_COLOUR } } }, g];
 }
 
+// Bodies for the parts a preset makes besides its main one (an inlay, a
+// keyring's letters), where it has none yet: [doc, feature]. A part keeps
+// its body (and colour) when it's switched off and on again. Each takes the
+// part's colour if the four-colour limit allows, else one already in use.
+export function withParts(doc, f) {
+  const wanted = f.type === "preset" ? presetParts(f.preset, f.params) : [];
+  let next = doc;
+  let parts = f.parts ?? null;
+  for (const part of wanted) {
+    if (parts?.[part.key] && next.bodies[parts[part.key]]) continue;
+    let bodyId;
+    [next, bodyId] = takeId(next, "b");
+    const used = coloursUsed(next);
+    // Not the colour of the body it's on or in, or it wouldn't show.
+    const beside = next.bodies[f.body ?? f.target]?.colour;
+    const want = part.colour !== beside ? part.colour : beside === "white" ? "black" : "white";
+    const colour = used.includes(want) || used.length < MAX_COLOURS ? want : used.find((c) => c !== beside) ?? DEFAULT_COLOUR;
+    next = { ...next, bodies: { ...next.bodies, [bodyId]: { name: `${f.name} ${part.name}`.slice(0, 60), colour: colour ?? DEFAULT_COLOUR } } };
+    parts = { ...(parts ?? {}), [part.key]: bodyId };
+  }
+  return parts === (f.parts ?? null) ? [doc, f] : [next, { ...f, parts }];
+}
+
 // Adds a feature (given without an id) at `index` (the end by default), and a
 // body for it if it makes one. [doc, feature].
 export function addFeature(doc, feature, index = doc.features.length) {
@@ -71,6 +98,7 @@ export function addFeature(doc, feature, index = doc.features.length) {
     const source = f.type === "transform" ? next.bodies[f.body] : null;
     next = { ...next, bodies: { ...next.bodies, [bodyId]: { name: bodyName(f, bodyId, source), colour: source?.colour ?? DEFAULT_COLOUR } } };
   }
+  [next, f] = withParts(next, f);
   const features = [...next.features];
   features.splice(index, 0, f);
   return [{ ...next, features }, f];
@@ -101,42 +129,56 @@ export function madeBody(f) {
   return modeOf(f) === "new" && f.body ? f.body : null;
 }
 
-// The feature that makes a body.
-export function makerOf(doc, bodyId) {
-  return doc.features.find((f) => madeBody(f) === bodyId) ?? null;
+// The bodies a preset's parts make as it stands (an inlay, a keyring's
+// letters).
+export function partBodies(f) {
+  if (f?.type !== "preset" || !f.parts) return [];
+  return presetParts(f.preset, f.params).map((p) => f.parts[p.key]).filter(Boolean);
 }
 
-// Takes a feature out, and the body it made if nothing else makes it.
+// Every body a feature makes: its own and its parts'.
+export function madeBodies(f) {
+  const own = madeBody(f);
+  return own ? [own, ...partBodies(f)] : partBodies(f);
+}
+
+// The feature that makes a body.
+export function makerOf(doc, bodyId) {
+  return doc.features.find((f) => madeBodies(f).includes(bodyId)) ?? null;
+}
+
+// Takes a feature out, and the bodies it made if nothing else makes them.
 export function removeFeature(doc, id) {
   const gone = findFeature(doc, id);
   if (!gone) return doc;
   const features = doc.features.filter((f) => f.id !== id);
-  const made = madeBody(gone);
-  if (!made || features.some((f) => madeBody(f) === made)) return { ...doc, features };
+  const made = [...madeBodies(gone), ...Object.values(gone.parts ?? {})].filter((b) => !features.some((f) => madeBodies(f).includes(b) || Object.values(f.parts ?? {}).includes(b)));
+  if (!made.length) return { ...doc, features };
   const bodies = { ...doc.bodies };
-  delete bodies[made];
+  for (const b of made) delete bodies[b];
   return { ...doc, features, bodies };
 }
 
 // The features that use one: an extrude its sketch, anything on its faces,
-// anything that works on the body it makes. For "deleting this breaks...".
+// anything that works on a body it makes. For "deleting this breaks...".
 export function dependents(doc, id) {
   const f = findFeature(doc, id);
   if (!f) return [];
-  const made = madeBody(f);
+  const made = madeBodies(f);
   return doc.features.filter((g) => g.id !== id && (
     g.sketch === id ||
     g.at?.ref?.feature === id ||
-    (made && (g.target === made || (g.body === made && madeBody(g) !== made) || g.tools?.includes(made)))
+    made.some((b) => g.target === b || (g.body === b && madeBody(g) !== b) || g.tools?.includes(b))
   ));
 }
 
 // Deletes a body: the feature that made it goes, if nothing else uses it;
-// otherwise a Remove feature takes the body away from there on. [doc, how]
+// otherwise (or for a part, such as an inlay, whose feature also does other
+// things) a Remove feature takes the body away from there on. [doc, how]
 // with how 'feature' or 'remove'.
 export function deleteBody(doc, bodyId) {
   const maker = makerOf(doc, bodyId);
-  if (maker && !dependents(doc, maker.id).length) return [removeFeature(doc, maker.id), "feature"];
+  if (maker && madeBody(maker) === bodyId && !dependents(doc, maker.id).length) return [removeFeature(doc, maker.id), "feature"];
   const [next] = addFeature(doc, { type: "remove", body: bodyId });
   return [next, "remove"];
 }
