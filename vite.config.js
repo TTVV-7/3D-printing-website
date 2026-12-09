@@ -164,6 +164,15 @@ const pageData = {
       description:
         "A free 3D modeller in the browser: sketch and extrude parts, add names in 48 typefaces, dowels, threads, magnet pockets and screw-top jars, then have the design 3D printed in Vancouver.",
       applicationCategory: "DesignApplication",
+      featureList: [
+        "Sketch on the bed or any face and extrude",
+        "Text in 48 typefaces, raised, engraved or inlaid",
+        "Presets for threads, bolts, nuts, dowels, heat-set inserts, magnet pockets and screw-top jars",
+        "Up to four colours, downloaded as a multi-colour 3MF",
+        "STL and 3MF download, no account needed",
+        "Send the design for a fixed-price 3D printing quote",
+      ],
+      isAccessibleForFree: true,
       operatingSystem: "Any",
       browserRequirements: "Requires JavaScript and WebGL",
       offers: { "@type": "Offer", price: 0, priceCurrency: "CAD" },
@@ -221,7 +230,8 @@ function llmsTxt() {
     `- [Home](${url}/): services, pricing, recent work, materials and the quote form`,
     `- [Custom stickers](${url}/stickers/)`,
     `- [3D models shop](${url}/models/): ready-made designs${collections.length ? ` (${collections.join(", ")})` : ""}`,
-    ...(site.designerUrl ? [`- [Design your own](${site.designerUrl}): customise fobs, keyrings, pet tags and signs in the browser`] : []),
+    `- [Designer](${url}/design/): a free 3D modeller in the browser, no account needed. Sketch and extrude parts, add names in 48 typefaces, threads, dowels, inserts, magnet pockets and screw-top jars, in up to four colours; download STL or 3MF, or send it for a print quote. A lightweight free alternative to apps like Shapr3D for simple printable parts (no fillets or STEP export).`,
+    ...(site.designerUrl ? [`- [Classic designer](${site.designerUrl}): light-up signs, NFC fobs and phone cases`] : []),
     ...(links.length ? ["", "## Elsewhere", "", ...links] : []),
     "",
   ].join("\n");

@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, Layers, Library, PenLine, Smartphone, Type } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, Layers, Library, Minus, PenLine, Smartphone, Type } from "lucide-react";
 import { site } from "../../site.config.js";
 
 // The Design your own section: the editor at /design/ first, a picture of it
@@ -27,6 +27,26 @@ const CLASSIC = [
   { href: `${site.designerUrl}/?shape=fob`, title: "NFC business fob", image: "/designer/nfc_fob.webp" },
   { href: `${site.designerUrl}/case`, title: "Phone case", icon: Smartphone },
 ];
+
+// How the editor compares with Shapr3D, for people searching for a free
+// alternative. Keep it honest: Shapr3D is a full professional CAD app, and
+// the rows where it does more say so. Only rows we can stand behind:
+// [ours, theirs]: true, false or text.
+const COMPARE = [
+  ["Price", "Free", "Subscription for the full app"],
+  ["Account needed", "No", "Yes"],
+  ["Runs in", "Any browser, phone included", "An installed app"],
+  ["Sketch, extrude, holes and pockets", true, true],
+  ["Fillets, lofts, sweeps and sketch constraints", false, true],
+  ["STEP export for engineering work", false, true],
+  ["Printed and delivered for you", "Fixed-price quote, printed in Vancouver", false],
+];
+
+function Cell({ value }) {
+  if (value === true) return <Check size={18} className="text-flame" aria-label="Yes" />;
+  if (value === false) return <Minus size={18} className="text-white/30" aria-label="No" />;
+  return <span>{value}</span>;
+}
 
 // Switches the quote form at the bottom of the page into "design" mode
 // (see Quote.jsx) and lets the link scroll there.
@@ -140,6 +160,40 @@ export function Designer() {
             </ul>
           </div>
         </div>
+
+        <details className="group mt-10 rounded-2xl bg-white/[0.03] ring-1 ring-white/10">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 sm:px-6 [&::-webkit-details-marker]:hidden">
+            <span>
+              <span className="block font-display text-lg font-semibold">A free alternative to Shapr3D for printable parts</span>
+              <span className="block text-sm text-white/55">What it does, and what a full CAD app still does better</span>
+            </span>
+            <ChevronDown size={20} className="shrink-0 text-white/50 transition group-open:rotate-180" />
+          </summary>
+          <div className="overflow-x-auto border-t border-white/10">
+            <table className="w-full min-w-[34rem] text-left text-sm">
+              <thead>
+                <tr className="font-mono text-[11px] uppercase tracking-widest text-white/45">
+                  <th className="px-5 py-3 font-medium sm:px-6" scope="col"><span className="sr-only">Feature</span></th>
+                  <th className="px-3 py-3 font-medium text-flame" scope="col">Print Yours designer</th>
+                  <th className="px-3 py-3 font-medium" scope="col">Shapr3D</th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARE.map(([label, ours, theirs]) => (
+                  <tr key={label} className="border-t border-white/5 align-top">
+                    <th scope="row" className="px-5 py-3 font-medium text-white/80 sm:px-6">{label}</th>
+                    <td className="px-3 py-3 text-white/80"><Cell value={ours} /></td>
+                    <td className="px-3 py-3 text-white/60"><Cell value={theirs} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="px-5 pb-5 pt-2 text-xs text-white/45 sm:px-6">
+              Shapr3D is a trademark of Shapr3D Zrt., which isn't connected with Print Yours. Compared with its
+              published features as of December 2026; for precise engineering CAD, it's the better tool.
+            </p>
+          </div>
+        </details>
 
         <div
           id="design-quote"
