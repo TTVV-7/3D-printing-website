@@ -1,54 +1,31 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowUpRight, Hand, Smartphone } from "lucide-react";
-import { clsx } from "clsx";
+import { ArrowRight, ArrowUpRight, Layers, Library, PenLine, Smartphone, Type } from "lucide-react";
 import { site } from "../../site.config.js";
 
-// Each of these is a shape in the generator app (3D-print-sandbox repo), and
-// its key is that app's ?shape= value, so "Customize yours" opens on it. The
-// models are that app's own output for the sample text; rebuild them with
-// `node scripts/designer-models.mjs`. The photo stands in until the 3D stage
-// is ready, and for good if the browser can't do WebGL.
-const GENERATORS = [
-  {
-    key: "fob",
-    title: "NFC business fob",
-    body: "Your details on the front and an NFC tag sealed inside. Tap a phone to it and it opens your link.",
-    image: "/designer/nfc_fob.webp",
-    alt: "Black keyring fob printed with a name, company and phone number",
-    model: "/models/designer/fob.glb",
-  },
-  {
-    key: "name",
-    title: "Name keyring",
-    body: "The name itself as the keyring, in any of 48 typefaces from clean to comic to blackletter.",
-    image: "/designer/keyring.webp",
-    alt: "Green and white 3D-printed name keyring spelling Freddie",
-    model: "/models/designer/name.glb",
-  },
-  {
-    key: "sign",
-    title: "Light-up sign",
-    body: "A slim light box with your word or logo lit through the face. Good for shopfronts and desks.",
-    image: "/designer/sign.webp",
-    alt: "Dark sign enclosure with the word OPEN lit through its face",
-    model: "/models/designer/sign.glb",
-  },
-  {
-    key: "stencil",
-    title: "Stencil",
-    body: "A word or an SVG cut clean through a plate, with every island bridged so letter centres stay put.",
-    image: "/designer/stencil.webp",
-    alt: "Red plastic stencil plate with the word SHOP cut through it",
-    model: "/models/designer/stencil.glb",
-  },
-  {
-    key: "pet",
-    title: "Pet tag",
-    body: "A bone-shaped collar tag with your pet's name on the front and your number on the back.",
-    image: "/designer/pet.webp",
-    alt: "Orange bone-shaped pet tag with the name Biscuit in dark letters",
-    model: "/models/designer/pet.glb",
-  },
+// The Design your own section: the editor at /design/ first, a picture of it
+// (public/designer/editor*.webp, screenshots of the editor itself) and the
+// ready-made starts, which open it on a template (/design/?start=…, see
+// src/design/main.jsx). The light-up sign, NFC fob and phone case are still
+// made by the classic designer (site.config.js → designerUrl).
+const EDITOR = "/design/";
+
+const FEATURES = [
+  { icon: PenLine, title: "Sketch and extrude", body: "Draw on the bed or on any face, pull it up into a solid, cut holes and pockets." },
+  { icon: Type, title: "Names in 48 typefaces", body: "Raised, engraved, or inlaid flush in a second colour, on any flat face." },
+  { icon: Library, title: "Presets sized to print", body: "Dowels, bolts and nuts, threaded holes, inserts, magnet pockets and screw-top jars." },
+  { icon: Layers, title: "Up to four colours", body: "Every part in its own colour, for the same price as one." },
+];
+
+// Photos of the real prints; each opens the editor on its template.
+const STARTS = [
+  { key: "keyring", title: "Name keyring", image: "/designer/keyring.webp" },
+  { key: "pettag", title: "Pet tag", image: "/designer/pet.webp" },
+  { key: "stencil", title: "Stencil", image: "/designer/stencil.webp" },
+];
+
+const CLASSIC = [
+  { href: `${site.designerUrl}/?shape=sign`, title: "Light-up sign", image: "/designer/sign.webp" },
+  { href: `${site.designerUrl}/?shape=fob`, title: "NFC business fob", image: "/designer/nfc_fob.webp" },
+  { href: `${site.designerUrl}/case`, title: "Phone case", icon: Smartphone },
 ];
 
 // Switches the quote form at the bottom of the page into "design" mode
@@ -56,175 +33,111 @@ const GENERATORS = [
 const sendDesign = () => window.dispatchEvent(new Event("quote:design"));
 
 const STEPS = [
-  { title: "Design it", body: "Open the designer, type your text, pick a shape and colours." },
-  { title: "Download the file", body: "Export the STL or 3MF when the preview looks right." },
-  { title: "Send it to me", body: "Attach the file to a quote request and I'll reply with a fixed price." },
+  { title: "Design it", body: "Start from a blank part or a ready-made one and change anything." },
+  { title: "Press Get a quote", body: "The design goes with your request, every part in its colour." },
+  { title: "Get a fixed price", body: "I reply within one business day, then print it here in Vancouver." },
 ];
 
-function useStage(canvasRef, sectionRef) {
-  const stage = useRef(null);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    async function load() {
-      try {
-        const { mountDesigner } = await import("./DesignerScene.js");
-        if (cancelled || !canvasRef.current) return;
-        const s = await mountDesigner(canvasRef.current, { reducedMotion });
-        if (cancelled) return s.dispose();
-        stage.current = s;
-        setReady(true);
-      } catch (err) {
-        console.warn("3D preview skipped:", err);
-      }
-    }
-
-    // Fetch three.js only once the section is about to scroll into view.
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        io.disconnect();
-        load();
-      },
-      { rootMargin: "400px" },
-    );
-    io.observe(sectionRef.current);
-
-    return () => {
-      cancelled = true;
-      io.disconnect();
-      stage.current?.dispose();
-      stage.current = null;
-    };
-  }, [canvasRef, sectionRef]);
-
-  return { stage, ready };
-}
-
 export function Designer() {
-  const sectionRef = useRef(null);
-  const canvasRef = useRef(null);
-  const { stage, ready } = useStage(canvasRef, sectionRef);
-  const [active, setActive] = useState(GENERATORS[0].key);
-  const [shown, setShown] = useState(null); // the model on the stage right now
-  const current = GENERATORS.find((g) => g.key === active);
-
-  useEffect(() => {
-    if (!ready) return;
-    let stale = false;
-    stage.current
-      .show(current.model)
-      .then(() => !stale && setShown(current.key))
-      .catch((err) => console.warn("Model failed to load:", err));
-    return () => {
-      stale = true;
-    };
-  }, [ready, current, stage]);
-
-  const live = ready && shown === active;
-
   return (
-    <section
-      ref={sectionRef}
-      id="design"
-      className="relative overflow-hidden bg-ink py-16 text-white sm:py-24 layer-lines"
-    >
+    <section id="design" className="relative overflow-hidden bg-ink py-16 text-white sm:py-24 layer-lines">
       <div
         aria-hidden
         className="pointer-events-none absolute -left-32 top-10 h-96 w-96 rounded-full bg-flame/15 blur-[120px]"
       />
       <div className="container-page relative">
-        <div className="max-w-2xl">
-          <p className="eyebrow">Design your own</p>
-          <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Make it yours in the browser.</h2>
-          <p className="mt-4 text-white/65 sm:text-lg">
-            Type your name, pick a style and watch the 3D model rebuild live. Send it over and
-            I'll print it.
-          </p>
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <p className="eyebrow">Design your own</p>
+            <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Design it in the browser. I'll print it.</h2>
+            <p className="mt-4 text-white/65 sm:text-lg">
+              A 3D modeller right here on the site, free to use. Sketch a part, put a name on it, add a
+              thread or a dowel, then send it for a fixed price.
+            </p>
+          </div>
+          <a href={EDITOR} className="btn-primary self-start whitespace-nowrap lg:self-auto">
+            Open the designer <ArrowRight size={18} />
+          </a>
         </div>
 
-        <div className="mt-10 grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:gap-10">
-          {/* The stage */}
-          <div className="relative aspect-square overflow-hidden rounded-3xl bg-[radial-gradient(ellipse_at_center,_#1d3a5c_0%,_#0c1a2e_75%)] ring-1 ring-white/10 sm:aspect-[4/3]">
+        <a
+          href={EDITOR}
+          className="group mt-10 block overflow-hidden rounded-2xl bg-paper shadow-2xl shadow-black/40 ring-1 ring-white/15 transition hover:ring-flame/60 sm:rounded-3xl"
+        >
+          <picture>
+            <source media="(max-width: 639px)" srcSet="/designer/editor-phone.webp" width="780" height="1200" />
             <img
-              src={current.image}
-              alt={current.alt}
-              className={clsx(
-                "absolute inset-0 h-full w-full object-cover transition-opacity duration-500",
-                live ? "opacity-0" : "opacity-100",
-              )}
+              src="/designer/editor.webp"
+              srcSet="/designer/editor-1104.webp 1104w, /designer/editor.webp 2208w"
+              sizes="(min-width: 1152px) 1104px, calc(100vw - 48px)"
+              width="2208"
+              height="1380"
+              loading="lazy"
+              decoding="async"
+              alt="The designer open on a name keyring in a script typeface, a pet tag, a screw-top jar and lid, and a bolt and nut, with its list of typefaces open."
+              className="block h-auto w-full"
             />
-            <canvas
-              ref={canvasRef}
-              aria-label={`3D model of a ${current.title.toLowerCase()}. Drag to turn it.`}
-              role="img"
-              className={clsx(
-                "absolute inset-0 h-full w-full cursor-grab touch-pan-y transition-opacity duration-500 active:cursor-grabbing",
-                live ? "opacity-100" : "opacity-0",
-              )}
-            />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-ink/80 to-transparent p-5">
-              <p className="font-display text-lg font-semibold">{current.title}</p>
-              {live && (
-                <p className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-widest text-white/55">
-                  <Hand size={14} /> Drag to spin
-                </p>
-              )}
-            </div>
-          </div>
+          </picture>
+        </a>
 
-          {/* The picker */}
-          <div className="flex min-w-0 flex-col">
-            <ul
-              className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
-              aria-label="Choose a design"
-            >
-              {GENERATORS.map((g) => (
-                <li key={g.key} className="flex-none snap-start lg:flex-auto">
-                  <button
-                    type="button"
-                    onClick={() => setActive(g.key)}
-                    aria-pressed={active === g.key}
-                    className={clsx(
-                      "flex w-full items-center gap-3 rounded-2xl p-2 pr-4 text-left ring-1 transition",
-                      active === g.key
-                        ? "bg-white/10 ring-flame"
-                        : "bg-white/[0.04] ring-white/10 hover:bg-white/[0.08]",
-                    )}
+        <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
+          <ul className="grid content-start gap-x-8 gap-y-6 sm:grid-cols-2">
+            {FEATURES.map(({ icon: Icon, title, body }) => (
+              <li key={title} className="flex gap-3.5">
+                <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-flame/15 text-flame ring-1 ring-flame/30">
+                  <Icon size={19} />
+                </span>
+                <div>
+                  <p className="font-display font-semibold">{title}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-white/60">{body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <div>
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-white/50">Or start from a ready-made</p>
+            <ul className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3">
+              {STARTS.map((s) => (
+                <li key={s.key}>
+                  <a
+                    href={`${EDITOR}?start=${s.key}`}
+                    className="group block h-full overflow-hidden rounded-2xl bg-white/[0.04] ring-1 ring-white/10 transition hover:bg-white/[0.08] hover:ring-flame"
                   >
-                    <img
-                      src={g.image}
-                      alt=""
-                      loading="lazy"
-                      className="h-12 w-12 flex-none rounded-xl object-cover lg:h-14 lg:w-14"
-                    />
-                    <span className="min-w-0">
-                      <span className="block whitespace-nowrap font-display font-semibold">{g.title}</span>
-                      <span className="hidden text-sm leading-snug text-white/55 lg:block">{g.body}</span>
+                    <img src={s.image} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                    <span className="flex items-center justify-between gap-1.5 px-2.5 py-2 text-[13px] font-semibold leading-tight sm:px-3 sm:py-2.5 sm:text-sm">
+                      {s.title}
+                      <ArrowRight size={15} className="hidden flex-none text-white/40 transition group-hover:text-flame sm:block" />
                     </span>
-                  </button>
+                  </a>
                 </li>
               ))}
             </ul>
-
-            <p className="mt-4 text-sm leading-relaxed text-white/65 lg:hidden">{current.body}</p>
-
-            <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center lg:mt-6">
-              <a href={`${site.designerUrl}/?shape=${current.key}`} target="_blank" rel="noopener" className="btn-primary whitespace-nowrap">
-                Customize yours <ArrowUpRight size={18} />
-              </a>
-              <a
-                href={`${site.designerUrl}/case`}
-                target="_blank"
-                rel="noopener"
-                className="inline-flex items-center gap-2 self-center text-sm font-medium text-white/70 hover:text-white sm:self-auto"
-              >
-                <Smartphone size={16} /> Or design a phone case
-              </a>
-            </div>
+            <p className="mt-6 text-sm text-white/55">
+              Light-up signs, NFC business fobs and phone cases are still made in the classic designer:
+            </p>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {CLASSIC.map(({ href, title, image, icon: Icon }) => (
+                <li key={title}>
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener"
+                    className="inline-flex items-center gap-2 rounded-full bg-white/[0.04] py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-white/80 ring-1 ring-white/10 transition hover:bg-white/[0.08] hover:text-white"
+                  >
+                    {image ? (
+                      <img src={image} alt="" loading="lazy" className="h-7 w-7 rounded-full object-cover" />
+                    ) : (
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10">
+                        <Icon size={15} />
+                      </span>
+                    )}
+                    {title}
+                    <ArrowUpRight size={14} className="text-white/45" />
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
 
@@ -237,12 +150,12 @@ export function Designer() {
               <p className="eyebrow">Send your design</p>
               <h3 className="mt-3 text-2xl font-bold sm:text-3xl">Made something? Get it printed.</h3>
               <p className="mt-4 text-white/65">
-                Send the file from the designer with a quote request and you'll get a fixed price
-                within one business day.
+                Press Get a quote in the designer and you'll have a fixed price within one business day.
+                Made it in the classic designer or your own CAD? Send the STL or 3MF here instead.
               </p>
             </div>
             <a href="#quote" onClick={sendDesign} className="btn-outline-light self-start lg:self-auto">
-              Send my design <ArrowRight size={18} />
+              Send a file <ArrowRight size={18} />
             </a>
           </div>
           <ol className="mt-8 grid gap-5 sm:grid-cols-3">

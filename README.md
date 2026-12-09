@@ -23,10 +23,11 @@ so new requests show up in the same admin panel as before. Nothing to migrate.
 | Business name, description, email, social links | `site.config.js` |
 | Prices | `site.config.js` → `pricing` |
 | Reviews, Google and Marketplace links | `site.config.js` → `reviews` |
-| Generator app link ("Design your own") | `site.config.js` → `designerUrl` |
+| Classic designer link (light-up sign, NFC fob, phone case) | `site.config.js` → `designerUrl` |
 | Sticker page (/stickers): paper colours, finishes, max width, prices | `site.config.js` → `stickers`, code in `src/stickers/` |
 | Full-colour, custom-cut stickers (/stickers/#colour): materials, size limits, prices | `site.config.js` → `stickers.colour`, code in `src/stickers/ColourStudio.jsx` + `colour.js`, crop / auto-crop in `CropDialog.jsx` |
-| Generator cards | `src/components/Designer.jsx` + `public/designer/` |
+| Home page "Design your own" section, its pictures | `src/components/Designer.jsx` + `public/designer/` |
+| Part editor (/design): presets, their sizes and clearances | `src/design/kernel/presets.js` (see below) |
 | Portfolio photos | `public/work/` + `src/work.js` |
 | Specs & materials (confirm before launch) | `src/components/Materials.jsx` |
 | Link-preview image (1200×630) | `public/og-image.jpg` |
@@ -35,6 +36,35 @@ so new requests show up in the same admin panel as before. Nothing to migrate.
 | Tree magnets on the 3D models page | `node scripts/tree-magnet-models.mjs ../Weave-Trial/pnw-tree-magnets/stl` → `public/models/trees/` (card pictures are renders of the same models) |
 | Construction models on the 3D models page (1:50, in mm) | `node scripts/construction-models.mjs ../Weave-Trial origin/claude/zen-darwin-fzhu3j` → `public/models/construction/`; names and collections in `src/models/catalog.js` |
 | Google Search Console verification | `site.config.js` → `googleSiteVerification` |
+
+## Part editor (/design)
+
+A CAD editor in the browser, and the home page's "Design your own" section (the menu
+links straight to it). People sketch on the bed or on a face, extrude and cut, move and
+turn parts, and add presets: dowels and their holes, M3–M12 bolts and nuts, nut traps,
+threaded and heat-set insert holes, countersunk or counterbored screw holes, magnet
+pockets, and screw-top jars and lids, with 0.2 mm clearance by default. Up to four
+colours, same price. "Get a quote" opens the usual quote form with the design attached
+as a 3MF (with colours) and a summary of it; the request is tagged "Design your own: ".
+
+Lettering: the Text tool (T) puts words on any flat face, raised, engraved (or cut right
+through, with stencil bridges), inlaid flush in a second colour, or as a part of its own,
+in the 48 typefaces the classic designer uses. The name keyring, pet tag and stencil are
+templates in the editor; `/design/?start=keyring` (`pettag`, `stencil`) opens on one, as
+the home page's cards do. The light-up sign, NFC fob and phone case are still made in the
+classic designer (`designerUrl`).
+
+- Geometry: Manifold (WebAssembly) in a worker, `src/design/kernel/`; lettering in
+  `text.js` and `lettering.js` (opentype.js, loaded only when a design has lettering)
+- Typefaces: `public/fonts/faces/` (licences in its README), listed in
+  `src/design/text/faces.js`; the picker's previews come from
+  `node scripts/font-specimens.mjs` → `src/design/text/specimens.json`
+- Templates: `src/design/model/templates.js`
+- The design: `src/design/model/doc.js`, kept in the browser (local storage) and
+  saved or opened as a `.json` or `.3mf` file
+- The view: `src/design/viewport/` (three.js); the panels: `src/design/ui/`
+- `/design/?debug` puts the editor on `window.__dz`, for poking at from the console
+- Tests run with `npm test`
 
 ## Google reviews
 

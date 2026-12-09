@@ -155,6 +155,22 @@ const pageData = {
     },
     breadcrumbs("Shop", "/models/"),
   ],
+  "/design/index.html": [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      name: `${site.name} designer`,
+      url: `${url}/design/`,
+      description:
+        "A free 3D modeller in the browser: sketch and extrude parts, add names in 48 typefaces, dowels, threads, magnet pockets and screw-top jars, then have the design 3D printed in Vancouver.",
+      applicationCategory: "DesignApplication",
+      operatingSystem: "Any",
+      browserRequirements: "Requires JavaScript and WebGL",
+      offers: { "@type": "Offer", price: 0, priceCurrency: "CAD" },
+      provider: { "@id": `${url}/#business` },
+    },
+    breadcrumbs("Design your own", "/design/"),
+  ],
 };
 const ldJson = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
 
@@ -248,6 +264,7 @@ function seo() {
           `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
           `  <url><loc>${url}/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>\n` +
           `  <url><loc>${url}/stickers/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
+          `  <url><loc>${url}/design/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
           // /bike/ is parked (still served, not listed).
           `  <url><loc>${url}/models/</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n` +
           models
@@ -286,9 +303,12 @@ export default defineConfig({
         bike: fileURLToPath(new URL("./bike/index.html", import.meta.url)),
         models: fileURLToPath(new URL("./models/index.html", import.meta.url)),
         account: fileURLToPath(new URL("./account/index.html", import.meta.url)),
+        design: fileURLToPath(new URL("./design/index.html", import.meta.url)),
       },
     },
   },
+  // The /design editor's geometry worker imports modules (src/design/kernel/worker.js).
+  worker: { format: "es" },
   server: {
     proxy: {
       "/api": {

@@ -1,0 +1,899 @@
+// The editor: the design being made, its undo history, what's selected and
+// which tool is out, and every change a click or a field can make. The view
+// (viewport/) and the panels (ui/) read the store and call these; the
+// kernel worker rebuilds the bodies whenever the design changes.
+
+import {
+  addEntities, addFeature, colourAllowed, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBodies, madeBody, modeOf, partBodies, readDoc,
+  removeEntities, removeFeature, renameFeature, setBody, summary, takeId, updateEntity, updateFeature, withBody, withParts, BED, DEFAULT_COLOUR, MAX_COLOURS,
+} from "../model/doc.js";
+import { TEMPLATES, addTemplate } from "../model/templates.js";
+import { PRESETS, presetMode, presetParams } from "../kernel/presets.js";
+import { frameFrom } from "../kernel/frame.js";
+import { designBytes, fileSlug, readDesignBytes, to3mf, toStl } from "../export/formats.js";
+import { createStore } from "./store.js";
+
+const SAVE_KEY = "printyours.design.v1";
+// Changes to one thing this close together undo as one (a drag, typing).
+const MERGE_MS = 1200;
+const UNDO_LIMIT = 150;
+export const SKETCH_TOOLS = ["line", "rect", "circle", "arc", "polygon"];
+
+export const HINTS = {
+  select: "Click a part or a face. Drag to turn the view, right-drag to pan, scroll or pinch to zoom.",
+  plane: "Pick a plane or a flat face of a part to sketch on.",
+  pointer: "Click a curve to change its size, or pick a drawing tool.",
+  line: "Click to add points. Double-click or press Enter to stop. Type a length after a click.",
+  rect: "Click one corner, then the opposite one. Type the width after the first click.",
+  circle: "Click the centre, then the edge. Type a diameter after the first click.",
+  arc: "Click where it starts, where it ends, then a point it passes through.",
+  polygon: "Click the centre, then a corner. Type the size across the flats after the first click.",
+  place: "Click a flat face of a part to put it there.",
+  placeNew: "Click the bed, or a flat face to stand it on.",
+  placeText: "Click a flat face to raise, engrave or inlay the text there, or the bed for letters of their own.",
+  move: "Drag the arrows to move it, or type how far in the panel.",
+  extrude: "Drag the arrow or type a distance. Click a region to add it or leave it out.",
+};
+
+function loadSaved(storage) {
+  try {
+    const text = storage?.getItem(SAVE_KEY);
+    return text ? readDoc(text) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Face id -> { body, face } for a build, made once.
+const faceIndexes = new WeakMap();
+export function faceIndex(built) {
+  if (!built) return new Map();
+  let index = faceIndexes.get(built);
+  if (!index) {
+    index = new Map();
+    for (const b of built.bodies) for (const f of b.faces ?? []) index.set(f.id, { body: b.id, face: f });
+    faceIndexes.set(built, index);
+  }
+  return index;
+}
+
+// The body a face (by its feature and key) is on now, or null.
+export function bodyOfRef(built, ref) {
+  if (!built || !ref) return null;
+  for (const b of built.bodies) if (b.faces?.some((f) => f.feature === ref.feature && f.key === ref.key)) return b.id;
+  return null;
+}
+
+// The parts that go along when a part is moved or turned: those made with it
+// (a name keyring's letters), inlays set into it and lettering of its own
+// standing on one of its faces, and theirs in turn.
+export function companions(doc, built, bodyId) {
+  const going = new Set([bodyId]);
+  const todo = [bodyId];
+  while (todo.length) {
+    const id = todo.pop();
+    for (const f of doc.features) {
+      if (f.type !== "preset") continue;
+      const on = f.target ?? (PRESETS[f.preset]?.fonts && f.at?.ref ? bodyOfRef(built, f.at.ref) : null);
+      const goes = madeBody(f) === id ? partBodies(f) : on === id ? madeBodies(f) : [];
+      for (const b of goes) {
+        if (going.has(b) || !doc.bodies[b]) continue;
+        going.add(b);
+        todo.push(b);
+      }
+    }
+  }
+  going.delete(bodyId);
+  return [...going];
+}
+
+// The bodies built and not empty, in order.
+export const liveBodies = (built) => (built?.bodies ?? []).filter((b) => !b.empty);
+
+// Overall size and whether it fits the build box: { min, max, size, fits, below }.
+export function extentOf(bodies) {
+  if (!bodies.length) return null;
+  const min = [0, 1, 2].map((i) => Math.min(...bodies.map((b) => b.bbox.min[i])));
+  const max = [0, 1, 2].map((i) => Math.max(...bodies.map((b) => b.bbox.max[i])));
+  const size = max.map((v, i) => v - min[i]);
+  const eps = 0.01;
+  const inside = min[0] >= -BED.x / 2 - eps && max[0] <= BED.x / 2 + eps && min[1] >= -BED.y / 2 - eps && max[1] <= BED.y / 2 + eps && max[2] <= BED.z + eps;
+  return { min, max, size, fits: inside && min[2] >= -eps, tooBig: size[0] > BED.x + eps || size[1] > BED.y + eps || size[2] > BED.z + eps, below: min[2] < -eps, outside: !inside };
+}
+
+// Where something w × d goes beside what's already on the bed: to the right,
+// the left, in front or behind, the first of those where it stays on the bed.
+export function besideSpot(ext, w, d, gap = 10) {
+  const hx = BED.x / 2, hy = BED.y / 2;
+  const clamp = (v, h, half) => Math.min(Math.max(v, -h + half), h - half);
+  const midX = clamp((ext.min[0] + ext.max[0]) / 2, hx, w / 2);
+  const midY = clamp((ext.min[1] + ext.max[1]) / 2, hy, d / 2);
+  const spots = [
+    [ext.max[0] + gap + w / 2, midY],
+    [ext.min[0] - gap - w / 2, midY],
+    [midX, ext.min[1] - gap - d / 2],
+    [midX, ext.max[1] + gap + d / 2],
+  ];
+  return spots.find(([x, y]) => Math.abs(x) + w / 2 <= hx && Math.abs(y) + d / 2 <= hy) ?? spots[0];
+}
+
+export function createEditor({ kernel, filaments, storage = globalThis.localStorage ?? null, track = () => {} }) {
+  const saved = loadSaved(storage);
+  const store = createStore({
+    doc: saved ?? emptyDoc(),
+    restored: Boolean(saved?.features.length),
+    past: [],
+    future: [],
+    merge: null,
+    built: null,
+    builtDoc: null,
+    building: false,
+    kernel: kernel.status,
+    kernelMessage: null,
+    tool: "select",
+    sketchTool: "rect",
+    selection: null,
+    sketch: null,
+    draft: null,
+    extrude: null,
+    placing: null,
+    upTo: null,
+    hidden: {},
+    panel: "parts",
+    sheet: null,
+    library: false,
+    quote: null,
+    toast: null,
+    grid: 1,
+    polygonSides: 6,
+    gizmo: "translate",
+    confirm: null,
+    combineWith: null,
+    view: 0,
+  });
+  const get = store.get;
+  const set = store.set;
+  const filament = (key) => filaments.find((f) => f.key === key) ?? filaments.find((f) => f.key === DEFAULT_COLOUR) ?? filaments[0];
+
+  // --- the kernel ---------------------------------------------------------------
+
+  let asked = null;
+  function rebuild() {
+    const { doc, upTo, kernel: status } = get();
+    if (status !== "ready") return;
+    if (asked && asked.doc === doc && asked.upTo === upTo) return;
+    asked = { doc, upTo };
+    set({ building: true });
+    kernel.build(doc, { upTo }).then(
+      (result) => {
+        if (!result) return;
+        const now = get();
+        set({ built: result, builtDoc: doc, building: !(now.doc === doc && now.upTo === upTo) });
+      },
+      (err) => {
+        set({ building: false });
+        toast(`The model couldn't be rebuilt: ${err.message}`, "error");
+      },
+    );
+  }
+  function kernelStatus(status, message) {
+    set({ kernel: status, kernelMessage: message });
+    if (status === "ready") rebuild();
+  }
+
+  // --- saving -------------------------------------------------------------------
+
+  let saveTimer = null;
+  function saveNow() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    try {
+      storage?.setItem(SAVE_KEY, JSON.stringify(get().doc));
+    } catch {
+      // Full or blocked storage: the design still works, it just won't be there next visit.
+    }
+  }
+  function saveSoon() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 400);
+  }
+
+  store.subscribe((s, prev) => {
+    if (s.doc !== prev.doc || s.upTo !== prev.upTo) rebuild();
+    if (s.doc !== prev.doc) saveSoon();
+  });
+
+  // --- changes and undo -----------------------------------------------------------
+
+  // Makes `doc` the design, undoable. `merge`: a key; changes with the same
+  // key close together undo as one.
+  function commit(doc, { merge = null } = {}) {
+    const s = get();
+    if (doc === s.doc) return;
+    const now = Date.now();
+    const merging = merge && s.merge?.key === merge && now - s.merge.at < MERGE_MS;
+    set({
+      doc,
+      past: merging ? s.past : [...s.past.slice(-(UNDO_LIMIT - 1)), s.doc],
+      future: [],
+      merge: merge ? { key: merge, at: now } : null,
+      restored: false,
+    });
+  }
+
+  // After an undo or an open: sessions and selections that point at what's
+  // gone are put away.
+  function reconcile() {
+    const s = get();
+    const patch = {};
+    if (s.sketch && !findFeature(s.doc, s.sketch.id)) Object.assign(patch, { sketch: null, draft: null, tool: "select", upTo: null });
+    if (s.extrude && !findFeature(s.doc, s.extrude.id)) patch.extrude = null;
+    const sel = s.selection;
+    if (sel?.kind === "feature" && !findFeature(s.doc, sel.id)) patch.selection = null;
+    if (sel?.kind === "body" && !s.doc.bodies[sel.id]) patch.selection = null;
+    if (sel?.kind === "bodies" && sel.ids.some((id) => !s.doc.bodies[id])) patch.selection = null;
+    if (sel?.kind === "entities") {
+      const sk = findFeature(s.doc, sel.sketch);
+      const ids = sel.ids.filter((id) => sk?.entities?.some((e) => e.id === id));
+      if (ids.length !== sel.ids.length) patch.selection = ids.length ? { ...sel, ids } : null;
+    }
+    if (sel?.kind === "regions" && !findFeature(s.doc, sel.sketch)) patch.selection = null;
+    set(patch);
+  }
+
+  function undo() {
+    const s = get();
+    if (s.draft) return set({ draft: null });
+    if (!s.past.length) return;
+    set({ doc: s.past[s.past.length - 1], past: s.past.slice(0, -1), future: [s.doc, ...s.future], merge: null });
+    reconcile();
+  }
+
+  function redo() {
+    const s = get();
+    if (!s.future.length) return;
+    set({ doc: s.future[0], past: [...s.past, s.doc], future: s.future.slice(1), merge: null });
+    reconcile();
+  }
+
+  let toastId = 0;
+  function toast(text, level = "info", ms = level === "error" ? 6000 : 3500) {
+    const id = ++toastId;
+    set({ toast: { text, level, id } });
+    setTimeout(() => {
+      if (get().toast?.id === id) set({ toast: null });
+    }, ms);
+  }
+
+  // --- tools and selection --------------------------------------------------------
+
+  function select(selection) {
+    set({ selection, confirm: null });
+  }
+
+  // Puts away whatever's half done (a drawing, a placement), keeping what's made.
+  function settle() {
+    const s = get();
+    if (s.extrude) finishExtrude();
+    set({ draft: null, placing: null, confirm: null });
+  }
+
+  function setTool(tool) {
+    const s = get();
+    if (SKETCH_TOOLS.includes(tool) || tool === "pointer") {
+      if (!s.sketch) {
+        beginSketch(tool === "pointer" ? "rect" : tool);
+        return;
+      }
+      set({ tool, sketchTool: tool === "pointer" ? s.sketchTool : tool, draft: null, selection: tool === "pointer" ? s.selection : null });
+      return;
+    }
+    if (s.sketch) finishSketch({ extrude: false });
+    settle();
+    if (tool === "move") {
+      const body = selectedBody();
+      set({ tool: "move", selection: body ? { kind: "body", id: body } : null });
+      return;
+    }
+    set({ tool, library: tool === "place" ? get().library : false });
+  }
+
+  function escape() {
+    const s = get();
+    if (s.confirm) return set({ confirm: null });
+    if (s.quote) return set({ quote: null });
+    if (s.library) return set({ library: false });
+    if (s.draft) return set({ draft: null });
+    if (s.extrude) return cancelExtrude();
+    if (s.placing) return set({ placing: null, tool: "select" });
+    if (s.sketch) {
+      if (s.tool !== "pointer") return set({ tool: "pointer", selection: null });
+      return finishSketch({ extrude: false });
+    }
+    if (s.tool !== "select") return set({ tool: "select" });
+    if (s.selection) return select(null);
+  }
+
+  function selectedBody() {
+    const sel = get().selection;
+    if (sel?.kind === "body") return sel.id;
+    if (sel?.kind === "bodies") return sel.ids[0];
+    return null;
+  }
+
+  // A click on a body: select it (shift or ctrl adds it to those selected).
+  function pickBody(id, face = null, { add = false } = {}) {
+    const sel = get().selection;
+    if (add && (sel?.kind === "body" || sel?.kind === "bodies")) {
+      const ids = sel.kind === "body" ? [sel.id] : sel.ids;
+      const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+      select(next.length === 1 ? { kind: "body", id: next[0] } : next.length ? { kind: "bodies", ids: next } : null);
+      return;
+    }
+    select({ kind: "body", id, face });
+  }
+
+  function toggleHidden(id) {
+    const hidden = { ...get().hidden };
+    if (hidden[id]) delete hidden[id];
+    else hidden[id] = true;
+    set({ hidden });
+  }
+
+  // --- sketches -------------------------------------------------------------------
+
+  function beginSketch(tool = null) {
+    settle();
+    set({ tool: "plane", sketchTool: tool ?? get().sketchTool, selection: null, library: false });
+  }
+
+  // Starts a sketch on a plane (`at`: { base } or { o, n, x, ref }); `target`
+  // is the body of the face it's on, if any.
+  function startSketchOn(at, { target = null } = {}) {
+    const [doc, f] = addFeature(get().doc, { type: "sketch", at, entities: [] });
+    commit(doc);
+    set({ sketch: { id: f.id, target, fresh: true }, tool: get().sketchTool, selection: null, draft: null, view: get().view + 1 });
+    track("Design sketch started");
+  }
+
+  function editSketch(id) {
+    const s = get();
+    const index = s.doc.features.findIndex((f) => f.id === id);
+    if (index < 0) return;
+    settle();
+    const f = s.doc.features[index];
+    set({
+      sketch: { id, target: bodyOfRef(s.built, f.at?.ref), fresh: false },
+      upTo: index + 1 < s.doc.features.length ? index + 1 : null,
+      tool: "pointer",
+      selection: null,
+      view: s.view + 1,
+    });
+  }
+
+  // Leaves the sketch. A new sketch with closed shapes goes straight to
+  // pulling them up (Shapr3D does the same); an empty one is dropped.
+  function finishSketch({ extrude = true } = {}) {
+    const s = get();
+    if (!s.sketch) return;
+    const f = findFeature(s.doc, s.sketch.id);
+    const session = s.sketch;
+    set({ sketch: null, draft: null, tool: "select", upTo: null, selection: null });
+    if (!f) return;
+    if (!f.entities?.length && session.fresh) {
+      commit(removeFeature(get().doc, f.id));
+      return;
+    }
+    const used = get().doc.features.some((g) => g.type === "extrude" && g.sketch === f.id);
+    if (extrude && session.fresh && !used) {
+      // Its regions come with the next build; wait for it.
+      const check = () => {
+        const now = get();
+        // Something else started meanwhile: leave it be.
+        if (now.sketch || now.extrude || now.tool !== "select" || !findFeature(now.doc, f.id)) return true;
+        if (now.builtDoc !== now.doc) return false;
+        const built = now.built?.sketches?.find((k) => k.id === f.id);
+        if (built?.regions.length) startExtrude(f.id, null, { target: session.target });
+        return true;
+      };
+      if (!check()) {
+        const off = store.subscribe(() => {
+          if (check()) off();
+        });
+      }
+    }
+  }
+
+  function addEntity(entity) {
+    const s = get();
+    if (!s.sketch) return null;
+    const [doc, made] = addEntities(s.doc, s.sketch.id, [entity]);
+    commit(doc);
+    return made[0];
+  }
+
+  function changeEntity(entity) {
+    const s = get();
+    const sk = s.sketch?.id ?? s.selection?.sketch;
+    if (!sk) return;
+    commit(updateEntity(s.doc, sk, entity), { merge: `entity:${entity.id}` });
+  }
+
+  function deleteEntities(ids) {
+    const s = get();
+    const sk = s.sketch?.id;
+    if (!sk || !ids.length) return;
+    commit(removeEntities(s.doc, sk, ids));
+    select(null);
+  }
+
+  // --- extrude --------------------------------------------------------------------
+
+  function startExtrude(sketchId, regions = null, { target = null, distance = 10 } = {}) {
+    const s = get();
+    const sk = findFeature(s.doc, sketchId);
+    if (!sk) return;
+    const onBody = target ?? bodyOfRef(s.built, sk.at?.ref);
+    const mode = onBody ? (distance >= 0 ? "join" : "cut") : "new";
+    const [doc, f] = addFeature(s.doc, { type: "extrude", sketch: sketchId, regions, distance, symmetric: false, through: false, mode, target: onBody ?? null });
+    commit(doc);
+    set({ extrude: { id: f.id, auto: Boolean(onBody) }, selection: { kind: "feature", id: f.id }, tool: "select" });
+  }
+
+  function setExtrude(patch, { explicitMode = false } = {}) {
+    const s = get();
+    if (!s.extrude && s.selection?.kind !== "feature") return;
+    const id = s.extrude?.id ?? s.selection.id;
+    let f = findFeature(s.doc, id);
+    if (!f || f.type !== "extrude") return;
+    let next = { ...f, ...patch };
+    if (s.extrude?.auto && !explicitMode && patch.distance !== undefined && f.target && next.mode !== "new" && next.mode !== "intersect") {
+      next.mode = next.distance < 0 ? "cut" : "join";
+    }
+    if (explicitMode && s.extrude) set({ extrude: { ...s.extrude, auto: false } });
+    let doc = s.doc;
+    if (next.mode === "new") [doc, next] = withBody(doc, next);
+    if (next.mode !== "new" && !next.target) {
+      const fallback = liveBodies(s.built)[0]?.id ?? null;
+      next.target = fallback;
+    }
+    commit(updateFeature(doc, id, next), { merge: `feature:${id}:${Object.keys(patch).join(",")}` });
+  }
+
+  // Adds a region to the extrude, or leaves it out (at least one stays).
+  function toggleRegion(key) {
+    const s = get();
+    const f = s.extrude && findFeature(s.doc, s.extrude.id);
+    if (!f) return;
+    const built = s.built?.sketches?.find((k) => k.id === f.sketch);
+    const current = f.regions?.length ? f.regions : (built?.regions ?? []).filter((r) => r.solid).map((r) => r.key);
+    const next = current.includes(key) ? current.filter((k) => k !== key) : [...current, key];
+    if (!next.length) return toast("An extrude needs at least one region.");
+    commit(updateFeature(s.doc, f.id, { regions: next }));
+  }
+
+  function finishExtrude() {
+    const s = get();
+    if (!s.extrude) return;
+    const f = findFeature(s.doc, s.extrude.id);
+    set({ extrude: null, selection: f ? { kind: "body", id: madeBody(f) ?? f.target } : null });
+    track("Design extrude", { mode: f?.mode ?? "none" });
+  }
+
+  function cancelExtrude() {
+    const s = get();
+    if (!s.extrude) return;
+    const id = s.extrude.id;
+    set({ extrude: null, selection: null });
+    commit(removeFeature(get().doc, id));
+  }
+
+  // --- presets and shapes -----------------------------------------------------------
+
+  function beginPlace(placing) {
+    settle();
+    if (get().sketch) finishSketch({ extrude: false });
+    set({ placing, tool: "place", library: false, selection: null });
+  }
+
+  // Is the thing being placed its own body (so the bed will do)? Text is
+  // either: on the bed it's letters of their own.
+  function placingNew(placing = get().placing) {
+    if (!placing) return false;
+    if (placing.kind === "shape") return true;
+    if (PRESETS[placing.preset]?.onBed) return true;
+    return presetMode(placing.preset, presetParams(placing.preset, placing.params)) === "new";
+  }
+
+  // Puts what's being placed at a click: { point, normal, face: { feature, key, planar, n, centroid } | null, body | null }.
+  function placeAt(hit) {
+    const s = get();
+    const placing = s.placing;
+    if (!placing) return;
+    const own = placingNew(placing);
+    if (!hit.body && !own) return toast("Put it on a flat face of a part.");
+    if (hit.face && !hit.face.planar) return toast("Pick a flat face: a round one can't take it.");
+    const n = hit.face ? hit.face.n : [0, 0, 1];
+    const frame = frameFrom(hit.point, n);
+    const at = { o: frame.o, n: frame.n, x: frame.x, ...(hit.face?.feature ? { ref: { feature: hit.face.feature, key: hit.face.key } } : {}) };
+    let feature;
+    if (placing.kind === "shape") {
+      const shape = placing.shape;
+      feature = shape === "box" ? { type: "box", size: [20, 20, 20] } : shape === "cylinder" ? { type: "cylinder", diameter: 20, height: 20 } : { type: "sphere", diameter: 20 };
+      feature = { ...feature, at, mode: "new" };
+    } else {
+      const def = PRESETS[placing.preset];
+      // Off the bed's own params (text standing alone) when there's no part to go on.
+      const params = { ...(placing.params ?? {}), ...(!hit.body && def?.onBed ? def.onBed : {}) };
+      const mode = presetMode(placing.preset, presetParams(placing.preset, params));
+      feature = { type: "preset", preset: placing.preset, params, at, ...(mode === "new" ? {} : { target: hit.body }) };
+    }
+    const [doc, f] = addFeature(s.doc, feature);
+    commit(doc);
+    set({ placing: null, tool: "select", selection: { kind: "feature", id: f.id } });
+    track("Design preset placed", { preset: placing.kind === "shape" ? placing.shape : placing.preset });
+  }
+
+  // Changes a feature's numbers (a preset's params, a box's size...).
+  function changeFeature(id, patch, mergeKey = null) {
+    const s = get();
+    const f = findFeature(s.doc, id);
+    if (!f) return;
+    commit(updateFeature(s.doc, id, patch), { merge: `feature:${id}:${mergeKey ?? Object.keys(patch).join(",")}` });
+  }
+
+  // A preset's parameters. One that switches it between a body of its own
+  // and a cut (a dowel pin to a dowel hole) gets a body or a part to cut.
+  function changeParams(id, patch) {
+    const s = get();
+    const f = findFeature(s.doc, id);
+    if (!f) return;
+    let next = { ...f, params: { ...f.params, ...patch } };
+    let doc = s.doc;
+    if (modeOf(next) === "new") [doc, next] = withBody(doc, next);
+    else if (!next.target) {
+      const target = bodyOfRef(s.built, next.at?.ref);
+      if (!target) return toast(PRESETS[f.preset]?.onBed ? "Put the text on a face of a part to raise, engrave or inlay it." : "Put it on a face of a part to make a hole or a peg.");
+      next = { ...next, target };
+    }
+    [doc, next] = withParts(doc, next);
+    commit(updateFeature(doc, id, next), { merge: `feature:${id}:params:${Object.keys(patch).join(",")}` });
+  }
+
+  // Starts from a template (templates.js): a keyring, a pet tag, a stencil,
+  // added beside what's there, or on its own when `fresh`.
+  function useTemplate(key, { fresh = false } = {}) {
+    const t = TEMPLATES[key];
+    if (!t) return;
+    settle();
+    if (get().sketch) finishSketch({ extrude: false });
+    const s = get();
+    const base = fresh ? { ...emptyDoc(t.name), clearance: s.doc.clearance } : s.doc;
+    const ext = fresh ? null : extentOf(liveBodies(s.built));
+    const at = ext ? besideSpot(ext, t.width, t.depth) : [0, 0];
+    const [doc, words] = addTemplate(base, key, at);
+    if (fresh) {
+      load(doc);
+      if (s.doc.features.length) toast("Your last design is one Undo away.", "info", 7000);
+    } else {
+      commit(doc);
+      set({ view: get().view + 1 });
+    }
+    // Its words selected, ready to be changed.
+    set({ library: false, placing: null, tool: "select", selection: { kind: "feature", id: words.id } });
+    track("Design template", { template: key });
+  }
+
+  // --- bodies ---------------------------------------------------------------------
+
+  function setColour(bodyId, key) {
+    const s = get();
+    const live = liveBodies(s.built).map((b) => b.id);
+    if (!colourAllowed(s.doc, bodyId, key, live.includes(bodyId) ? live : [...live, bodyId])) {
+      return toast(`A print can use ${MAX_COLOURS} colours at most (the printer holds four spools). Use a colour already in the design, or change another part first.`);
+    }
+    commit(setBody(s.doc, bodyId, { colour: key }));
+  }
+
+  function renameBody(bodyId, name) {
+    const s = get();
+    commit(setBody(s.doc, bodyId, { name: String(name).slice(0, 60) || s.doc.bodies[bodyId]?.name }), { merge: `rename:${bodyId}` });
+  }
+
+  function removeBody(bodyId) {
+    const s = get();
+    commit(withoutBodies(s, [bodyId]));
+    select(null);
+    if (s.tool === "move") set({ tool: "select" });
+  }
+
+  // The design without these bodies and the parts that go along with them
+  // (a keyring's letters, a tag's inlays).
+  function withoutBodies(s, ids) {
+    let doc = s.doc;
+    const going = new Set(ids.flatMap((id) => [id, ...companions(s.doc, s.built, id)]));
+    for (const id of going) if (doc.bodies[id]) [doc] = deleteBody(doc, id);
+    return doc;
+  }
+
+  // Moves a body by `delta` mm; a second drag right after merges into the same move.
+  function moveBody(bodyId, delta) {
+    const s = get();
+    const d = delta.map((v) => Math.round(v * 100) / 100);
+    if (d.every((v) => v === 0)) return;
+    const last = lastMoveOf(s.doc, bodyId);
+    if (last && (last.rotate ?? [0, 0, 0]).every((v) => !v)) {
+      commit(updateFeature(s.doc, last.id, { move: last.move.map((v, i) => Math.round((v + d[i]) * 100) / 100) }), { merge: `move:${last.id}` });
+      return;
+    }
+    const [doc] = addFeature(s.doc, { type: "transform", body: bodyId, move: d, rotate: [0, 0, 0], ...along(s, bodyId) });
+    commit(doc, { merge: `move-new:${bodyId}` });
+  }
+
+  function rotateBody(bodyId, rotate) {
+    const s = get();
+    const [doc] = addFeature(s.doc, { type: "transform", body: bodyId, move: [0, 0, 0], rotate, ...along(s, bodyId) });
+    commit(doc);
+  }
+
+  // A move's `with`: the parts that go along with the one moved.
+  function along(s, bodyId) {
+    const others = companions(s.doc, s.built, bodyId);
+    return others.length ? { with: others } : {};
+  }
+
+  function copyBody(bodyId) {
+    const s = get();
+    const b = s.built?.bodies.find((x) => x.id === bodyId);
+    const width = b && !b.empty ? b.bbox.max[0] - b.bbox.min[0] : 20;
+    const [doc, f] = addFeature(s.doc, { type: "transform", body: bodyId, move: [Math.round(width + 5), 0, 0], rotate: [0, 0, 0], copy: true });
+    commit(doc);
+    select({ kind: "body", id: f.copy });
+  }
+
+  // A move worked out from where a body is (its box), made once the bodies
+  // built are the design's: two clicks or nudges before a rebuild would
+  // otherwise both count from the old place. The latest one asked wins.
+  let pendingMove = null;
+  function moveFromBox(bodyId, deltaOf) {
+    pendingMove = { id: bodyId, deltaOf };
+    applyPendingMove();
+  }
+  function applyPendingMove() {
+    const s = get();
+    if (!pendingMove || s.builtDoc !== s.doc) return;
+    const { id, deltaOf } = pendingMove;
+    pendingMove = null;
+    const b = s.built?.bodies.find((x) => x.id === id);
+    if (!b || b.empty) return;
+    moveBody(id, deltaOf(b.bbox));
+  }
+  store.subscribe((s, prev) => {
+    if (s.built !== prev.built) applyPendingMove();
+  });
+
+  // Puts a body's middle at `value` along an axis (0 x, 1 y, 2 z).
+  function moveBodyTo(bodyId, axis, value) {
+    moveFromBox(bodyId, (box) => [0, 1, 2].map((i) => (i === axis ? value - (box.min[i] + box.max[i]) / 2 : 0)));
+  }
+
+  // Sets a body down on the bed (its lowest point at z = 0), or in the middle of it.
+  function dropToBed(bodyId) {
+    moveFromBox(bodyId, (box) => [0, 0, -box.min[2]]);
+  }
+
+  function centreOnBed(bodyId) {
+    moveFromBox(bodyId, (box) => [-(box.min[0] + box.max[0]) / 2, -(box.min[1] + box.max[1]) / 2, 0]);
+  }
+
+  function combine(target, tools, op, keep = false) {
+    const s = get();
+    if (!target || !tools.length) return;
+    const [doc, f] = addFeature(s.doc, { type: "boolean", op, target, tools, keep });
+    commit(doc);
+    select({ kind: "body", id: target });
+    track("Design combine", { op });
+    return f;
+  }
+
+  // --- features -------------------------------------------------------------------
+
+  function deleteFeature(id, { withDependents = false } = {}) {
+    const s = get();
+    let doc = s.doc;
+    const gone = [id, ...(withDependents ? dependents(doc, id).map((f) => f.id) : [])];
+    for (const g of gone) doc = removeFeature(doc, g);
+    if (s.extrude && gone.includes(s.extrude.id)) set({ extrude: null });
+    commit(doc);
+    select(null);
+    reconcile();
+  }
+
+  function renameFeatureTo(id, name) {
+    commit(renameFeature(get().doc, id, name), { merge: `rename:${id}` });
+  }
+
+  // Deletes what's selected: curves in a sketch, a body, a feature.
+  function deleteSelection() {
+    const s = get();
+    const sel = s.selection;
+    if (!sel) return;
+    if (sel.kind === "entities") return deleteEntities(sel.ids);
+    if (sel.kind === "body") return removeBody(sel.id);
+    if (sel.kind === "bodies") {
+      commit(withoutBodies(s, sel.ids));
+      return select(null);
+    }
+    if (sel.kind === "feature") {
+      if (dependents(s.doc, sel.id).length) return set({ confirm: { kind: "delete-feature", id: sel.id } });
+      return deleteFeature(sel.id);
+    }
+  }
+
+  // --- the design -----------------------------------------------------------------
+
+  function rename(name) {
+    const s = get();
+    commit({ ...s.doc, name: String(name).slice(0, 80) }, { merge: "design-name" });
+  }
+
+  function setClearance(value) {
+    const s = get();
+    const v = Math.min(1, Math.max(0, Number(value)));
+    if (!Number.isFinite(v)) return;
+    commit({ ...s.doc, clearance: Math.round(v * 100) / 100 }, { merge: "clearance" });
+  }
+
+  function load(doc) {
+    settle();
+    set({ sketch: null, extrude: null, upTo: null, tool: "select", selection: null, hidden: {}, quote: null });
+    commit(doc);
+    set({ view: get().view + 1, restored: false });
+  }
+
+  function newDesign() {
+    load(emptyDoc());
+    set({ confirm: null });
+    track("Design new");
+  }
+
+  async function openFile(file) {
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const doc = readDesignBytes(bytes, file.name);
+      load(doc);
+      toast(`Opened ${doc.name}.`);
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  }
+
+  // The meshes and colours to send or save: [{ mesh, name, colour }].
+  async function parts() {
+    const doc = get().doc;
+    const { bodies, issues } = await kernel.meshes(doc);
+    return {
+      parts: bodies.map((mesh) => ({ mesh, name: doc.bodies[mesh.id]?.name ?? mesh.id, colour: filament(doc.bodies[mesh.id]?.colour) })),
+      issues,
+    };
+  }
+
+  function download(bytes, name, type) {
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  async function exportAs(format) {
+    const doc = get().doc;
+    const slug = fileSlug(doc.name);
+    try {
+      if (format === "json") {
+        download(designBytes(doc), `${slug}.json`, "application/json");
+      } else {
+        const { parts: list } = await parts();
+        if (!list.length) return toast("There's nothing to save yet: make a part first.");
+        if (format === "stl") download(toStl(list.map((p) => p.mesh), doc.name), `${slug}.stl`, "model/stl");
+        else download(to3mf(list, doc), `${slug}.3mf`, "model/3mf");
+      }
+      track("Design exported", { format });
+    } catch (err) {
+      toast(`Couldn't make the file: ${err.message}`, "error");
+    }
+  }
+
+  // Opens the quote panel with the design as a 3MF, its details filled in.
+  async function openQuote() {
+    const s = get();
+    settle();
+    if (s.sketch) finishSketch({ extrude: false });
+    set({ quote: { status: "making" } });
+    try {
+      const { parts: list, issues } = await parts();
+      if (!list.length) {
+        set({ quote: null });
+        return toast("Make a part first, then get a quote for it.");
+      }
+      const doc = get().doc;
+      const bytes = to3mf(list, doc);
+      const file = new File([bytes], `${fileSlug(doc.name)}.3mf`, { type: "model/3mf" });
+      const errors = issues.filter((i) => i.level === "error").length;
+      const lines = [summary(doc, liveBodies(get().built), filaments)];
+      if (errors) lines.push(`(${errors === 1 ? "One step" : `${errors} steps`} in the design had a problem when it was sent.)`);
+      set({ quote: { status: "open", file, details: lines.filter(Boolean).join("\n"), parts: list.map((p) => ({ name: p.name, colour: p.colour })) } });
+      track("Design quote opened", { parts: list.length });
+    } catch (err) {
+      set({ quote: null });
+      toast(`Couldn't make the file for the quote: ${err.message}`, "error");
+    }
+  }
+
+  return {
+    store,
+    get,
+    set,
+    filaments,
+    filament,
+    kernelStatus,
+    commit,
+    undo,
+    redo,
+    toast,
+    select,
+    setTool,
+    escape,
+    pickBody,
+    toggleHidden,
+    beginSketch,
+    startSketchOn,
+    editSketch,
+    finishSketch,
+    addEntity,
+    changeEntity,
+    deleteEntities,
+    startExtrude,
+    setExtrude,
+    toggleRegion,
+    finishExtrude,
+    cancelExtrude,
+    beginPlace,
+    placingNew,
+    placeAt,
+    useTemplate,
+    companions: (bodyId) => companions(get().doc, get().built, bodyId),
+    changeFeature,
+    changeParams,
+    setColour,
+    renameBody,
+    removeBody,
+    moveBody,
+    moveBodyTo,
+    rotateBody,
+    copyBody,
+    dropToBed,
+    centreOnBed,
+    combine,
+    deleteFeature,
+    renameFeature: renameFeatureTo,
+    deleteSelection,
+    rename,
+    setClearance,
+    newDesign,
+    openFile,
+    exportAs,
+    openQuote,
+    closeQuote: () => set({ quote: null }),
+    // Writes the design to the browser now (the page is closing).
+    saveNow: () => {
+      if (saveTimer) saveNow();
+    },
+    takeId,
+  };
+}
+
+export { PRESETS, presetParams, presetMode };

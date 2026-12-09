@@ -97,7 +97,8 @@ function QuantityField({ value, onChange }) {
 // The quote request form in the Quote section. Quote.jsx swaps the wording
 // when someone arrives from "Send my design". `titlePrefix` tags the request
 // in the admin panel so you can tell where it came from. `golem` perches the crystal golem
-// on the send button.
+// on the send button. `initialFiles` and `initialDetails` start it filled in
+// (the /design editor sends its 3MF and a summary of the part this way).
 export function QuoteForm({
   golem = false,
   detailsLabel = "Describe the part",
@@ -105,8 +106,10 @@ export function QuoteForm({
   filesHint = "(a model file, or just a photo or sketch)",
   submitLabel = "Send my request",
   titlePrefix = "",
+  initialFiles = [],
+  initialDetails = "",
 }) {
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState(() => ({ ...EMPTY, details: initialDetails }));
 
   // An estimate sent over from the price chat (PriceChat.jsx), on arrival or
   // while already on the page.
@@ -125,7 +128,7 @@ export function QuoteForm({
     window.addEventListener("quote:prefill", take);
     return () => window.removeEventListener("quote:prefill", take);
   }, []);
-  const [files, setFiles] = useState([]);
+  const [files, setFiles] = useState(initialFiles);
   // Text and images added to each model, by part key (src/personalise/).
   const [personalise, setPersonalise] = useState({});
   const [submitting, setSubmitting] = useState(false);
