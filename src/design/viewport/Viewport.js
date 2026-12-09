@@ -8,7 +8,7 @@
 // view draws only when something changes, so a phone isn't kept busy.
 
 import {
-  BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Euler, Group,
+  BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Euler, Group,
   HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
   PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, Scene, Vector2, Vector3, WebGLRenderer,
 } from "three";
@@ -24,6 +24,29 @@ import { BED, findFeature } from "../model/doc.js";
 import { SKETCH_TOOLS, liveBodies } from "../state/editor.js";
 import { clickDraft, constrained, draftEntity, draftLabel, newDraft, typedFields } from "./drawing.js";
 import { createViewCube } from "./viewCube.js";
+
+// Colour by layer: a body's material paints each fragment by its height,
+// in the body's own frame (so a body being dragged keeps its bands).
+const MAX_BANDS = 3;
+function bandedMaterial() {
+  const uniforms = {
+    uBandCount: { value: 0 },
+    uBandAt: { value: new Array(MAX_BANDS).fill(0) },
+    uBandColour: { value: Array.from({ length: MAX_BANDS }, () => new Color()) },
+  };
+  const m = new MeshStandardMaterial({ roughness: 0.6, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  m.userData.bands = uniforms;
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vBandZ;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvBandZ = position.z;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying float vBandZ;\nuniform int uBandCount;\nuniform float uBandAt[${MAX_BANDS}];\nuniform vec3 uBandColour[${MAX_BANDS}];`)
+      .replace("#include <color_fragment>", `#include <color_fragment>\nfor (int i = 0; i < ${MAX_BANDS}; i++) { if (i < uBandCount && vBandZ >= uBandAt[i]) diffuseColor.rgb = uBandColour[i]; }`);
+  };
+  return m;
+}
 
 const C = {
   ink: 0x0c1a2e,
@@ -401,7 +424,7 @@ export class Viewport {
         g.setAttribute("normal", new BufferAttribute(b.normals, 3));
         g.computeBoundingSphere();
         g.computeBoundingBox();
-        const mesh = new Mesh(g, new MeshStandardMaterial({ roughness: 0.6, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+        const mesh = new Mesh(g, bandedMaterial());
         mesh.userData.body = id;
         const eg = new BufferGeometry();
         eg.setAttribute("position", new BufferAttribute(b.edges, 3));
@@ -414,6 +437,13 @@ export class Viewport {
       }
       const colour = this.editor.filament(s.doc.bodies[id]?.colour);
       entry.mesh.material.color.set(colour?.hex ?? "#f5f5f4");
+      const bands = (s.doc.bodies[id]?.bands ?? []).slice(0, MAX_BANDS);
+      const u = entry.mesh.material.userData.bands;
+      u.uBandCount.value = bands.length;
+      bands.forEach((band, i) => {
+        u.uBandAt.value[i] = b.bbox.min[2] + band.at;
+        u.uBandColour.value[i].set(this.editor.filament(band.colour)?.hex ?? "#f5f5f4");
+      });
       const isSel = selected.has(id);
       entry.mesh.material.emissive.set(isSel ? 0x3a1405 : 0x000000);
       entry.edges.material = isSel ? this.edgeSelMat : this.edgeMat;

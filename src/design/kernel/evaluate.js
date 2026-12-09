@@ -584,21 +584,40 @@ export function buildResult(evaluator, state) {
 
 // Each body's closed mesh, for STL and 3MF: [{ id, vertices, triangles,
 // volume, bbox }], vertices [x, y, z, ...] shared by the triangles.
-export function meshesOf(state) {
+export function meshesOf(state, doc = null) {
   const bodies = [];
   for (const [id, solid] of state.bodies) {
     if (solid.isEmpty()) continue;
-    const mesh = solid.getMesh();
-    const { numProp, vertProperties: p, triVerts } = mesh;
-    const count = p.length / numProp;
-    const vertices = new Float32Array(count * 3);
-    for (let v = 0; v < count; v++) {
-      vertices[3 * v] = p[v * numProp];
-      vertices[3 * v + 1] = p[v * numProp + 1];
-      vertices[3 * v + 2] = p[v * numProp + 2];
+    const bands = doc?.bodies?.[id]?.bands ?? [];
+    if (!bands.length) {
+      bodies.push({ id, ...plainMesh(solid) });
+      continue;
     }
-    const { min, max } = solid.boundingBox();
-    bodies.push({ id, vertices, triangles: Uint32Array.from(triVerts), volume: solid.volume(), bbox: { min: [...min], max: [...max] } });
+    // Colour by layer: the body cut into slabs at its bands' heights, each
+    // its own object in its band's colour (a slicer prints them as one).
+    const bottom = solid.boundingBox().min[2];
+    const cuts = bands.map((b) => bottom + b.at);
+    for (let k = 0; k <= cuts.length; k++) {
+      const above = k > 0 ? solid.trimByPlane([0, 0, 1], cuts[k - 1]) : solid;
+      const slab = k < cuts.length ? above.trimByPlane([0, 0, -1], -cuts[k]) : above;
+      if (above !== solid && above !== slab) above.delete();
+      if (!slab.isEmpty()) bodies.push({ id, band: k, colour: k === 0 ? doc.bodies[id].colour : bands[k - 1].colour, ...plainMesh(slab) });
+      if (slab !== solid) slab.delete();
+    }
   }
   return bodies;
+}
+
+function plainMesh(solid) {
+  const mesh = solid.getMesh();
+  const { numProp, vertProperties: p, triVerts } = mesh;
+  const count = p.length / numProp;
+  const vertices = new Float32Array(count * 3);
+  for (let v = 0; v < count; v++) {
+    vertices[3 * v] = p[v * numProp];
+    vertices[3 * v + 1] = p[v * numProp + 1];
+    vertices[3 * v + 2] = p[v * numProp + 2];
+  }
+  const { min, max } = solid.boundingBox();
+  return { vertices, triangles: Uint32Array.from(triVerts), volume: solid.volume(), bbox: { min: [...min], max: [...max] } };
 }
