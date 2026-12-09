@@ -712,16 +712,21 @@ export class Viewport {
 
   gizmoPreview() {
     const drag = this.gizmoDrag;
-    const entry = drag && this.bodies.get(drag.body);
-    if (!entry) return;
-    if (this.gizmo.mode === "rotate") {
-      const q = this.proxy.quaternion.clone();
-      entry.holder.quaternion.copy(q);
-      entry.holder.position.copy(drag.start).sub(drag.start.clone().applyQuaternion(q));
-    } else {
-      entry.holder.position.copy(this.proxy.position).sub(drag.start);
+    if (!drag || !this.bodies.has(drag.body)) return;
+    // The part dragged and the parts that go along with it (its letters, inlays).
+    drag.along ??= this.editor.companions?.(drag.body) ?? [];
+    for (const id of [drag.body, ...drag.along]) {
+      const entry = this.bodies.get(id);
+      if (!entry) continue;
+      if (this.gizmo.mode === "rotate") {
+        const q = this.proxy.quaternion.clone();
+        entry.holder.quaternion.copy(q);
+        entry.holder.position.copy(drag.start).sub(drag.start.clone().applyQuaternion(q));
+      } else {
+        entry.holder.position.copy(this.proxy.position).sub(drag.start);
+      }
+      entry.holder.updateMatrixWorld();
     }
-    entry.holder.updateMatrixWorld();
     this.requestRender();
   }
 

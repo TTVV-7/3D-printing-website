@@ -8,7 +8,7 @@ import { hasReviews } from "./Reviews.jsx";
 const ACCOUNTS = import.meta.env.VITE_ACCOUNTS === "1";
 
 const NAV = [
-  { href: "#design", label: "Design your own" },
+  { href: "/design/", label: "Design your own" },
   { href: "#services", label: "Pricing" },
   { href: "#work", label: "Work" },
   { href: "#materials", label: "Materials" },
@@ -48,7 +48,7 @@ export function Header({ home = "" }) {
               key={n.href}
               href={link(home, n.href)}
               // The Design your own button takes over on wide screens.
-              className={clsx("hover:text-white transition-colors", n.href === "#design" && "lg:hidden")}
+              className={clsx("hover:text-white transition-colors", n.href === "/design/" && "lg:hidden")}
             >
               {n.label}
             </a>
@@ -56,7 +56,7 @@ export function Header({ home = "" }) {
         </nav>
 
         <div className="flex items-center gap-2">
-          <a href={link(home, "#design")} className="btn-outline-light h-10 px-5 text-sm hidden lg:inline-flex">
+          <a href="/design/" className="btn-outline-light h-10 px-5 text-sm hidden lg:inline-flex">
             <Sparkles size={15} className="text-flame" /> Design your own
           </a>
           {ACCOUNTS && (

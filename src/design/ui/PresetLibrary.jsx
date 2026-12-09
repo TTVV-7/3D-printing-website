@@ -5,7 +5,8 @@
 import { clsx } from "clsx";
 import { Box, Cylinder, Globe, X } from "lucide-react";
 import { PRESETS, PRESET_GROUPS } from "../kernel/presets.js";
-import { PRESET_ICONS } from "./icons.js";
+import { TEMPLATES } from "../model/templates.js";
+import { PRESET_ICONS, TEMPLATE_ICONS } from "./icons.js";
 import { useEditor, useEditorState } from "./context.js";
 
 const SHAPES = [
@@ -36,6 +37,7 @@ function Item({ icon: Icon, name, blurb, tag, onClick }) {
 // "Cuts into a part" or "A part of its own", from the preset's default style.
 function tagOf(key) {
   const def = PRESETS[key];
+  if (def.tag) return def.tag;
   const modes = new Set(Object.values(def.modes));
   if (modes.size > 1) return "Part or hole";
   const mode = [...modes][0];
@@ -78,6 +80,14 @@ export function PresetLibrary() {
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          <div className="pt-3">
+            <h3 className="px-2.5 pb-1 font-mono text-[10px] uppercase tracking-[0.16em] text-ink/40">Start from</h3>
+            <ul className="space-y-0.5">
+              {Object.entries(TEMPLATES).map(([key, t]) => (
+                <Item key={key} icon={TEMPLATE_ICONS[key] ?? Box} name={t.name} blurb={t.blurb} tag="Ready-made" onClick={() => editor.useTemplate(key)} />
+              ))}
+            </ul>
+          </div>
           {PRESET_GROUPS.map((group) => (
             <div key={group} className="pt-3">
               <h3 className="px-2.5 pb-1 font-mono text-[10px] uppercase tracking-[0.16em] text-ink/40">{group}</h3>

@@ -116,7 +116,20 @@ export function transformMatrix(rotate = [0, 0, 0], move = [0, 0, 0], pivot = [0
   return [R[0][0], R[1][0], R[2][0], 0, R[0][1], R[1][1], R[2][1], 0, R[0][2], R[1][2], R[2][2], 0, t[0], t[1], t[2], 1];
 }
 
-export function createEvaluator(wasm) {
+// How far a body reaches behind a frame's plane (along -n), plus a
+// millimetre: the depth of a cut right through it from there.
+function reachBehind(solid, frame) {
+  const { min, max } = solid.boundingBox();
+  let lo = 0;
+  for (const x of [min[0], max[0]]) for (const y of [min[1], max[1]]) for (const z of [min[2], max[2]]) {
+    lo = Math.min(lo, (x - frame.o[0]) * frame.n[0] + (y - frame.o[1]) * frame.n[1] + (z - frame.o[2]) * frame.n[2]);
+  }
+  return -lo + 1;
+}
+
+// `fonts` (fonts.js) holds the typefaces lettering is set in, loaded before
+// a build that needs them.
+export function createEvaluator(wasm, { fonts = null } = {}) {
   // The last history built: [{ key, state }], one per feature.
   let chain = [];
   // Face id -> { feature, key }; and per history position, key -> id.
@@ -188,9 +201,17 @@ export function createEvaluator(wasm) {
     return out;
   }
 
+  // A typeface for lettering, or a plain reason it isn't there.
+  function fontFor(key) {
+    const font = fonts?.get(key);
+    if (font) return font;
+    if (fonts?.failed(key)) throw new Error("The typeface didn't load. Check the connection, then change the text to try again.");
+    throw new Error("The typeface is still loading.");
+  }
+
   function evaluateFeature(state, features, index, clearance) {
     const f = features[index];
-    const ctx = { wasm, clearance, id: (key) => idFor(index, f.id, key) };
+    const ctx = { wasm, clearance, id: (key) => idFor(index, f.id, key), font: fontFor };
     const find = (ref) => findFace(state, features, ref);
     switch (f.type) {
       case "sketch": {
@@ -265,8 +286,38 @@ export function createEvaluator(wasm) {
         const { frame, warning } = placement(f.at, state, find);
         if (warning) state.issues.push({ feature: f.id, level: "warning", message: warning });
         const params = presetParams(f.preset, f.params);
-        const solid = def.build(ctx, params);
-        apply(state, f, placed(solid, frame), f.mode ?? presetMode(f.preset, params));
+        const mode = f.mode ?? presetMode(f.preset, params);
+        const target = mode === "new" ? null : state.bodies.get(f.target);
+        if (mode !== "new" && !target) throw new Error("The body it works on is gone.");
+        if (target) ctx.reach = () => reachBehind(target, frame);
+        const out = def.build(ctx, params);
+        // A preset that makes more than one body (an inlay, a keyring's
+        // letters) hands back { solid, parts }: each part is a body of its
+        // own, one with `clip` trimmed to the body it's cut into.
+        const single = out instanceof wasm.Manifold;
+        const extra = single ? {} : { ...(out?.parts ?? {}) };
+        for (const part of def.parts?.(params) ?? []) {
+          const raw = extra[part.key];
+          delete extra[part.key];
+          if (!raw) continue;
+          let solid = placed(raw, frame);
+          if (part.clip && target) {
+            const trimmed = solid.intersect(target);
+            solid.delete();
+            // Its faces its own, by which way they face, not the body's it was trimmed by.
+            const ids = { top: ctx.id(`${part.key}-top`), bottom: ctx.id(`${part.key}-bottom`), side: ctx.id(`${part.key}-side`) };
+            solid = labelled(wasm, trimmed, (nx, ny, nz) => {
+              const along = nx * frame.n[0] + ny * frame.n[1] + nz * frame.n[2];
+              return along > 0.999 ? ids.top : along < -0.999 ? ids.bottom : ids.side;
+            });
+          }
+          const bodyId = f.parts?.[part.key];
+          if (bodyId) state.bodies.set(bodyId, solid);
+          else solid.delete();
+        }
+        for (const left of Object.values(extra)) left?.delete?.();
+        const main = single ? out : out?.solid;
+        if (main) apply(state, f, placed(main, frame), mode);
         return;
       }
       case "transform": {
@@ -274,7 +325,15 @@ export function createEvaluator(wasm) {
         if (!solid) throw new Error("The body it moves is gone.");
         const { min, max } = solid.boundingBox();
         const pivot = f.pivot ?? [0, 1, 2].map((i) => (min[i] + max[i]) / 2);
-        const moved = solid.transform(transformMatrix(f.rotate, f.move, pivot));
+        const matrix = transformMatrix(f.rotate, f.move, pivot);
+        const moved = solid.transform(matrix);
+        // The parts that go along with it (its letters, inlays), about the same pivot.
+        if (!f.copy) {
+          for (const id of Array.isArray(f.with) ? f.with : []) {
+            const other = state.bodies.get(id);
+            if (other && id !== f.body) state.bodies.set(id, other.transform(matrix));
+          }
+        }
         if (f.copy) {
           // A copy's faces are its own: new ids, keyed by what they copy.
           const remap = new Map();

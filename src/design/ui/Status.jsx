@@ -17,6 +17,7 @@ export function useHint() {
   const extrude = useEditorState((s) => Boolean(s.extrude));
   const placing = useEditorState((s) => s.placing);
   if (extrude) return HINTS.extrude;
+  if (placing?.preset === "text") return HINTS.placeText;
   if (placing) return editor.placingNew(placing) ? HINTS.placeNew : HINTS.place;
   if (sketch && (SKETCH_TOOLS.includes(tool) || tool === "pointer")) return HINTS[tool];
   return HINTS[tool] ?? HINTS.select;

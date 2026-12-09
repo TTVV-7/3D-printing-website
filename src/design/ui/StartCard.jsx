@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { Box, FolderOpen, Library, PenLine, X } from "lucide-react";
+import { TEMPLATES } from "../model/templates.js";
 import { chooseDesignFile } from "./files.js";
+import { TEMPLATE_ICONS } from "./icons.js";
 import { useEditor, useEditorState } from "./context.js";
 
 function Choice({ icon: Icon, title, text, onClick, primary = false }) {
@@ -42,7 +44,7 @@ export function StartCard() {
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-flame">Design your own</p>
         <h1 className="mt-1.5 text-xl font-bold sm:text-2xl">Design a part, then have it printed</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink/60">
-          Draw a shape and pull it up into a solid, or start from a preset: dowels and their holes, bolts, nuts, threaded holes, heat-set inserts, magnet pockets and screw-top jars, all sized to print.
+          Draw a shape and pull it up into a solid, put lettering on it in any of 48 typefaces, or start from a preset: dowels, bolts, nuts, threaded holes, inserts, magnet pockets and screw-top jars, all sized to print.
         </p>
         <div className="mt-4 grid gap-2">
           <Choice primary icon={PenLine} title="Sketch on the bed" text="Rectangles, circles, lines and arcs with exact sizes." onClick={() => editor.startSketchOn({ base: "XY" })} />
@@ -57,6 +59,24 @@ export function StartCard() {
                 editor.placeAt({ point: [0, 0, 0], face: null, body: null });
               }}
             />
+          </div>
+          <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-ink/40">Or start from</p>
+          <div className="grid grid-cols-3 gap-2">
+            {Object.entries(TEMPLATES).map(([key, t]) => {
+              const Icon = TEMPLATE_ICONS[key] ?? Box;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  title={t.blurb}
+                  onClick={() => editor.useTemplate(key, { fresh: true })}
+                  className="group flex flex-col items-center gap-1.5 rounded-xl border border-ink/10 bg-white px-2 py-2.5 text-center text-xs font-semibold text-ink transition hover:border-flame/60 hover:shadow-sm"
+                >
+                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-ink/[0.06] text-ink/70 group-hover:text-flame"><Icon size={17} /></span>
+                  {t.name}
+                </button>
+              );
+            })}
           </div>
           <button type="button" onClick={() => chooseDesignFile(editor)} className="mt-1 flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium text-ink/60 transition hover:bg-ink/[0.04] hover:text-ink">
             <FolderOpen size={15} /> Open a design file

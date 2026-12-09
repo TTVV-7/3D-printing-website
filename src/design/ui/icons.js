@@ -1,11 +1,20 @@
 // Which icon stands for a feature, a tool or a preset.
 
 import {
-  ArrowUpFromLine, Bolt, Box, CircleDashed, CircleDot, Combine, Copy, Cylinder, Disc, Globe, Hexagon, Magnet, Move3d, Nut,
-  Package, PackageOpen, PenLine, Trash2,
+  ArrowUpFromLine, Bolt, Box, CircleDashed, CircleDot, Combine, Copy, Cylinder, Disc, Globe, Hexagon, KeyRound, Magnet, Move3d, Nut,
+  Package, PackageOpen, PawPrint, PenLine, SprayCan, Tag, Trash2, Type,
 } from "lucide-react";
 
+export const TEMPLATE_ICONS = {
+  keyring: KeyRound,
+  pettag: PawPrint,
+  stencil: SprayCan,
+};
+
 export const PRESET_ICONS = {
+  text: Type,
+  keyring: KeyRound,
+  tag: Tag,
   dowel: Cylinder,
   bolt: Bolt,
   nut: Nut,

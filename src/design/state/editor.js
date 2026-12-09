@@ -4,9 +4,10 @@
 // kernel worker rebuilds the bodies whenever the design changes.
 
 import {
-  addEntities, addFeature, colourAllowed, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBody, modeOf, readDoc,
-  removeEntities, removeFeature, renameFeature, setBody, summary, takeId, updateEntity, updateFeature, withBody, BED, DEFAULT_COLOUR, MAX_COLOURS,
+  addEntities, addFeature, colourAllowed, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBodies, madeBody, modeOf, partBodies, readDoc,
+  removeEntities, removeFeature, renameFeature, setBody, summary, takeId, updateEntity, updateFeature, withBody, withParts, BED, DEFAULT_COLOUR, MAX_COLOURS,
 } from "../model/doc.js";
+import { TEMPLATES, addTemplate } from "../model/templates.js";
 import { PRESETS, presetMode, presetParams } from "../kernel/presets.js";
 import { frameFrom } from "../kernel/frame.js";
 import { designBytes, fileSlug, readDesignBytes, to3mf, toStl } from "../export/formats.js";
@@ -29,6 +30,7 @@ export const HINTS = {
   polygon: "Click the centre, then a corner. Type the size across the flats after the first click.",
   place: "Click a flat face of a part to put it there.",
   placeNew: "Click the bed, or a flat face to stand it on.",
+  placeText: "Click a flat face to raise, engrave or inlay the text there, or the bed for letters of their own.",
   move: "Drag the arrows to move it, or type how far in the panel.",
   extrude: "Drag the arrow or type a distance. Click a region to add it or leave it out.",
 };
@@ -62,6 +64,29 @@ export function bodyOfRef(built, ref) {
   return null;
 }
 
+// The parts that go along when a part is moved or turned: those made with it
+// (a name keyring's letters), inlays set into it and lettering of its own
+// standing on one of its faces, and theirs in turn.
+export function companions(doc, built, bodyId) {
+  const going = new Set([bodyId]);
+  const todo = [bodyId];
+  while (todo.length) {
+    const id = todo.pop();
+    for (const f of doc.features) {
+      if (f.type !== "preset") continue;
+      const on = f.target ?? (PRESETS[f.preset]?.fonts && f.at?.ref ? bodyOfRef(built, f.at.ref) : null);
+      const goes = madeBody(f) === id ? partBodies(f) : on === id ? madeBodies(f) : [];
+      for (const b of goes) {
+        if (going.has(b) || !doc.bodies[b]) continue;
+        going.add(b);
+        todo.push(b);
+      }
+    }
+  }
+  going.delete(bodyId);
+  return [...going];
+}
+
 // The bodies built and not empty, in order.
 export const liveBodies = (built) => (built?.bodies ?? []).filter((b) => !b.empty);
 
@@ -74,6 +99,22 @@ export function extentOf(bodies) {
   const eps = 0.01;
   const inside = min[0] >= -BED.x / 2 - eps && max[0] <= BED.x / 2 + eps && min[1] >= -BED.y / 2 - eps && max[1] <= BED.y / 2 + eps && max[2] <= BED.z + eps;
   return { min, max, size, fits: inside && min[2] >= -eps, tooBig: size[0] > BED.x + eps || size[1] > BED.y + eps || size[2] > BED.z + eps, below: min[2] < -eps, outside: !inside };
+}
+
+// Where something w × d goes beside what's already on the bed: to the right,
+// the left, in front or behind, the first of those where it stays on the bed.
+export function besideSpot(ext, w, d, gap = 10) {
+  const hx = BED.x / 2, hy = BED.y / 2;
+  const clamp = (v, h, half) => Math.min(Math.max(v, -h + half), h - half);
+  const midX = clamp((ext.min[0] + ext.max[0]) / 2, hx, w / 2);
+  const midY = clamp((ext.min[1] + ext.max[1]) / 2, hy, d / 2);
+  const spots = [
+    [ext.max[0] + gap + w / 2, midY],
+    [ext.min[0] - gap - w / 2, midY],
+    [midX, ext.min[1] - gap - d / 2],
+    [midX, ext.max[1] + gap + d / 2],
+  ];
+  return spots.find(([x, y]) => Math.abs(x) + w / 2 <= hx && Math.abs(y) + d / 2 <= hy) ?? spots[0];
 }
 
 export function createEditor({ kernel, filaments, storage = globalThis.localStorage ?? null, track = () => {} }) {
@@ -216,12 +257,12 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
   }
 
   let toastId = 0;
-  function toast(text, level = "info") {
+  function toast(text, level = "info", ms = level === "error" ? 6000 : 3500) {
     const id = ++toastId;
     set({ toast: { text, level, id } });
     setTimeout(() => {
       if (get().toast?.id === id) set({ toast: null });
-    }, level === "error" ? 6000 : 3500);
+    }, ms);
   }
 
   // --- tools and selection --------------------------------------------------------
@@ -455,10 +496,12 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     set({ placing, tool: "place", library: false, selection: null });
   }
 
-  // Is the thing being placed its own body (so the bed will do)?
+  // Is the thing being placed its own body (so the bed will do)? Text is
+  // either: on the bed it's letters of their own.
   function placingNew(placing = get().placing) {
     if (!placing) return false;
     if (placing.kind === "shape") return true;
+    if (PRESETS[placing.preset]?.onBed) return true;
     return presetMode(placing.preset, presetParams(placing.preset, placing.params)) === "new";
   }
 
@@ -479,7 +522,11 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
       feature = shape === "box" ? { type: "box", size: [20, 20, 20] } : shape === "cylinder" ? { type: "cylinder", diameter: 20, height: 20 } : { type: "sphere", diameter: 20 };
       feature = { ...feature, at, mode: "new" };
     } else {
-      feature = { type: "preset", preset: placing.preset, params: { ...(placing.params ?? {}) }, at, ...(own ? {} : { target: hit.body }) };
+      const def = PRESETS[placing.preset];
+      // Off the bed's own params (text standing alone) when there's no part to go on.
+      const params = { ...(placing.params ?? {}), ...(!hit.body && def?.onBed ? def.onBed : {}) };
+      const mode = presetMode(placing.preset, presetParams(placing.preset, params));
+      feature = { type: "preset", preset: placing.preset, params, at, ...(mode === "new" ? {} : { target: hit.body }) };
     }
     const [doc, f] = addFeature(s.doc, feature);
     commit(doc);
@@ -506,10 +553,35 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     if (modeOf(next) === "new") [doc, next] = withBody(doc, next);
     else if (!next.target) {
       const target = bodyOfRef(s.built, next.at?.ref);
-      if (!target) return toast("Put it on a face of a part to make a hole or a peg.");
+      if (!target) return toast(PRESETS[f.preset]?.onBed ? "Put the text on a face of a part to raise, engrave or inlay it." : "Put it on a face of a part to make a hole or a peg.");
       next = { ...next, target };
     }
+    [doc, next] = withParts(doc, next);
     commit(updateFeature(doc, id, next), { merge: `feature:${id}:params:${Object.keys(patch).join(",")}` });
+  }
+
+  // Starts from a template (templates.js): a keyring, a pet tag, a stencil,
+  // added beside what's there, or on its own when `fresh`.
+  function useTemplate(key, { fresh = false } = {}) {
+    const t = TEMPLATES[key];
+    if (!t) return;
+    settle();
+    if (get().sketch) finishSketch({ extrude: false });
+    const s = get();
+    const base = fresh ? { ...emptyDoc(t.name), clearance: s.doc.clearance } : s.doc;
+    const ext = fresh ? null : extentOf(liveBodies(s.built));
+    const at = ext ? besideSpot(ext, t.width, t.depth) : [0, 0];
+    const [doc, words] = addTemplate(base, key, at);
+    if (fresh) {
+      load(doc);
+      if (s.doc.features.length) toast("Your last design is one Undo away.", "info", 7000);
+    } else {
+      commit(doc);
+      set({ view: get().view + 1 });
+    }
+    // Its words selected, ready to be changed.
+    set({ library: false, placing: null, tool: "select", selection: { kind: "feature", id: words.id } });
+    track("Design template", { template: key });
   }
 
   // --- bodies ---------------------------------------------------------------------
@@ -530,10 +602,18 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
 
   function removeBody(bodyId) {
     const s = get();
-    const [doc] = deleteBody(s.doc, bodyId);
-    commit(doc);
+    commit(withoutBodies(s, [bodyId]));
     select(null);
     if (s.tool === "move") set({ tool: "select" });
+  }
+
+  // The design without these bodies and the parts that go along with them
+  // (a keyring's letters, a tag's inlays).
+  function withoutBodies(s, ids) {
+    let doc = s.doc;
+    const going = new Set(ids.flatMap((id) => [id, ...companions(s.doc, s.built, id)]));
+    for (const id of going) if (doc.bodies[id]) [doc] = deleteBody(doc, id);
+    return doc;
   }
 
   // Moves a body by `delta` mm; a second drag right after merges into the same move.
@@ -546,14 +626,20 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
       commit(updateFeature(s.doc, last.id, { move: last.move.map((v, i) => Math.round((v + d[i]) * 100) / 100) }), { merge: `move:${last.id}` });
       return;
     }
-    const [doc] = addFeature(s.doc, { type: "transform", body: bodyId, move: d, rotate: [0, 0, 0] });
+    const [doc] = addFeature(s.doc, { type: "transform", body: bodyId, move: d, rotate: [0, 0, 0], ...along(s, bodyId) });
     commit(doc, { merge: `move-new:${bodyId}` });
   }
 
   function rotateBody(bodyId, rotate) {
     const s = get();
-    const [doc] = addFeature(s.doc, { type: "transform", body: bodyId, move: [0, 0, 0], rotate });
+    const [doc] = addFeature(s.doc, { type: "transform", body: bodyId, move: [0, 0, 0], rotate, ...along(s, bodyId) });
     commit(doc);
+  }
+
+  // A move's `with`: the parts that go along with the one moved.
+  function along(s, bodyId) {
+    const others = companions(s.doc, s.built, bodyId);
+    return others.length ? { with: others } : {};
   }
 
   function copyBody(bodyId) {
@@ -635,9 +721,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     if (sel.kind === "entities") return deleteEntities(sel.ids);
     if (sel.kind === "body") return removeBody(sel.id);
     if (sel.kind === "bodies") {
-      let doc = s.doc;
-      for (const id of sel.ids) [doc] = deleteBody(doc, id);
-      commit(doc);
+      commit(withoutBodies(s, sel.ids));
       return select(null);
     }
     if (sel.kind === "feature") {
@@ -780,6 +864,8 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     beginPlace,
     placingNew,
     placeAt,
+    useTemplate,
+    companions: (bodyId) => companions(get().doc, get().built, bodyId),
     changeFeature,
     changeParams,
     setColour,

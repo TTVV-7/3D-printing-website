@@ -24,7 +24,8 @@ export const site = {
   // link previews on a staging domain).
   url: canonicalUrl(),
 
-  // The live generator app (3D-print-sandbox repo). Linked from "Design your own".
+  // The classic designer (3D-print-sandbox repo): the light-up sign, NFC fob and
+  // phone case, linked from the home page's "Design your own" section.
   designerUrl: "https://design.printyours.ca",
 
   // Google Search Console "HTML tag" verification: paste just the content="..."

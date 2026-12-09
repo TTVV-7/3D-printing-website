@@ -4,17 +4,27 @@
 //   { type: 'build', seq, doc, upTo }  ->  { type: 'built', seq, result }
 //   { type: 'export', seq, doc }       ->  { type: 'exported', seq, bodies }
 // and it says { type: 'ready' } once the wasm is up, or { type: 'fatal' }.
+// Lettering's typefaces are fetched the first time a design uses them.
 
 import Module from "manifold-3d";
 import wasmUrl from "manifold-3d/manifold.wasm?url";
+import { faceUrl } from "../text/faces.js";
 import { buildResult, createEvaluator, meshesOf } from "./evaluate.js";
+import { createFonts } from "./fonts.js";
+import { fontsNeeded } from "./presets.js";
 
 let evaluator = null;
+
+const fonts = createFonts(async (key) => {
+  const res = await fetch(faceUrl(key));
+  if (!res.ok) throw new Error(`The typeface didn't load (${res.status}).`);
+  return res.arrayBuffer();
+});
 
 const ready = (async () => {
   const wasm = await Module({ locateFile: () => wasmUrl });
   wasm.setup();
-  evaluator = createEvaluator(wasm);
+  evaluator = createEvaluator(wasm, { fonts });
 })();
 
 ready.then(
@@ -30,6 +40,7 @@ self.onmessage = async (event) => {
     return;
   }
   try {
+    if (msg.doc) await fonts.load(fontsNeeded(msg.doc));
     if (msg.type === "build") {
       const t0 = performance.now();
       const state = evaluator.build(msg.doc, { upTo: msg.upTo ?? null });

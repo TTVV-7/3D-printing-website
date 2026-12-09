@@ -59,6 +59,7 @@ Stickers (made at printyours.ca/stickers, where people design them and see the e
 - Full colour vinyl, cut to any shape: ${stickers.colour.available ? "available" : "coming soon, not on sale yet"}. Examples: ${colour.join("; ")}.
 - Bike stickers (frame name, trail sticker, emergency ID) are on the stickers page's Bike tab; clubs and teams order at printyours.ca/bike.
 Sticker delivery: ${delivery}. Usually printed in ${stickers.shipping.printDays.join("–")} business days.
+Design your own (free, at printyours.ca/design): a 3D modeller in the browser. Sketch and extrude parts, put names on them in 48 typefaces (raised, engraved or inlaid flush in a second colour), add dowels, bolts and nuts, threaded holes, magnet pockets and screw-top jars, or start from a name keyring, pet tag or stencil. Up to four colours for the same price as one. Its Get a quote button sends the design for a fixed price.
 Quotes: free, a reply within one business day, a fixed price before anything prints. Contact: ${site.email}.`;
 }
 
@@ -73,7 +74,7 @@ Rules:
 <estimate>{"name": "short description", "lengthMm": 80, "widthMm": 30, "heightMm": 20, "build": "normal", "material": "PLA", "quantity": 4}</estimate>
   build is "solid", "normal" or "thin". material is one of ${Object.keys(cfg.materials).join(", ")}. Do not write a price yourself; the website adds it.
 - For stickers, give the example prices and point them to printyours.ca/stickers for the exact price.
-- If someone needs a part designed (no file), mention the custom design service.
+- If someone needs a part designed (no file), mention the custom design service, or that they can design simple parts, name keyrings and pet tags themselves at printyours.ca/design.
 - Stay on topic: printing, stickers and this business. Politely decline anything else.`;
 
 // How much of a part's bounding box is plastic, by how it's built.
