@@ -166,7 +166,8 @@ const pageData = {
       applicationCategory: "DesignApplication",
       featureList: [
         "Parametric feature history: edit any step and the part rebuilds, or roll back to it",
-        "Sketch on the bed or any face and extrude",
+        "Sketch constraints and driving dimensions",
+        "Sketch on the bed or any face and extrude; fillets and chamfers",
         "Text in 48 typefaces, raised, engraved or inlaid",
         "Presets for threads, bolts, nuts, dowels, heat-set inserts, magnet pockets and screw-top jars",
         "Up to four colours, by part or by layer height, downloaded as a multi-colour 3MF",
@@ -231,7 +232,7 @@ function llmsTxt() {
     `- [Home](${url}/): services, pricing, recent work, materials and the quote form`,
     `- [Custom stickers](${url}/stickers/)`,
     `- [3D models shop](${url}/models/): ready-made designs${collections.length ? ` (${collections.join(", ")})` : ""}`,
-    `- [Designer](${url}/design/): free parametric CAD in the browser, no account needed. Every step stays in an editable history, so changing one size rebuilds the part. Sketch and extrude parts, add names in 48 typefaces, threads, dowels, inserts, magnet pockets and screw-top jars, in up to four colours (by part or by layer height); download STL or 3MF, or send it for a print quote. A lightweight free alternative to apps like Shapr3D for simple printable parts (no fillets or STEP export).`,
+    `- [Designer](${url}/design/): free parametric CAD in the browser, no account needed. Every step stays in an editable history, so changing one size rebuilds the part. Sketch with constraints and driving dimensions, extrude, fillet and chamfer edges, add names in 48 typefaces, threads, dowels, inserts, magnet pockets, Gridfinity bins and screw-top jars, in up to four colours (by part, painted face or layer height); download STL or 3MF, or send it for a print quote. A lightweight free alternative to apps like Shapr3D for simple printable parts (no lofts, sweeps or STEP export, and fillets only on straight edges and round rims).`,
     ...(site.designerUrl ? [`- [Classic designer](${site.designerUrl}): light-up signs, NFC fobs and phone cases`] : []),
     ...(links.length ? ["", "## Elsewhere", "", ...links] : []),
     "",

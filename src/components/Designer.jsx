@@ -38,7 +38,9 @@ const COMPARE = [
   ["Runs in", "Any browser, phone included", "An installed app"],
   ["Sketch, extrude, holes and pockets", true, true],
   ["Parametric history: edit any step and the part rebuilds", true, true],
-  ["Fillets, lofts, sweeps and sketch constraints", false, true],
+  ["Sketch constraints and driving dimensions", true, true],
+  ["Fillets and chamfers", "Straight edges and round rims", true],
+  ["Lofts and sweeps", false, true],
   ["STEP export for engineering work", false, true],
   ["Printed and delivered for you", "Fixed-price quote, printed in Vancouver", false],
 ];
