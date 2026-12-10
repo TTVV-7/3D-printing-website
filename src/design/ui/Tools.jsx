@@ -3,7 +3,7 @@
 
 import { clsx } from "clsx";
 import {
-  ArrowUpFromLine, Box, Check, Circle, Combine, Cylinder, Globe, Hexagon, Library, MousePointer2, Move3d, PenLine, Radius, Slash, Spline, Square, Type,
+  ArrowUpFromLine, Box, Check, Circle, Combine, Cylinder, Globe, Hexagon, Library, MousePointer2, Move3d, PenLine, Radius, Slash, Spline, Square, Cone, Type,
 } from "lucide-react";
 import { findFeature } from "../model/doc.js";
 import { useEditor, useEditorState } from "./context.js";
@@ -44,9 +44,24 @@ export function extrudeNow(editor) {
     const f = findFeature(s.doc, s.selection.id);
     if (f?.type === "sketch") return editor.startExtrude(f.id);
   }
-  const loose = [...s.doc.features].reverse().find((f) => f.type === "sketch" && !s.doc.features.some((g) => g.type === "extrude" && g.sketch === f.id));
+  const loose = [...s.doc.features].reverse().find((f) => f.type === "sketch" && !s.doc.features.some((g) => (g.type === "extrude" || g.type === "revolve") && g.sketch === f.id));
   if (loose && s.built?.sketches?.find((k) => k.id === loose.id)?.regions.length) return editor.startExtrude(loose.id);
   editor.toast("Draw a closed shape in a sketch first, then pull it up with Extrude.");
+}
+
+// Revolve: the sketch open, picked or last drawn, turned about a line beside it.
+export function revolveNow(editor) {
+  const s = editor.get();
+  if (s.sketch) return editor.startRevolve(s.sketch.id);
+  if (s.selection?.kind === "regions") return editor.startRevolve(s.selection.sketch, s.selection.keys);
+  if (s.selection?.kind === "feature") {
+    const f = findFeature(s.doc, s.selection.id);
+    if (f?.type === "sketch") return editor.startRevolve(f.id);
+    if (f?.type === "extrude") return editor.startRevolve(f.sketch, f.regions);
+  }
+  const loose = [...s.doc.features].reverse().find((f) => f.type === "sketch" && !s.doc.features.some((g) => (g.type === "extrude" || g.type === "revolve") && g.sketch === f.id));
+  if (loose) return editor.startRevolve(loose.id);
+  editor.toast("Sketch a profile and a line beside it, then Revolve turns the profile about the line.");
 }
 
 // Text: on the face picked, if one is, else wait for a click.
@@ -74,6 +89,7 @@ export function MainTools({ layout = "rail" }) {
     { icon: MousePointer2, label: "Select", key: "V", active: tool === "select" && !extrude, onClick: () => editor.setTool("select") },
     { icon: PenLine, label: "Sketch", key: "S", active: tool === "plane", onClick: () => editor.beginSketch() },
     { icon: ArrowUpFromLine, label: "Extrude", key: "E", active: Boolean(extrude), onClick: () => extrudeNow(editor) },
+    { icon: Cone, label: "Revolve", onClick: () => revolveNow(editor) },
     { icon: Type, label: "Text", key: "T", active: placing?.preset === "text", onClick: () => textNow(editor) },
     { icon: Library, label: "Presets", key: "P", active: library || (placing?.kind === "preset" && placing.preset !== "text"), onClick: () => editor.set({ library: !library }) },
     // On a phone the shapes are in Presets, and combining is in a part's panel.
