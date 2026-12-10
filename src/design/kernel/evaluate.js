@@ -17,6 +17,7 @@ import { PRESETS, presetMode, presetParams } from "./presets.js";
 import { box, cylinder, faceGeometry, labelled, relabelled, sphere } from "./solids.js";
 import { DEG } from "./vec.js";
 import { edgeSolid, labelEdge } from "./edges.js";
+import { paintLayers } from "./paint.js";
 
 // A face id is the feature's place in the history and a count: room for
 // 65535 faces a feature.
@@ -483,6 +484,7 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
 
   return {
     build,
+    wasm,
     faceInfo: (id) => faceInfo.get(id) ?? null,
     featureOfId,
     // Frees a preview's own solids (build's `temporary`).
@@ -620,10 +622,12 @@ export function buildResult(evaluator, state) {
 
 // Each body's closed mesh, for STL and 3MF: [{ id, vertices, triangles,
 // volume, bbox }], vertices [x, y, z, ...] shared by the triangles.
-export function meshesOf(state) {
+// Plain meshes of a build's bodies, for STL and 3MF. With `doc` and
+// `faceInfo`, a body's painted faces come out as meshes of their own:
+// { id: "b1~paint~0", body: "b1", colour } after the body they're cut from.
+export function meshesOf(state, { doc = null, faceInfo = null, wasm = null } = {}) {
   const bodies = [];
-  for (const [id, solid] of state.bodies) {
-    if (solid.isEmpty()) continue;
+  const push = (id, solid, extra = {}) => {
     const mesh = solid.getMesh();
     const { numProp, vertProperties: p, triVerts } = mesh;
     const count = p.length / numProp;
@@ -634,7 +638,22 @@ export function meshesOf(state) {
       vertices[3 * v + 2] = p[v * numProp + 2];
     }
     const { min, max } = solid.boundingBox();
-    bodies.push({ id, vertices, triangles: Uint32Array.from(triVerts), volume: solid.volume(), bbox: { min: [...min], max: [...max] } });
+    bodies.push({ id, ...extra, vertices, triangles: Uint32Array.from(triVerts), volume: solid.volume(), bbox: { min: [...min], max: [...max] } });
+  };
+  for (const [id, solid] of state.bodies) {
+    if (solid.isEmpty()) continue;
+    const paint = doc?.bodies?.[id]?.paint;
+    if (!Array.isArray(paint) || !paint.length || !faceInfo || !wasm) {
+      push(id, solid);
+      continue;
+    }
+    const { rest, layers } = paintLayers(wasm, solid, paint, faceInfo);
+    if (!rest.isEmpty()) push(id, rest);
+    layers.forEach((l, i) => {
+      push(`${id}~paint~${i}`, l.solid, { body: id, colour: l.colour });
+      l.solid.delete();
+    });
+    if (rest !== solid) rest.delete();
   }
   return bodies;
 }

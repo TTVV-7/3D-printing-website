@@ -4,7 +4,7 @@
 // kernel worker rebuilds the bodies whenever the design changes.
 
 import {
-  addConstraints, addEntities, addFeature, colourAllowed, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBodies, madeBody, modeOf, newFeatureName, partBodies, readDoc,
+  addConstraints, addEntities, addFeature, colourAllowed, paintAllowed, paintFace as paintFaceIn, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBodies, madeBody, modeOf, newFeatureName, partBodies, readDoc,
   removeConstraints, removeEntities, removeFeature, renameFeature, setBody, summary, takeId, updateEntity, updateFeature, withBody, withParts, BED, DEFAULT_COLOUR, MAX_COLOURS,
 } from "../model/doc.js";
 import { TEMPLATES, addTemplate } from "../model/templates.js";
@@ -725,6 +725,18 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     commit(setBody(s.doc, bodyId, { colour: key }));
   }
 
+  // A flat face in a colour of its own (key), or back to the part's (null).
+  function paintFace(bodyId, face, key) {
+    const s = get();
+    if (!face?.feature) return toast("That face can't be painted: it has no name to find it by.");
+    const live = liveBodies(s.built).map((b) => b.id);
+    if (key && !paintAllowed(s.doc, bodyId, face, key, live.includes(bodyId) ? live : [...live, bodyId])) {
+      return toast(`A print can use ${MAX_COLOURS} colours at most (the printer holds four spools). Use a colour already in the design.`);
+    }
+    commit(paintFaceIn(s.doc, bodyId, face, key));
+    if (key) track("Design face painted");
+  }
+
   function renameBody(bodyId, name) {
     const s = get();
     commit(setBody(s.doc, bodyId, { name: String(name).slice(0, 60) || s.doc.bodies[bodyId]?.name }), { merge: `rename:${bodyId}` });
@@ -904,7 +916,11 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     const doc = get().doc;
     const { bodies, issues } = await kernel.meshes(doc);
     return {
-      parts: bodies.map((mesh) => ({ mesh, name: doc.bodies[mesh.id]?.name ?? mesh.id, colour: filament(doc.bodies[mesh.id]?.colour) })),
+      parts: bodies.map((mesh) => {
+        const body = doc.bodies[mesh.body ?? mesh.id];
+        const name = body?.name ?? mesh.id;
+        return mesh.body ? { mesh, name: `${name} paint`, colour: filament(mesh.colour) } : { mesh, name, colour: filament(body?.colour) };
+      }),
       issues,
     };
   }
@@ -1014,6 +1030,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     changeFeature,
     changeParams,
     setColour,
+    paintFace,
     renameBody,
     removeBody,
     moveBody,

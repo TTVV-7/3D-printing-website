@@ -51,7 +51,7 @@ self.onmessage = async (event) => {
       self.postMessage({ type: "built", seq: msg.seq, result }, transfer);
     } else if (msg.type === "export") {
       const state = evaluator.build(msg.doc);
-      const bodies = meshesOf(state);
+      const bodies = meshesOf(state, { doc: msg.doc, faceInfo: evaluator.faceInfo, wasm: evaluator.wasm });
       const transfer = bodies.flatMap((b) => [b.vertices.buffer, b.triangles.buffer]);
       self.postMessage({ type: "exported", seq: msg.seq, bodies, issues: state.issues }, transfer);
     }

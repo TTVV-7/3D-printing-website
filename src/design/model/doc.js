@@ -6,7 +6,8 @@
 //     format: "printyours-design", version: 1,
 //     name, clearance (mm a side for holes, nuts and pockets),
 //     features: [ ... ]   in order (kernel/evaluate.js says what each does)
-//     bodies: { b1: { name, colour } }   colour: a filament key (site.config.js)
+//     bodies: { b1: { name, colour, paint? } }   colour: a filament key (site.config.js);
+//       paint: [{ feature, key, colour }] flat faces in a colour of their own
 //     seq: { f, b, e }    the last ids handed out
 //   }
 //
@@ -201,13 +202,35 @@ export function setBody(doc, bodyId, patch) {
 
 // The filament colours in use by bodies that exist (`live`: body ids built).
 export function coloursUsed(doc, live = Object.keys(doc.bodies)) {
-  return [...new Set(live.map((b) => doc.bodies[b]?.colour ?? DEFAULT_COLOUR))];
+  return [...new Set(live.flatMap((b) => coloursOf(doc.bodies[b])))];
+}
+
+// A body's colours: its own and its painted faces'.
+export function coloursOf(body, { skipBody = false, skipFace = null } = {}) {
+  const out = skipBody ? [] : [body?.colour ?? DEFAULT_COLOUR];
+  for (const p of body?.paint ?? []) if (!(skipFace && p.feature === skipFace.feature && p.key === skipFace.key)) out.push(p.colour);
+  return out;
 }
 
 // Can body `bodyId` take colour `key` without going past the AMS's four?
 export function colourAllowed(doc, bodyId, key, live = Object.keys(doc.bodies)) {
-  const others = new Set(live.filter((b) => b !== bodyId).map((b) => doc.bodies[b]?.colour ?? DEFAULT_COLOUR));
+  const others = new Set(live.flatMap((b) => coloursOf(doc.bodies[b], { skipBody: b === bodyId })));
   return others.has(key) || others.size < MAX_COLOURS;
+}
+
+// May a face of a body take this colour, with the four-colour limit?
+export function paintAllowed(doc, bodyId, face, key, live = Object.keys(doc.bodies)) {
+  const others = new Set(live.flatMap((b) => coloursOf(doc.bodies[b], { skipFace: b === bodyId ? face : null })));
+  return others.has(key) || others.size < MAX_COLOURS;
+}
+
+// A face painted (key) or its paint taken off (null).
+export function paintFace(doc, bodyId, face, key) {
+  const body = doc.bodies[bodyId];
+  if (!body || !face?.feature) return doc;
+  const rest = (body.paint ?? []).filter((p) => !(p.feature === face.feature && p.key === face.key));
+  const paint = key && key !== body.colour ? [...rest, { feature: face.feature, key: face.key, colour: key }] : rest;
+  return setBody(doc, bodyId, { paint: paint.length ? paint : undefined });
 }
 
 // The last transform of a body, if it's the last feature (dragging a body a
@@ -303,7 +326,7 @@ export function summary(doc, built, filaments = []) {
     const min = [0, 1, 2].map((i) => Math.min(...bodies.map((b) => b.bbox.min[i])));
     const max = [0, 1, 2].map((i) => Math.max(...bodies.map((b) => b.bbox.max[i])));
     const size = max.map((v, i) => Math.round((v - min[i]) * 10) / 10);
-    const colours = [...new Set(bodies.map((b) => name(doc.bodies[b.id]?.colour ?? DEFAULT_COLOUR)))];
+    const colours = [...new Set(bodies.flatMap((b) => coloursOf(doc.bodies[b.id]).map(name)))];
     lines.push(`Designed in the Print Yours editor: ${bodies.length === 1 ? "1 part" : `${bodies.length} parts`}, ${size.join(" × ")} mm overall, in ${colours.join(", ")}.`);
   }
   const presets = doc.features.filter((f) => f.type === "preset" && PRESETS[f.preset]);

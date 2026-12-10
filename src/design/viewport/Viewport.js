@@ -8,7 +8,7 @@
 // view draws only when something changes, so a phone isn't kept busy.
 
 import {
-  BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Euler, Group,
+  BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Euler, Group,
   HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
   PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, Scene, Vector2, Vector3, WebGLRenderer,
 } from "three";
@@ -465,7 +465,7 @@ export class Viewport {
         this.bodies.set(id, entry);
       }
       const colour = this.editor.filament(s.doc.bodies[id]?.colour);
-      entry.mesh.material.color.set(colour?.hex ?? "#f5f5f4");
+      this.paintBody(entry, colour?.hex ?? "#f5f5f4", s.doc.bodies[id]?.paint);
       const isSel = selected.has(id);
       entry.mesh.material.emissive.set(isSel ? 0x3a1405 : 0x000000);
       entry.edges.material = isSel ? this.edgeSelMat : this.edgeMat;
@@ -477,6 +477,39 @@ export class Viewport {
     }
     // The face picked on the selected body, shown.
     this.syncSelectedFace(s);
+  }
+
+  // A body's colour, and its painted flat faces' colours, as vertex colours.
+  paintBody(entry, hex, paint) {
+    const list = Array.isArray(paint) ? paint : [];
+    const key = `${hex}|${list.map((p) => `${p.feature}/${p.key}/${p.colour}`).join(",")}`;
+    if (entry.paintKey === key) return;
+    entry.paintKey = key;
+    const mat = entry.mesh.material;
+    const g = entry.mesh.geometry;
+    if (!list.length) {
+      if (g.getAttribute("color")) g.deleteAttribute("color");
+      mat.vertexColors = false;
+      mat.color.set(hex);
+      mat.needsUpdate = true;
+      return;
+    }
+    const byFace = new Map();
+    for (const f of entry.faces.values()) {
+      const p = f.planar && list.find((q) => q.feature === f.feature && q.key === f.key);
+      if (p) byFace.set(f.id, new Color(this.editor.filament(p.colour)?.hex ?? hex));
+    }
+    const base = new Color(hex);
+    const tri = entry.data.triFace;
+    const out = new Float32Array(tri.length * 9);
+    for (let t = 0; t < tri.length; t++) {
+      const c = byFace.get(tri[t]) ?? base;
+      for (let k = 0; k < 3; k++) out.set([c.r, c.g, c.b], 9 * t + 3 * k);
+    }
+    g.setAttribute("color", new BufferAttribute(out, 3));
+    mat.vertexColors = true;
+    mat.color.set(0xffffff);
+    mat.needsUpdate = true;
   }
 
   syncSelectedFace(s) {

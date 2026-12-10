@@ -10,7 +10,8 @@ import {
 import { PRESETS, presetParams } from "../kernel/presets.js";
 import { BASE_PLANES } from "../kernel/frame.js";
 import { acrossFlats, lineAngle, lineLength, radiusForFlats, sketchRegions, withAngle, withLength, withSize, ENTITY_NAMES } from "../kernel/sketch.js";
-import { colourAllowed, dependents, findFeature, madeBodies, MAX_COLOURS } from "../model/doc.js";
+import { colourAllowed, coloursUsed, dependents, findFeature, madeBodies, MAX_COLOURS, paintAllowed } from "../model/doc.js";
+import { PAINT_DEPTH } from "../kernel/paint.js";
 import { CONSTRAINT_NAMES, analyse, constraintsFor, dimensionText, isDimension, parseRef } from "../kernel/constraints.js";
 import { extentOf, liveBodies } from "../state/editor.js";
 import { Button, LiveTextField, NumberField, Section, Segmented, SelectField, Swatches, TextField, Toggle } from "./fields.jsx";
@@ -607,7 +608,7 @@ function ColourPicker({ id, quiet = false }) {
   const doc = useEditorState((s) => s.doc);
   const bodies = useBodies();
   const live = bodies.map((b) => b.id);
-  const used = new Set(live.map((b) => doc.bodies[b]?.colour));
+  const used = new Set(coloursUsed(doc, live));
   return (
     <div className="space-y-1.5">
       <Swatches filaments={editor.filaments} value={doc.bodies[id]?.colour} onChange={(key) => editor.setColour(id, key)} allowed={(key) => colourAllowed(doc, id, key, live.includes(id) ? live : [...live, id])} />
@@ -638,6 +639,28 @@ function CombineButtons({ target, tools }) {
       <Button small onClick={() => editor.combine(target, tools, "join")}>Join</Button>
       <Button small onClick={() => editor.combine(target, tools, "subtract")}>Subtract</Button>
       <Button small onClick={() => editor.combine(target, tools, "intersect")}>Overlap</Button>
+    </div>
+  );
+}
+
+// The face picked, in a colour of its own: a thin layer of it prints in that colour.
+function FacePaint({ id, face }) {
+  const editor = useEditor();
+  const doc = useEditorState((s) => s.doc);
+  const bodies = useBodies();
+  const live = bodies.map((b) => b.id);
+  const info = doc.bodies[id];
+  const painted = (info?.paint ?? []).find((p) => p.feature === face.feature && p.key === face.key);
+  if (!face.planar || !face.feature) return <p className="text-[11px] text-ink/45">Only flat faces can be painted a colour of their own for now.</p>;
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs font-medium text-ink/60">This face's colour</p>
+      <Swatches label="This face's colour" filaments={editor.filaments} value={painted?.colour ?? info?.colour} onChange={(key) => editor.paintFace(id, face, key)} allowed={(key) => paintAllowed(doc, id, face, key, live.includes(id) ? live : [...live, id])} />
+      {painted ? (
+        <button type="button" className="text-[11px] font-medium text-ink/60 underline decoration-flame underline-offset-2" onClick={() => editor.paintFace(id, face, null)}>Back to the part's colour</button>
+      ) : (
+        <p className="text-[11px] text-ink/45">The top {PAINT_DEPTH} mm of the face prints in the colour you pick.</p>
+      )}
     </div>
   );
 }
@@ -674,6 +697,7 @@ function BodyPanel({ id, face }) {
             {faceFeature && faceFeature.id !== maker?.id && <p>This face comes from <button type="button" className="font-medium text-ink underline decoration-flame underline-offset-2" onClick={() => editor.select({ kind: "feature", id: faceFeature.id })}>{faceFeature.name}</button>.</p>}
           </div>
         )}
+        {face && <FacePaint id={id} face={face} />}
         {face?.planar && (
           <div className="flex flex-wrap gap-1.5">
             <Button small kind="dark" onClick={() => editor.startSketchOn({ o: face.centroid, n: face.n, ...(face.feature ? { ref: { feature: face.feature, key: face.key } } : {}) }, { target: id })}><PenLine size={14} /> Sketch on this face</Button>
@@ -771,7 +795,7 @@ function DesignPanel() {
   const doc = useEditorState((s) => s.doc);
   const bodies = useBodies();
   const ext = extentOf(bodies);
-  const colours = new Set(bodies.map((b) => doc.bodies[b.id]?.colour));
+  const colours = new Set(coloursUsed(doc, bodies.map((b) => b.id)));
   return (
     <>
       <Section title="Design">
