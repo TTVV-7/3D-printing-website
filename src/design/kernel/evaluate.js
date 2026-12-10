@@ -19,6 +19,7 @@ import { DEG } from "./vec.js";
 import { cornerSolids, edgeSolid, labelEdge } from "./edges.js";
 import { paintLayers } from "./paint.js";
 import { readAsset } from "../model/assets.js";
+import { revolveRegions } from "./revolve.js";
 
 // A face id is the feature's place in the history and a count: room for
 // 65535 faces a feature.
@@ -292,6 +293,25 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
           if (!sideIds.has(key)) sideIds.set(key, ctx.id(`side:${key}`));
           return sideIds.get(key);
         });
+        apply(state, f, placed(solid, sk.frame), f.mode ?? "new");
+        return;
+      }
+      case "revolve": {
+        const sk = state.sketches.get(f.sketch);
+        if (!sk) throw new Error("Its sketch is gone.");
+        const { regions, missing } = pickRegions(sk.found, f.regions);
+        if (!regions.length) throw new Error("The sketch has no closed shape to turn.");
+        if (missing.length) state.issues.push({ feature: f.id, level: "warning", message: "Some regions it used are gone; it uses the rest." });
+        const entities = features.find((g) => g.id === f.sketch)?.entities ?? [];
+        const sideOf = segmentIndex(entities);
+        const ids = new Map();
+        const label = (kind, key) => {
+          const k = kind === "side" ? `side:${key}` : kind;
+          if (!ids.has(k)) ids.set(k, ctx.id(k));
+          return ids.get(k);
+        };
+        const { solid, warning } = revolveRegions(wasm, labelled, { regions, entities, axis: f.axis, angle: f.angle, sideOf, label });
+        if (warning) state.issues.push({ feature: f.id, level: "warning", message: warning });
         apply(state, f, placed(solid, sk.frame), f.mode ?? "new");
         return;
       }

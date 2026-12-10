@@ -40,7 +40,7 @@ export function takeId(doc, kind) {
   return [{ ...doc, seq: { ...doc.seq, [kind]: n } }, `${kind}${n}`];
 }
 
-const KIND_NAMES = { sketch: "Sketch", extrude: "Extrude", box: "Box", cylinder: "Cylinder", sphere: "Sphere", transform: "Move", boolean: "Combine", remove: "Remove" };
+const KIND_NAMES = { sketch: "Sketch", extrude: "Extrude", revolve: "Revolve", box: "Box", cylinder: "Cylinder", sphere: "Sphere", transform: "Move", boolean: "Combine", remove: "Remove" };
 
 // A name for a new feature: "Extrude 3", or the preset's ("Bolt 2").
 export function newFeatureName(doc, feature) {
@@ -59,7 +59,7 @@ export function newFeatureName(doc, feature) {
 // or a preset ("Bolt 1"), "Bracket copy" from a copy.
 function bodyName(f, bodyId, source) {
   if (f.type === "transform") return `${source?.name ?? "Part"} copy`.slice(0, 60);
-  if (f.type === "extrude") return `Part ${bodyId.slice(1)}`;
+  if (f.type === "extrude" || f.type === "revolve") return `Part ${bodyId.slice(1)}`;
   return f.name;
 }
 
@@ -130,7 +130,7 @@ export function findFeature(doc, id) {
 export function modeOf(f) {
   if (!f) return null;
   if (f.type === "preset") return f.mode ?? presetMode(f.preset, presetParams(f.preset, f.params));
-  if (["extrude", "box", "cylinder", "sphere", "mesh"].includes(f.type)) return f.mode ?? "new";
+  if (["extrude", "revolve", "box", "cylinder", "sphere", "mesh"].includes(f.type)) return f.mode ?? "new";
   return null;
 }
 

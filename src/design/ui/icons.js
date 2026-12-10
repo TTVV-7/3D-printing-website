@@ -2,7 +2,7 @@
 
 import {
   ArrowUpFromLine, Bolt, Box, CircleDashed, CircleDot, Combine, Copy, Cylinder, Disc, Globe, Hexagon, KeyRound, Magnet, Move3d, Nut,
-  FileUp, LayoutGrid, Package, PackageOpen, PawPrint, PenLine, Radius, SprayCan, Tag, Trash2, Type,
+  FileUp, LayoutGrid, Package, PackageOpen, PawPrint, PenLine, Radius, SprayCan, Tag, Cone, Trash2, Type,
 } from "lucide-react";
 
 export const TEMPLATE_ICONS = {
@@ -38,6 +38,8 @@ export function featureIcon(f) {
       return FileUp;
     case "extrude":
       return ArrowUpFromLine;
+    case "revolve":
+      return Cone;
     case "box":
       return Box;
     case "cylinder":

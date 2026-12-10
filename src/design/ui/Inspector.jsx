@@ -5,7 +5,7 @@
 import { useMemo } from "react";
 import { clsx } from "clsx";
 import {
-  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Copy, Crosshair, Eye, EyeOff, FlipVertical2, Move3d, PenLine, Rotate3d, Trash2, X,
+  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Copy, Crosshair, Eye, EyeOff, FlipVertical2, Move3d, PenLine, Rotate3d, Cone, Trash2, X,
 } from "lucide-react";
 import { PRESETS, presetParams } from "../kernel/presets.js";
 import { BASE_PLANES } from "../kernel/frame.js";
@@ -17,6 +17,7 @@ import { extentOf, liveBodies } from "../state/editor.js";
 import { Button, LiveTextField, NumberField, Section, Segmented, SelectField, Swatches, TextField, Toggle } from "./fields.jsx";
 import { FontField } from "./FontPicker.jsx";
 import { featureIcon } from "./icons.js";
+import { axisChoices } from "../kernel/revolve.js";
 import { useEditor, useEditorState } from "./context.js";
 import { usePrice } from "./Status.jsx";
 import { MATERIALS, priceText } from "../state/price.js";
@@ -326,13 +327,14 @@ function SketchPanel() {
 function SketchFeaturePanel({ f }) {
   const editor = useEditor();
   const doc = useEditorState((s) => s.doc);
-  const used = doc.features.some((g) => g.type === "extrude" && g.sketch === f.id);
+  const used = doc.features.some((g) => (g.type === "extrude" || g.type === "revolve") && g.sketch === f.id);
   return (
     <FeatureHeader f={f}>
       <p className="text-xs text-ink/55">{f.entities?.length ?? 0} curves on {f.at?.base ? BASE_PLANES[f.at.base].name : "a face"}.</p>
       <div className="flex flex-wrap gap-1.5">
         <Button small onClick={() => editor.editSketch(f.id)}><PenLine size={14} /> Edit sketch</Button>
         {!used && <Button small kind="primary" onClick={() => editor.startExtrude(f.id)}><ArrowUpFromLine size={14} /> Extrude</Button>}
+        {!used && <Button small onClick={() => editor.startRevolve(f.id)}><Cone size={14} /> Revolve</Button>}
       </div>
     </FeatureHeader>
   );
@@ -374,6 +376,42 @@ function ExtrudePanel({ f, live }) {
           <Button onClick={() => editor.cancelExtrude()}><X size={15} /> Cancel</Button>
         </div>
       )}
+    </FeatureHeader>
+  );
+}
+
+// --- revolve ------------------------------------------------------------------------
+
+function RevolvePanel({ f }) {
+  const editor = useEditor();
+  const doc = useEditorState((s) => s.doc);
+  const bodies = useBodies();
+  const sketch = findFeature(doc, f.sketch);
+  const axes = axisChoices(sketch?.entities ?? []);
+  const mode = f.mode ?? "new";
+  const set = (patch) => editor.setRevolve(f.id, patch);
+  const others = bodies.filter((b) => b.id !== f.body);
+  return (
+    <FeatureHeader f={f}>
+      <SelectField label="Turn about" value={f.axis} options={axes.map((a) => [a.key, a.name])} onChange={(axis) => set({ axis })} />
+      <div className="space-y-1.5">
+        <NumberField label="Angle" value={f.angle ?? 360} unit="°" min={1} max={360} step={15} onChange={(v) => set({ angle: Math.max(1, Math.min(360, v || 360)) })} />
+        <div className="flex flex-wrap gap-1">
+          {[90, 180, 270, 360].map((a) => (
+            <button key={a} type="button" onClick={() => set({ angle: a })} className={clsx("rounded-md px-2 py-0.5 font-mono text-[11px] ring-1 transition", (f.angle ?? 360) === a ? "bg-ink text-white ring-ink" : "ring-ink/15 hover:ring-ink/40")}>
+              {a}°
+            </button>
+          ))}
+        </div>
+      </div>
+      <Segmented
+        label="Makes"
+        value={mode}
+        onChange={(m) => set({ mode: m })}
+        options={[["new", "New part"], ["join", "Join", !others.length], ["cut", "Cut", !others.length], ["intersect", "Keep overlap", !others.length]]}
+      />
+      {mode !== "new" && <BodyPicker label={mode === "cut" ? "Cut from" : mode === "join" ? "Join to" : "Overlap with"} value={f.target} exclude={f.body ? [f.body] : []} onChange={(target) => set({ target })} />}
+      <p className="text-xs text-ink/55">The sketch's shapes turn about the line, as on a lathe. A shape that crosses the line is cut off at it.</p>
     </FeatureHeader>
   );
 }
@@ -603,6 +641,8 @@ function FeaturePanel({ id, live }) {
       return <SketchFeaturePanel f={f} />;
     case "extrude":
       return <ExtrudePanel f={f} live={live} />;
+    case "revolve":
+      return <RevolvePanel f={f} />;
     case "preset":
       return <PresetPanel f={f} />;
     case "box":

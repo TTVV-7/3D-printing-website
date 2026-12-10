@@ -14,6 +14,8 @@ import { designBytes, fileSlug, readDesignBytes, to3mf, toStl } from "../export/
 import { createStore } from "./store.js";
 import { designPrice, priceText } from "./price.js";
 import { importFile } from "./importer.js";
+import { defaultAxis } from "../kernel/revolve.js";
+import { pickRegions, sketchRegions } from "../kernel/sketch.js";
 import { CONSTRAINT_NAMES, inferConstraints, isDimension, rankOf, solve } from "../kernel/constraints.js";
 
 const SAVE_KEY = "printyours.design.v1";
@@ -435,7 +437,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
       commit(removeFeature(get().doc, f.id));
       return;
     }
-    const used = get().doc.features.some((g) => g.type === "extrude" && g.sketch === f.id);
+    const used = get().doc.features.some((g) => (g.type === "extrude" || g.type === "revolve") && g.sketch === f.id);
     if (extrude && session.fresh && !used) {
       // Its regions come with the next build; wait for it.
       const check = () => {
@@ -655,6 +657,39 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     const id = s.extrude.id;
     set({ extrude: null, selection: null });
     commit(removeFeature(get().doc, id));
+  }
+
+  // --- revolve ---------------------------------------------------------------------
+
+  // Turns a sketch's shapes about an axis: a line they stand beside if there
+  // is one, else a sketch axis they don't cross. On a part's face, it joins
+  // that part, as an extrude does.
+  function startRevolve(sketchId, regions = null) {
+    const s = get();
+    if (s.sketch) finishSketch({ extrude: false });
+    const sk = findFeature(get().doc, sketchId);
+    if (!sk) return;
+    const found = sketchRegions(sk.entities ?? []);
+    const picked = pickRegions(found, regions).regions;
+    if (!picked.length) return toast("Draw a closed shape in the sketch first, then turn it with Revolve.");
+    const axis = defaultAxis(sk.entities, picked);
+    if (!axis) return toast("Draw a line beside the shape to turn it about, then Revolve.");
+    const onBody = bodyOfRef(get().built, sk.at?.ref);
+    const [doc, f] = addFeature(get().doc, { type: "revolve", sketch: sketchId, regions, axis, angle: 360, mode: onBody ? "join" : "new", target: onBody ?? null });
+    commit(doc);
+    set({ extrude: null, selection: { kind: "feature", id: f.id }, tool: "select" });
+    track("Design revolve");
+  }
+
+  function setRevolve(id, patch) {
+    const s = get();
+    let f = findFeature(s.doc, id);
+    if (!f || f.type !== "revolve") return;
+    let next = { ...f, ...patch };
+    let doc = s.doc;
+    if (next.mode === "new") [doc, next] = withBody(doc, next);
+    if (next.mode !== "new" && !next.target) next.target = liveBodies(s.built).find((b) => b.id !== f.body)?.id ?? null;
+    commit(updateFeature(doc, id, next), { merge: `feature:${id}:${Object.keys(patch).join(",")}` });
   }
 
   // --- presets and shapes -----------------------------------------------------------
@@ -1085,6 +1120,8 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     removeConstraint,
     deleteEntities,
     startExtrude,
+    startRevolve,
+    setRevolve,
     setExtrude,
     toggleRegion,
     finishExtrude,

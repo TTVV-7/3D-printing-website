@@ -660,7 +660,7 @@ export class Viewport {
   // used by an extrude yet.
   shownSketches(s) {
     const features = s.doc.features;
-    const used = new Set(features.filter((f) => f.type === "extrude").map((f) => f.sketch));
+    const used = new Set(features.filter((f) => f.type === "extrude" || f.type === "revolve").map((f) => f.sketch));
     const extruding = s.extrude ? findFeature(s.doc, s.extrude.id)?.sketch : null;
     const picked = s.selection?.kind === "regions" ? s.selection.sketch : null;
     const shown = [];
