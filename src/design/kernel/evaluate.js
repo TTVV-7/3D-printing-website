@@ -16,7 +16,7 @@ import { pickRegions, sketchRegions, entityPolyline } from "./sketch.js";
 import { PRESETS, presetMode, presetParams } from "./presets.js";
 import { box, cylinder, faceGeometry, labelled, relabelled, sphere } from "./solids.js";
 import { DEG } from "./vec.js";
-import { edgeSolid, labelEdge } from "./edges.js";
+import { cornerSolids, edgeSolid, labelEdge } from "./edges.js";
 import { paintLayers } from "./paint.js";
 import { readAsset } from "../model/assets.js";
 
@@ -428,13 +428,24 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
         state.bodies.delete(f.body);
         return;
       case "edge": {
-        // Fillets or chamfers on edges of a body (edges.js), one after another.
+        // Fillets or chamfers on edges of a body (edges.js). Each edge is
+        // measured on the body as it was before any of them, so edges that
+        // meet at a corner each run the whole way to it (measured one after
+        // another, the second stopped short at the first and left a tab).
         const target = state.bodies.get(f.target);
         if (!target) throw new Error("The body it works on is gone.");
         const size = Number(f.size) || 0;
         let body = target;
         let done = 0;
         const problems = [];
+        const made = [];
+        // A face that's an earlier fillet's or chamfer's round: its size.
+        const reachOf = (id) => {
+          const info = faceInfo.get(id);
+          if (!info || info.feature === f.id || !/^(fillet|chamfer):/.test(info.key)) return 0;
+          const by = features.find((g) => g.id === info.feature);
+          return by?.type === "edge" ? (Number(by.size) || 0) * 1.5 : 0;
+        };
         (f.edges ?? []).forEach((e, i) => {
           const fa = e?.a && find(e.a), fb = e?.b && find(e.b);
           if (!fa || !fb || fa.body !== f.target || fb.body !== f.target) {
@@ -442,7 +453,9 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
             return;
           }
           try {
-            const { solid, convex } = edgeSolid(ctx, body, fa, fb, e.at, { style: f.style, size });
+            const edge = edgeSolid(ctx, target, fa, fb, e.at, { style: f.style, size, reachOf });
+            const { solid, convex } = edge;
+            made.push(edge);
             const piece = labelEdge(ctx, solid, `${f.style === "chamfer" ? "chamfer" : "fillet"}:${i}`);
             const next = convex ? body.subtract(piece) : body.add(piece);
             piece.delete();
@@ -453,6 +466,15 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
             problems.push(err.message);
           }
         });
+        if (f.style !== "chamfer") {
+          cornerSolids(ctx, made, size).forEach((corner, i) => {
+            const piece = labelEdge(ctx, corner, `fillet:corner:${i}`);
+            const next = body.subtract(piece);
+            piece.delete();
+            if (body !== target) body.delete();
+            body = next;
+          });
+        }
         if (!done && problems.length) throw new Error(problems[0]);
         if (problems.length) state.issues.push({ feature: f.id, level: "warning", message: problems[0] });
         state.bodies.set(f.target, body);
