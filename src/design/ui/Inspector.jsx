@@ -5,7 +5,7 @@
 import { useMemo } from "react";
 import { clsx } from "clsx";
 import {
-  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Copy, Crosshair, Eye, EyeOff, FlipVertical2, Move3d, PenLine, Rotate3d, Cone, Trash2, X, Grid2x2, FlipHorizontal2, PackageOpen, Layers, Plus,
+  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Copy, Crosshair, Eye, EyeOff, FlipVertical2, Move3d, PenLine, Rotate3d, Cone, Trash2, X, Grid2x2, FlipHorizontal2, PackageOpen, Layers, Plus, Route,
 } from "lucide-react";
 import { PRESETS, presetParams } from "../kernel/presets.js";
 import { BASE_PLANES } from "../kernel/frame.js";
@@ -348,6 +348,7 @@ function SketchFeaturePanel({ f }) {
         {!used && <Button small kind="primary" onClick={() => editor.startExtrude(f.id)}><ArrowUpFromLine size={14} /> Extrude</Button>}
         {!used && <Button small onClick={() => editor.startRevolve(f.id)}><Cone size={14} /> Revolve</Button>}
         {!used && <Button small title="Blend this profile into another sketch's" onClick={() => editor.startLoft(f.id)}><Layers size={14} /> Loft</Button>}
+        {!used && <Button small title="Carry this profile along another sketch's lines" onClick={() => editor.startSweep(f.id)}><Route size={14} /> Sweep</Button>}
       </div>
     </FeatureHeader>
   );
@@ -463,6 +464,31 @@ function LoftPanel({ f }) {
       />
       {mode !== "new" && <BodyPicker label={mode === "cut" ? "Cut from" : mode === "join" ? "Join to" : "Overlap with"} value={f.target} exclude={f.body ? [f.body] : []} onChange={(target) => set({ target })} />}
       <p className="text-xs text-ink/55">Blends each sketch's largest closed shape into the next. Give a sketch an offset to set the profiles apart.</p>
+    </FeatureHeader>
+  );
+}
+
+function SweepPanel({ f }) {
+  const editor = useEditor();
+  const doc = useEditorState((s) => s.doc);
+  const bodies = useBodies();
+  const mode = f.mode ?? "new";
+  const set = (patch) => editor.setLoft(f.id, patch);
+  const sketches = doc.features.filter((g) => g.type === "sketch");
+  const closed = sketches.filter((g) => sketchRegions(g.entities ?? []).regions.length > 0);
+  const others = bodies.filter((b) => b.id !== f.body);
+  return (
+    <FeatureHeader f={f}>
+      <SelectField label="Profile" value={f.sketch} options={closed.map((g) => [g.id, g.name])} onChange={(sketch) => set({ sketch })} />
+      <SelectField label="Along" value={f.path} options={sketches.filter((g) => g.id !== f.sketch).map((g) => [g.id, g.name])} onChange={(path) => set({ path })} />
+      <Segmented
+        label="Makes"
+        value={mode}
+        onChange={(m) => set({ mode: m })}
+        options={[["new", "New part"], ["join", "Join", !others.length], ["cut", "Cut", !others.length], ["intersect", "Keep overlap", !others.length]]}
+      />
+      {mode !== "new" && <BodyPicker label={mode === "cut" ? "Cut from" : mode === "join" ? "Join to" : "Overlap with"} value={f.target} exclude={f.body ? [f.body] : []} onChange={(target) => set({ target })} />}
+      <p className="text-xs text-ink/55">The profile's largest closed shape follows the path's lines and arcs, joined end to end (or one closed curve, for a ring). Start the path where the profile sits.</p>
     </FeatureHeader>
   );
 }
@@ -776,6 +802,8 @@ function FeaturePanel({ id, live }) {
       return <ShellPanel f={f} />;
     case "loft":
       return <LoftPanel f={f} />;
+    case "sweep":
+      return <SweepPanel f={f} />;
     case "preset":
       return <PresetPanel f={f} />;
     case "box":

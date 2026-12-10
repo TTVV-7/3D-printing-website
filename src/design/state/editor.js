@@ -723,10 +723,26 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     track("Design loft");
   }
 
+  // This sketch's shape swept along another sketch's lines and arcs.
+  function startSweep(sketchId) {
+    const doc = get().doc;
+    const sk = findFeature(doc, sketchId);
+    if (!sk || !sketchRegions(sk.entities ?? []).regions.length) return toast("Draw a closed shape in the sketch first: that's what gets swept.");
+    const others = doc.features.filter((g) => g.type === "sketch" && g.id !== sketchId && !sketchUsed(doc, g.id) && (g.entities ?? []).length);
+    // A sketch of open lines or arcs first: that's a path.
+    const path = others.find((g) => sketchRegions(g.entities).open?.length) ?? others[0];
+    if (!path) return toast("Draw the path in another sketch (lines and arcs joined end to end), then Sweep.");
+    const [next, f] = addFeature(doc, { type: "sweep", sketch: sketchId, path: path.id, mode: "new" });
+    commit(next);
+    set({ extrude: null, selection: { kind: "feature", id: f.id }, tool: "select" });
+    track("Design sweep");
+  }
+
+  // A loft's or a sweep's settings.
   function setLoft(id, patch) {
     const s = get();
     const f = findFeature(s.doc, id);
-    if (!f || f.type !== "loft") return;
+    if (!f || (f.type !== "loft" && f.type !== "sweep")) return;
     let next = { ...f, ...patch };
     let doc = s.doc;
     if (next.mode === "new") [doc, next] = withBody(doc, next);
@@ -1242,6 +1258,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     setRevolve,
     setSketchPlane,
     startLoft,
+    startSweep,
     setLoft,
     patternBody,
     setPattern,

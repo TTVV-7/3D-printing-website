@@ -23,6 +23,7 @@ import { revolveRegions } from "./revolve.js";
 import { patternCopies } from "./pattern.js";
 import { shellSolid } from "./shell.js";
 import { loftSolid } from "./loft.js";
+import { sketchPath, sweepSolid } from "./sweep.js";
 
 // A face id is the feature's place in the history and a count: room for
 // 65535 faces a feature.
@@ -330,6 +331,22 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
           return { frame: sk.frame, outline: r.outer };
         });
         const solid = loftSolid(wasm, sections, { start: ctx.id("start"), end: ctx.id("end"), side: ctx.id("side") });
+        apply(state, f, solid, f.mode ?? "new");
+        return;
+      }
+      case "sweep": {
+        // A sketch's closed shape carried along another sketch's curves (sweep.js).
+        const prof = state.sketches.get(f.sketch);
+        const along = state.sketches.get(f.path);
+        if (!prof) throw new Error("The profile's sketch is gone.");
+        if (!along) throw new Error("The path's sketch is gone.");
+        const { regions } = pickRegions(prof.found, f.region ? [f.region] : null);
+        const all = regions.length ? regions : pickRegions(prof.found, null).regions;
+        if (!all.length) throw new Error("The profile's sketch has no closed shape.");
+        const r = all.reduce((best, x) => (Math.abs(polygonArea(x.outer)) > Math.abs(polygonArea(best.outer)) ? x : best));
+        const route = sketchPath(features.find((g) => g.id === f.path)?.entities ?? []);
+        if (!route) throw new Error("The path's sketch has no lines or arcs to follow.");
+        const solid = sweepSolid(wasm, { frame: prof.frame, outline: r.outer }, { frame: along.frame, ...route }, { start: ctx.id("start"), end: ctx.id("end"), side: ctx.id("side") });
         apply(state, f, solid, f.mode ?? "new");
         return;
       }

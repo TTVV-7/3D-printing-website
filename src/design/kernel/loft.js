@@ -67,13 +67,24 @@ export function loftSolid(wasm, sections, ids) {
     }
     if (best) cur.pts = cur.pts.slice(best).concat(cur.pts.slice(0, best));
   }
+  return solidFromRings(wasm, rings, ids);
+}
+
+// Rings of the same number of points, each anticlockwise about its `normal`
+// (the way the solid runs on), joined side by side into a solid. Open: the
+// first and last are capped. Closed (a sweep round a loop): the last joins
+// the first. rings: [{ pts, c, normal }].
+export function solidFromRings(wasm, rings, ids, { closed = false, message = "Those profiles don't make a clean solid between them; a loft can't pass through itself." } = {}) {
+  const n = rings[0].pts.length;
   const verts = new Float32Array(rings.length * n * 3);
   rings.forEach((r, i) => r.pts.forEach((p, k) => verts.set(p, (i * n + k) * 3)));
   const tris = [];
   const faces = [];
-  for (let i = 0; i + 1 < rings.length; i++) {
+  const steps = closed ? rings.length : rings.length - 1;
+  for (let i = 0; i < steps; i++) {
+    const j = (i + 1) % rings.length;
     for (let k = 0; k < n; k++) {
-      const a = i * n + k, b = i * n + ((k + 1) % n), c = (i + 1) * n + ((k + 1) % n), d = (i + 1) * n + k;
+      const a = i * n + k, b = i * n + ((k + 1) % n), c = j * n + ((k + 1) % n), d = j * n + k;
       tris.push(a, b, c, a, c, d);
       faces.push(ids.side, ids.side);
     }
@@ -89,17 +100,19 @@ export function loftSolid(wasm, sections, ids) {
       faces.push(id);
     }
   };
-  cap(rings[0], 0, true, ids.start);
-  cap(rings.at(-1), (rings.length - 1) * n, false, ids.end);
+  if (!closed) {
+    cap(rings[0], 0, true, ids.start);
+    cap(rings.at(-1), (rings.length - 1) * n, false, ids.end);
+  }
   let solid;
   try {
     solid = new wasm.Manifold(new wasm.Mesh({ numProp: 3, vertProperties: verts, triVerts: new Uint32Array(tris), faceID: new Uint32Array(faces) }));
   } catch {
-    throw new Error("Those profiles don't make a clean solid between them; a loft can't pass through itself.");
+    throw new Error(message);
   }
-  if (solid.isEmpty()) {
+  if (solid.isEmpty() || solid.volume() <= 0) {
     solid.delete();
-    throw new Error("Those profiles don't make a clean solid between them; a loft can't pass through itself.");
+    throw new Error(message);
   }
   return solid;
 }
