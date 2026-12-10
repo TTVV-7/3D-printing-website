@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { clsx } from "clsx";
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { HINTS, SKETCH_TOOLS, extentOf, liveBodies } from "../state/editor.js";
+import { designPrice, priceText } from "../state/price.js";
 import { useEditor, useEditorState } from "./context.js";
 
 const fmt = (v) => `${Math.round(v * 10) / 10}`;
@@ -35,6 +36,20 @@ function Size() {
   );
 }
 
+// The ballpark price of the parts shown, live as the design changes.
+export function usePrice() {
+  const built = useEditorState((s) => s.built);
+  const hidden = useEditorState((s) => s.hidden);
+  const material = useEditorState((s) => s.material);
+  return useMemo(() => designPrice(liveBodies(built).filter((b) => !hidden[b.id]), { material }), [built, hidden, material]);
+}
+
+function Price() {
+  const price = usePrice();
+  if (!price) return null;
+  return <span className="font-mono text-ink/70" title="A ballpark print price for what's shown, confirmed when I check the design">≈ {priceText(price)}</span>;
+}
+
 function Working() {
   const kernel = useEditorState((s) => s.kernel);
   const building = useEditorState((s) => s.building);
@@ -51,6 +66,7 @@ export function StatusBar() {
       <span className="min-w-0 flex-1 truncate text-ink/60">{hint}</span>
       <Working />
       <Size />
+      <Price />
     </div>
   );
 }

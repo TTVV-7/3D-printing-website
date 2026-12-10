@@ -12,6 +12,7 @@ import { PRESETS, presetMode, presetParams } from "../kernel/presets.js";
 import { frameFrom } from "../kernel/frame.js";
 import { designBytes, fileSlug, readDesignBytes, to3mf, toStl } from "../export/formats.js";
 import { createStore } from "./store.js";
+import { designPrice, priceText } from "./price.js";
 import { CONSTRAINT_NAMES, inferConstraints, isDimension, rankOf, solve } from "../kernel/constraints.js";
 
 const SAVE_KEY = "printyours.design.v1";
@@ -154,6 +155,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     // The fillet tool: the fillet or chamfer being added to, and how the next one starts.
     edging: null,
     edgeStyle: { style: "fillet", size: 2 },
+    material: "PLA",
     view: 0,
   });
   const get = store.get;
@@ -953,6 +955,9 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
       const file = new File([bytes], `${fileSlug(doc.name)}.3mf`, { type: "model/3mf" });
       const errors = issues.filter((i) => i.level === "error").length;
       const lines = [summary(doc, liveBodies(get().built), filaments)];
+      const st = get();
+      const est = designPrice(liveBodies(st.built).filter((b) => !st.hidden[b.id]), { material: st.material });
+      if (est) lines.push(`In ${st.material}, the editor's estimate was about ${priceText(est)}.`);
       if (errors) lines.push(`(${errors === 1 ? "One step" : `${errors} steps`} in the design had a problem when it was sent.)`);
       set({ quote: { status: "open", file, details: lines.filter(Boolean).join("\n"), parts: list.map((p) => ({ name: p.name, colour: p.colour })) } });
       track("Design quote opened", { parts: list.length });

@@ -7,6 +7,8 @@ import { ChevronDown, Download, FilePlus2, FolderOpen, Loader2, Redo2, Save, Sen
 import { Logo } from "../../components/Logo.jsx";
 import { chooseDesignFile } from "./files.js";
 import { useEditor, useEditorState } from "./context.js";
+import { usePrice } from "./Status.jsx";
+import { priceText } from "../state/price.js";
 
 function NameField() {
   const editor = useEditor();
@@ -142,6 +144,7 @@ export function TopBar() {
   const canUndo = useEditorState((s) => s.past.length > 0 || Boolean(s.draft?.points.length));
   const canRedo = useEditorState((s) => s.future.length > 0);
   const making = useEditorState((s) => s.quote?.status === "making");
+  const price = usePrice();
   return (
     <header className="relative z-30 flex h-12 flex-shrink-0 items-center gap-1 bg-ink pl-2 pr-2 text-white sm:h-14 sm:gap-2 sm:pl-4 sm:pr-3">
       <a href="/" aria-label="Print Yours home" className="flex-shrink-0 rounded-md p-1 text-white transition hover:text-flame max-sm:[&_svg+svg]:hidden [&_svg:first-child]:h-7 sm:[&_svg:first-child]:h-8">
@@ -167,6 +170,7 @@ export function TopBar() {
         {making ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
         <span className="sm:hidden">Quote</span>
         <span className="hidden sm:inline">Get a quote</span>
+        {price && <span className="rounded-full bg-white/20 px-1.5 py-0.5 font-mono text-[11px] font-medium" aria-label={`about ${priceText(price)}`}>≈{priceText(price)}</span>}
       </button>
     </header>
   );

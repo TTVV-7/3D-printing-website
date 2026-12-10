@@ -17,6 +17,8 @@ import { Button, LiveTextField, NumberField, Section, Segmented, SelectField, Sw
 import { FontField } from "./FontPicker.jsx";
 import { featureIcon } from "./icons.js";
 import { useEditor, useEditorState } from "./context.js";
+import { usePrice } from "./Status.jsx";
+import { MATERIALS, priceText } from "../state/price.js";
 
 const fmt = (v, d = 1) => (Number.isFinite(v) ? `${Math.round(v * 10 ** d) / 10 ** d}` : "–");
 const sizeText = (bbox) => bbox.max.map((v, i) => fmt(v - bbox.min[i])).join(" × ") + " mm";
@@ -748,6 +750,22 @@ function PlacingPanel({ placing }) {
   );
 }
 
+function PriceSection() {
+  const editor = useEditor();
+  const price = usePrice();
+  const material = useEditorState((s) => s.material);
+  if (!price) return null;
+  const hours = price.hours < 1 ? `${Math.max(10, Math.round((price.hours * 60) / 5) * 5)} min` : `${Math.round(price.hours * 2) / 2} h`;
+  return (
+    <Section title="Price">
+      <p className="font-display text-2xl font-semibold">≈ {priceText(price)}</p>
+      <p className="text-xs text-ink/60">About {Math.max(1, Math.round(price.grams))} g of {material}, {hours} of printing.{price.atMinimum ? " That's the smallest order, so it's the minimum price." : ""}</p>
+      <Segmented value={material} onChange={(m) => editor.set({ material: m })} options={MATERIALS.map((m) => [m, m])} />
+      <p className="text-[11px] text-ink/45">A ballpark from its size. Up to four colours cost the same. I confirm the price when I check your design.</p>
+    </Section>
+  );
+}
+
 function DesignPanel() {
   const editor = useEditor();
   const doc = useEditorState((s) => s.doc);
@@ -771,6 +789,7 @@ function DesignPanel() {
           <p className="text-xs text-ink/50">Nothing made yet.</p>
         )}
       </Section>
+      <PriceSection />
       <Section title="Keys">
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-ink/60">
           {[["S", "Sketch"], ["L R C A G", "Line, rectangle, circle, arc, polygon"], ["E", "Extrude"], ["T", "Text"], ["P", "Presets"], ["M", "Move"], ["F / H", "Fit the view / home"], ["Esc", "Back out"], ["Del", "Delete"], ["Ctrl Z", "Undo"]].map(([k, v]) => (
