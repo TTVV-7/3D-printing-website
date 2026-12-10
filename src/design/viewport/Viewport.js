@@ -8,7 +8,7 @@
 // view draws only when something changes, so a phone isn't kept busy.
 
 import {
-  BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Euler, Group,
+  BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Euler, Group,
   HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
   PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, Scene, Vector2, Vector3, WebGLRenderer,
 } from "three";
@@ -18,12 +18,13 @@ import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { BASE_PLANES, frameFrom, frameMatrix, rayToFrame, toWorld } from "../kernel/frame.js";
-import { entityPolyline, pickRegions, regionAt, snapShapes } from "../kernel/sketch.js";
+import { entityPolyline, moveEntity, pickRegions, regionAt, snapShapes } from "../kernel/sketch.js";
 import { SNAP_NAMES, SNAP_PX, SNAP_PX_TOUCH, candidatesFor, footOf, inferAxis, nearestSnap } from "../kernel/snaps.js";
 import { BED, findFeature } from "../model/doc.js";
 import { SKETCH_TOOLS, liveBodies } from "../state/editor.js";
 import { clickDraft, constrained, draftEntity, draftLabel, newDraft, typedFields } from "./drawing.js";
 import { createViewCube } from "./viewCube.js";
+import { CONSTRAINT_NAMES, analyse, constraintSpot, dimensionText, geometryOf, isDimension, parseRef } from "../kernel/constraints.js";
 
 const C = {
   ink: 0x0c1a2e,
@@ -34,7 +35,17 @@ const C = {
   grid: 0xcdc5b6,
   gridMajor: 0xb8af9f,
   box: 0xa69d8c,
+  // A sketch's curves: blue while they can still move, ink once constraints hold them.
+  free: 0x2f6fb0,
 };
+
+// The marks constraints get on the sketch.
+const GLYPHS = {
+  coincident: "•", on: "⊸", horizontal: "H", vertical: "V", parallel: "∥", perpendicular: "⊥", tangent: "T",
+  equal: "=", concentric: "◎", midpoint: "M", symmetric: "⇆", fix: "🔒",
+};
+// The points of a curve one can grab and pick.
+const GRAB_POINTS = { line: ["a", "b"], arc: ["a", "b", "c"], circle: ["c"], rect: ["k0", "k1", "k2", "k3"], polygon: ["c"] };
 const HOME_DIR = new Vector3(0.62, -0.86, 0.62).normalize();
 const CLICK_SLOP = 6;
 
@@ -116,6 +127,14 @@ export class Viewport {
     this.hoverMesh.visible = false;
     this.hoverMesh.renderOrder = 2;
     this.scene.add(this.hoverMesh);
+    // The edge under the pointer with the fillet tool, drawn thick.
+    this.edgeHoverMat = lineMaterial(C.flame, 4, { depthTest: false, transparent: true });
+    this.lineMats.push(this.edgeHoverMat);
+    this.edgeHover = new LineSegments2(new LineSegmentsGeometry(), this.edgeHoverMat);
+    this.edgeHover.visible = false;
+    this.edgeHover.renderOrder = 6;
+    this.scene.add(this.edgeHover);
+    this.occluder = new Raycaster();
 
     // The extrude arrow.
     this.arrow = new Group();
@@ -172,6 +191,8 @@ export class Viewport {
     });
     overlay.append(this.snapEl, this.labelEl, this.arrowEl);
     container.append(overlay);
+    // The open sketch's constraints and dimensions, one mark each.
+    this.marks = new Map();
 
     this.cube = createViewCube(container, {
       onView: (dir, face) => this.viewFrom(v3(dir).normalize(), face),
@@ -315,6 +336,35 @@ export class Viewport {
     put(this.labelEl, label && s.draft.cursor ? toWorld(frame, constrained(s.draft)) : null, label);
     // The extrude's distance by its arrow.
     put(this.arrowEl, this.arrow.visible ? this.arrowTip : null, this.arrowText);
+    // The open sketch's constraints: dimensions over what they measure,
+    // other marks beside it, side by side where several share a spot.
+    if (this.marks.size) {
+      const f = this.marksFor;
+      const taken = new Map();
+      for (const c of f?.constraints ?? []) {
+        const el = this.marks.get(c.id);
+        if (!el) continue;
+        const spot = frame && f ? constraintSpot(c, f.entities ?? []) : null;
+        const at = spot && this.toScreen(toWorld(frame, spot.at));
+        if (!at) {
+          el.style.display = "none";
+          continue;
+        }
+        let x = at[0], y = at[1];
+        if (isDimension(c)) {
+          x -= 4;
+          y -= 22;
+        } else {
+          const key = `${Math.round(at[0] / 6)},${Math.round(at[1] / 6)}`;
+          const n = taken.get(key) ?? 0;
+          taken.set(key, n + 1);
+          x += 8 + n * 19;
+          y += 6;
+        }
+        el.style.display = "block";
+        el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      }
+    }
     // The planes' names while picking one.
     const keys = Object.keys(BASE_PLANES);
     keys.forEach((k, i) => put(this.planeEls[i], this.planesGroup.visible ? this.planeCorner?.[k] : null, BASE_PLANES[k].name));
@@ -363,7 +413,9 @@ export class Viewport {
     if (s.tool !== prev.tool || s.placing !== prev.placing) {
       this.marker.visible = false;
       this.setHover(null);
+      this.setEdgeHover(null);
     }
+    if (s.built !== prev.built) this.setEdgeHover(null);
     if (s.view !== prev.view && prev.view !== undefined) this.focus(s);
     if (prev.sketch && !s.sketch) this.leaveSketchView();
     if (s.built !== prev.built) this.checkBox(s);
@@ -413,7 +465,7 @@ export class Viewport {
         this.bodies.set(id, entry);
       }
       const colour = this.editor.filament(s.doc.bodies[id]?.colour);
-      entry.mesh.material.color.set(colour?.hex ?? "#f5f5f4");
+      this.paintBody(entry, colour?.hex ?? "#f5f5f4", s.doc.bodies[id]?.paint);
       const isSel = selected.has(id);
       entry.mesh.material.emissive.set(isSel ? 0x3a1405 : 0x000000);
       entry.edges.material = isSel ? this.edgeSelMat : this.edgeMat;
@@ -425,6 +477,39 @@ export class Viewport {
     }
     // The face picked on the selected body, shown.
     this.syncSelectedFace(s);
+  }
+
+  // A body's colour, and its painted flat faces' colours, as vertex colours.
+  paintBody(entry, hex, paint) {
+    const list = Array.isArray(paint) ? paint : [];
+    const key = `${hex}|${list.map((p) => `${p.feature}/${p.key}/${p.colour}`).join(",")}`;
+    if (entry.paintKey === key) return;
+    entry.paintKey = key;
+    const mat = entry.mesh.material;
+    const g = entry.mesh.geometry;
+    if (!list.length) {
+      if (g.getAttribute("color")) g.deleteAttribute("color");
+      mat.vertexColors = false;
+      mat.color.set(hex);
+      mat.needsUpdate = true;
+      return;
+    }
+    const byFace = new Map();
+    for (const f of entry.faces.values()) {
+      const p = f.planar && list.find((q) => q.feature === f.feature && q.key === f.key);
+      if (p) byFace.set(f.id, new Color(this.editor.filament(p.colour)?.hex ?? hex));
+    }
+    const base = new Color(hex);
+    const tri = entry.data.triFace;
+    const out = new Float32Array(tri.length * 9);
+    for (let t = 0; t < tri.length; t++) {
+      const c = byFace.get(tri[t]) ?? base;
+      for (let k = 0; k < 3; k++) out.set([c.r, c.g, c.b], 9 * t + 3 * k);
+    }
+    g.setAttribute("color", new BufferAttribute(out, 3));
+    mat.vertexColors = true;
+    mat.color.set(0xffffff);
+    mat.needsUpdate = true;
   }
 
   syncSelectedFace(s) {
@@ -477,6 +562,73 @@ export class Viewport {
       this.hoverMesh.position.copy(entry.holder.position);
       this.hoverMesh.visible = true;
     }
+    this.requestRender();
+  }
+
+  // The edge under the pointer: the nearest body edge on screen that isn't
+  // hidden behind a part. { entry, i, point } or null.
+  pickEdge() {
+    if (!this.pointer) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const px = this.pointer.x - rect.left, py = this.pointer.y - rect.top;
+    const reach = this.pointer.touch ? 22 : 10;
+    const found = [];
+    const v = new Vector3();
+    const screen = (x, y, z) => {
+      v.set(x, y, z).project(this.camera);
+      return v.z > 1 ? null : [((v.x + 1) / 2) * this.size.x, ((1 - v.y) / 2) * this.size.y];
+    };
+    for (const entry of this.bodies.values()) {
+      if (!entry.holder.visible || !entry.data.edgeFaces) continue;
+      const E = entry.data.edges;
+      for (let i = 0; i < E.length / 6; i++) {
+        const a = screen(E[6 * i], E[6 * i + 1], E[6 * i + 2]);
+        const b = a && screen(E[6 * i + 3], E[6 * i + 4], E[6 * i + 5]);
+        if (!b) continue;
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const len2 = dx * dx + dy * dy;
+        const t = len2 > 1e-9 ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / len2)) : 0;
+        const d = Math.hypot(a[0] + t * dx - px, a[1] + t * dy - py);
+        if (d < reach) found.push({ entry, i, t, d });
+      }
+    }
+    found.sort((p, q) => p.d - q.d);
+    const meshes = [...this.bodies.values()].filter((e) => e.holder.visible).map((e) => e.mesh);
+    for (const f of found.slice(0, 6)) {
+      const E = f.entry.data.edges, i = f.i;
+      const point = [0, 1, 2].map((k) => E[6 * i + k] + f.t * (E[6 * i + 3 + k] - E[6 * i + k]));
+      const to = v3(point).sub(this.camera.position);
+      const far = to.length();
+      this.occluder.set(this.camera.position, to.normalize());
+      const hit = this.occluder.intersectObjects(meshes, false)[0];
+      if (hit && hit.distance < far - Math.max(0.3, this.mmPerPx(point) * 3)) continue;
+      return { entry: f.entry, i, point };
+    }
+    return null;
+  }
+
+  // An edge with the fillet tool: the whole run between the same two faces, lit.
+  setEdgeHover(hit) {
+    const key = hit ? `${hit.entry.id}:${hit.entry.data.edgeFaces[2 * hit.i]}:${hit.entry.data.edgeFaces[2 * hit.i + 1]}` : null;
+    this.edgeHit = hit;
+    if (key === this.edgeHoverKey) return;
+    this.edgeHoverKey = key;
+    if (!hit) {
+      this.edgeHover.visible = false;
+      this.requestRender();
+      return;
+    }
+    const { edges: E, edgeFaces: F } = hit.entry.data;
+    const fa = F[2 * hit.i], fb = F[2 * hit.i + 1];
+    const out = [];
+    for (let j = 0; j < F.length / 2; j++) {
+      if ((F[2 * j] === fa && F[2 * j + 1] === fb) || (F[2 * j] === fb && F[2 * j + 1] === fa)) for (let k = 0; k < 6; k++) out.push(E[6 * j + k]);
+    }
+    this.edgeHover.geometry.dispose();
+    const g = new LineSegmentsGeometry();
+    g.setPositions(out);
+    this.edgeHover.geometry = g;
+    this.edgeHover.visible = true;
     this.requestRender();
   }
 
@@ -581,12 +733,13 @@ export class Viewport {
         group.add(mesh);
         this.regionMeshes.push(mesh);
       }
-      // Curves.
-      const normal = [], picked = [];
+      // Curves: in the open sketch, blue until its constraints hold them.
+      const normal = [], picked = [], held = [];
+      const fixed = active ? this.sketchFreedom(f).fixed : null;
       for (const e of f.entities ?? []) {
         const pl = entityPolyline(e);
         if (!pl) continue;
-        (selEntities.has(e.id) ? picked : normal).push(pl);
+        (selEntities.has(e.id) ? picked : fixed?.has(e.id) ? held : normal).push(pl);
       }
       const addLines = (pls, color, width, depthTest = true) => {
         const pts = segmentsOf(pls);
@@ -597,14 +750,101 @@ export class Viewport {
         line.renderOrder = 3;
         group.add(line);
       };
-      addLines(normal, active ? C.ink700 : 0x5d6f86, active ? 2 : 1.5, !active);
+      addLines(normal, active ? C.free : 0x5d6f86, active ? 2 : 1.5, !active);
+      addLines(held, C.ink, 2.2, false);
       addLines(picked, C.flame, 3, false);
+      if (active) this.addSketchPoints(group, s, f);
       // The plane's grid and axes while sketching.
       if (active) group.add(this.sketchGrid(s, f));
       group.updateMatrixWorld(true);
       this.sketchGroup.add(group);
     }
     this.hoverRegion = null;
+    this.syncMarks(s);
+  }
+
+  // How free the open sketch still is (kernel/constraints.js analyse), kept
+  // until its curves or constraints change.
+  sketchFreedom(f) {
+    if (this.freedom?.entities !== f.entities || this.freedom?.constraints !== f.constraints) {
+      this.freedom = { entities: f.entities, constraints: f.constraints, ...analyse(f.entities ?? [], f.constraints ?? []) };
+    }
+    return this.freedom;
+  }
+
+  // The ends and centres one can grab, and those picked; the lines between
+  // the points a distance measures.
+  addSketchPoints(group, s, f) {
+    const picked = new Set(s.selection?.kind === "entities" ? s.selection.refs ?? [] : []);
+    const plain = [], on = [];
+    for (const e of f.entities ?? []) {
+      const g = geometryOf(e);
+      for (const part of GRAB_POINTS[e.kind] ?? []) {
+        const p = g.points[part];
+        if (p) (picked.has(`${e.id}:${part}`) ? on : plain).push(p[0], p[1], 0.09);
+      }
+    }
+    on.push(...(picked.has("o") ? [0, 0, 0.09] : []));
+    const dots = (pts, color, size) => {
+      if (!pts.length) return;
+      const g = new BufferGeometry();
+      g.setAttribute("position", new BufferAttribute(new Float32Array(pts), 3));
+      const m = new Points(g, new PointsMaterial({ color, size, sizeAttenuation: false, depthTest: false, transparent: true }));
+      m.renderOrder = 8;
+      group.add(m);
+    };
+    dots(plain, C.ink700, 5);
+    dots(on, C.flame, 9);
+    const leaders = [];
+    for (const c of f.constraints ?? []) {
+      if (!isDimension(c) || c.refs.length < 2) continue;
+      const spot = constraintSpot(c, f.entities ?? []);
+      if (spot?.line) leaders.push(spot.line[0][0], spot.line[0][1], 0.07, spot.line[1][0], spot.line[1][1], 0.07);
+    }
+    if (leaders.length) {
+      const g = new BufferGeometry();
+      g.setAttribute("position", new BufferAttribute(new Float32Array(leaders), 3));
+      const l = new LineSegments(g, new LineBasicMaterial({ color: C.ink700, transparent: true, opacity: 0.45, depthTest: false }));
+      l.renderOrder = 6;
+      group.add(l);
+    }
+  }
+
+  // The constraint marks over the canvas: made and dropped as the open
+  // sketch's constraints come and go; placeLabels() puts them in place.
+  syncMarks(s) {
+    const f = s.sketch ? findFeature(s.doc, s.sketch.id) : null;
+    const list = f?.constraints ?? [];
+    const keep = new Set(list.map((c) => c.id));
+    for (const [id, el] of this.marks) if (!keep.has(id)) {
+      el.remove();
+      this.marks.delete(id);
+    }
+    const sel = s.selection?.kind === "constraint" ? s.selection.id : null;
+    for (const c of list) {
+      let el = this.marks.get(c.id);
+      if (!el) {
+        el = document.createElement("button");
+        el.type = "button";
+        el.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+        el.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const now = this.editor.get();
+          if (now.sketch) this.editor.select({ kind: "constraint", sketch: now.sketch.id, id: c.id });
+        });
+        this.overlay.append(el);
+        this.marks.set(c.id, el);
+      }
+      const dim = isDimension(c);
+      el.className = dim ? "dz-dim" : "dz-con";
+      el.dataset.on = sel === c.id ? "1" : "";
+      const text = dim ? dimensionText(c) : GLYPHS[c.type] ?? "?";
+      if (el.textContent !== text) el.textContent = text;
+      el.title = dim ? `${CONSTRAINT_NAMES[c.type]}: click to change` : `${CONSTRAINT_NAMES[c.type]}: click, then Delete to remove`;
+      el.setAttribute("aria-label", `${CONSTRAINT_NAMES[c.type]}${dim ? ` ${text}` : ""}`);
+      el.dataset.c = JSON.stringify(c.refs);
+    }
+    this.marksFor = f;
   }
 
   sketchGrid(s, f) {
@@ -839,6 +1079,19 @@ export class Viewport {
     this.down = { x: e.clientX, y: e.clientY, button: e.button, moved: false, touch: e.pointerType === "touch", gizmo: Boolean(this.gizmo.axis) || this.gizmo.dragging };
     if (e.button !== 0 || this.down.gizmo) return;
     this.rayAt(e.clientX, e.clientY);
+    const s = this.editor.get();
+    if (s.sketch && s.tool === "pointer") {
+      this.pointer = { x: e.clientX, y: e.clientY, touch: e.pointerType === "touch", shift: e.shiftKey };
+      const hit = this.sketchHit(s);
+      const entity = hit?.id && findFeature(s.doc, s.sketch.id)?.entities.find((k) => k.id === hit.id);
+      if (entity) {
+        this.sketchDrag = { ref: hit.ref, point: hit.point, entity, start: hit.local, key: `${hit.ref}:${performance.now()}`, pointerId: e.pointerId };
+        this.controls.enabled = false;
+        this.renderer.domElement.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        return;
+      }
+    }
     if (this.hitsArrow()) {
       const a = this.arrowState();
       const t = this.axisParam(a);
@@ -863,6 +1116,19 @@ export class Viewport {
 
   onPointerMove(e) {
     if (this.down && Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > CLICK_SLOP) this.down.moved = true;
+    if (this.sketchDrag) {
+      if (!this.down?.moved) return;
+      if (!this.dragQueued) {
+        this.dragQueued = true;
+        const at = { clientX: e.clientX, clientY: e.clientY };
+        this.dragAt = at;
+        requestAnimationFrame(() => {
+          this.dragQueued = false;
+          if (this.sketchDrag) this.sketchDragTo(this.dragAt);
+        });
+      } else this.dragAt = { clientX: e.clientX, clientY: e.clientY };
+      return;
+    }
     if (this.dragArrow) {
       this.rayAt(e.clientX, e.clientY);
       const { a, t0, d0 } = this.dragArrow;
@@ -889,6 +1155,16 @@ export class Viewport {
   }
 
   onPointerUp(e) {
+    if (this.sketchDrag) {
+      const d = this.sketchDrag;
+      this.sketchDrag = null;
+      this.controls.enabled = true;
+      this.renderer.domElement.releasePointerCapture?.(d.pointerId);
+      if (this.down?.moved) {
+        this.down = null;
+        return;
+      }
+    }
     if (this.dragArrow) {
       this.renderer.domElement.releasePointerCapture?.(this.dragArrow.pointerId);
       this.dragArrow = null;
@@ -919,8 +1195,13 @@ export class Viewport {
   }
 
   onLeave() {
+    if (this.sketchDrag) {
+      this.sketchDrag = null;
+      this.controls.enabled = true;
+    }
     this.pointer = null;
     this.setHover(null);
+    this.setEdgeHover(null);
     this.marker.visible = false;
     this.snap = null;
     const s = this.editor.get();
@@ -946,6 +1227,7 @@ export class Viewport {
     this.snap = null;
     if (s.tool === "pointer") {
       this.setHover(null);
+      if (s.sketch) this.renderer.domElement.style.cursor = this.sketchHit(s) ? "move" : "";
       this.requestRender();
       return;
     }
@@ -955,6 +1237,13 @@ export class Viewport {
       for (const m of this.planesGroup.children) m.material.opacity = m.userData.base === plane?.base && !(body && body.distance < plane.distance) ? 0.32 : 0.16;
       this.setHover(body && body.face?.planar && (!plane || body.distance < plane.distance) ? body : null);
       this.requestRender();
+      return;
+    }
+    if (s.tool === "fillet") {
+      this.setHover(null);
+      const edge = this.pickEdge();
+      this.setEdgeHover(edge);
+      this.renderer.domElement.style.cursor = edge ? "pointer" : "";
       return;
     }
     if (s.tool === "place") {
@@ -1063,7 +1352,8 @@ export class Viewport {
       this.editor.set({ draft: draft ?? { ...newDraft(s.tool), cursor: now.draft.cursor } });
       return;
     }
-    if (s.sketch && s.tool === "pointer") return this.pickEntity(s, add);
+    // On a touch screen a tap adds to what's picked (there's no shift key); a tap on nothing clears it.
+    if (s.sketch && s.tool === "pointer") return this.pickEntity(s, add || e.pointerType === "touch");
     if (s.tool === "plane") {
       const plane = this.pickPlane();
       const body = this.pickBody();
@@ -1077,6 +1367,20 @@ export class Viewport {
       } else if (body) {
         this.editor.toast("That face is curved: pick a flat face or a plane.");
       }
+      return;
+    }
+    if (s.tool === "fillet") {
+      const edge = this.pickEdge();
+      if (!edge) {
+        if (this.pickBody()) return this.editor.toast("Click an edge: the line where two faces meet.");
+        return this.editor.set({ edging: null, selection: null });
+      }
+      const F = edge.entry.data.edgeFaces;
+      const face = (id) => {
+        const f = edge.entry.faces.get(id);
+        return f ? { feature: f.feature, key: f.key } : null;
+      };
+      this.editor.pickEdge({ body: edge.entry.id, a: face(F[2 * edge.i]), b: face(F[2 * edge.i + 1]), at: edge.point });
       return;
     }
     if (s.tool === "place") {
@@ -1128,33 +1432,87 @@ export class Viewport {
     return p.map((v, i) => v - n[i] * off);
   }
 
-  pickEntity(s, add) {
+  // What's under the pointer in the open sketch: a point (an end, a
+  // corner, a centre, the origin) before a curve. { ref, id, local } or null.
+  sketchHit(s) {
     const frame = this.sketchFrame(s);
-    if (!frame) return;
+    if (!frame) return null;
     const ray = this.raycaster.ray;
     const local = rayToFrame(frame, ray.origin.toArray(), ray.direction.toArray());
-    if (!local) return;
+    if (!local) return null;
     const f = findFeature(s.doc, s.sketch.id);
     const reach = this.mmPerPx(toWorld(frame, local)) * (this.pointer?.touch ? SNAP_PX_TOUCH : SNAP_PX);
     let best = null;
+    const consider = (ref, id, d, point) => {
+      // Points win over curves a little further off, so an end is easy to grab.
+      const score = point ? d * 0.6 : d;
+      if (d <= reach && (!best || score < best.score)) best = { ref, id, score, point };
+    };
+    consider("o", null, Math.hypot(local[0], local[1]), true);
     for (const e of f?.entities ?? []) {
-      const pl = entityPolyline(e);
-      if (!pl) continue;
-      const n = pl.points.length;
-      for (let i = 0; i < (pl.closed ? n : n - 1); i++) {
-        const a = pl.points[i], b = pl.points[(i + 1) % n];
-        const foot = footOf(a, b, local);
-        const t = Math.max(0, Math.min(1, foot.t));
-        const d = Math.hypot(a[0] + (b[0] - a[0]) * t - local[0], a[1] + (b[1] - a[1]) * t - local[1]);
-        if (d <= reach && (!best || d < best.d)) best = { id: e.id, d };
+      const g = geometryOf(e);
+      for (const part of GRAB_POINTS[e.kind] ?? []) {
+        const p = g.points[part];
+        if (p) consider(`${e.id}:${part}`, e.id, Math.hypot(p[0] - local[0], p[1] - local[1]), true);
+      }
+      for (const [name, cv] of Object.entries(g.curves)) {
+        const ref = name ? `${e.id}:${name}` : e.id;
+        if (cv.r !== undefined && e.kind === "circle") consider(ref, e.id, Math.abs(Math.hypot(local[0] - cv.c[0], local[1] - cv.c[1]) - cv.r), false);
+        else if (cv.r === undefined) {
+          const foot = footOf(cv.p, cv.q, local);
+          const t = Math.max(0, Math.min(1, foot.t));
+          consider(ref, e.id, Math.hypot(cv.p[0] + (cv.q[0] - cv.p[0]) * t - local[0], cv.p[1] + (cv.q[1] - cv.p[1]) * t - local[1]), false);
+        }
+      }
+      // An arc: along its drawn points.
+      if (e.kind === "arc") {
+        const pl = entityPolyline(e);
+        for (let i = 0; pl && i < pl.points.length - 1; i++) {
+          const a = pl.points[i], b = pl.points[i + 1];
+          const foot = footOf(a, b, local);
+          const t = Math.max(0, Math.min(1, foot.t));
+          consider(e.id, e.id, Math.hypot(a[0] + (b[0] - a[0]) * t - local[0], a[1] + (b[1] - a[1]) * t - local[1]), false);
+        }
       }
     }
-    const sel = s.selection?.kind === "entities" ? s.selection.ids : [];
-    if (!best) return this.editor.select(null);
-    const ids = add ? (sel.includes(best.id) ? sel.filter((x) => x !== best.id) : [...sel, best.id]) : [best.id];
-    this.editor.select(ids.length ? { kind: "entities", sketch: s.sketch.id, ids } : null);
+    return best ? { ...best, local } : null;
   }
 
+  // A click with the pointer in a sketch: pick a point or a curve (shift or
+  // ctrl adds to the pick, for a constraint between them).
+  pickEntity(s, add) {
+    const hit = this.sketchHit(s);
+    const sel = s.selection?.kind === "entities" && s.selection.sketch === s.sketch.id ? s.selection : null;
+    if (!hit) return this.editor.select(null);
+    const refs = sel?.refs ?? sel?.ids ?? [];
+    const next = add ? (refs.includes(hit.ref) ? refs.filter((r) => r !== hit.ref) : [...refs, hit.ref]) : [hit.ref];
+    const ids = [...new Set(next.map((r) => parseRef(r).id).filter((id) => !["o", "x", "y"].includes(id)))];
+    this.editor.select(next.length ? { kind: "entities", sketch: s.sketch.id, ids, refs: next } : null);
+  }
+
+  // Dragging in a sketch: a point goes where the pointer goes, a line or a
+  // shape moves along with it, a circle's rim sets its size, and the
+  // constraints keep what they hold.
+  sketchDragTo(e) {
+    const s = this.editor.get();
+    const d = this.sketchDrag;
+    const frame = this.sketchFrame(s);
+    if (!d || !frame) return;
+    this.rayAt(e.clientX, e.clientY);
+    const ray = this.raycaster.ray;
+    const local = rayToFrame(frame, ray.origin.toArray(), ray.direction.toArray());
+    if (!local) return;
+    const g = s.grid || 0;
+    const snap = (v) => (g ? Math.round(v / g) * g : v);
+    let drag;
+    if (d.point) drag = { ref: d.ref, to: [snap(local[0]), snap(local[1])] };
+    else if (d.entity.kind === "circle" && d.ref === d.entity.id) drag = { ref: d.ref, to: local };
+    else {
+      const delta = [snap(local[0] - d.start[0]), snap(local[1] - d.start[1])];
+      drag = { id: d.entity.id, to: moveEntity(d.entity, delta) };
+    }
+    if (this.editor.dragSketch(drag, d.key)) d.moved = true;
+  }
   // --- the camera ---------------------------------------------------------------------------
 
   moveCamera(position, target, ms = 380) {
@@ -1242,6 +1600,44 @@ export class Viewport {
 
   home(animate = true) {
     this.fit(HOME_DIR.clone(), animate);
+  }
+
+  // A small square picture of the parts from the home angle, without the
+  // tools drawn over them: the design's card on the account page. A JPEG
+  // data URL, or null when there's nothing to show or the GPU says no.
+  thumbnail(px = 256) {
+    const live = liveBodies(this.editor.get().built);
+    if (!live.length || !this.size.x || !this.size.y) return null;
+    const min = [0, 1, 2].map((i) => Math.min(...live.map((b) => b.bbox.min[i])));
+    const max = [0, 1, 2].map((i) => Math.max(...live.map((b) => b.bbox.max[i])));
+    const centre = v3(min).add(v3(max)).multiplyScalar(0.5);
+    const radius = Math.max(10, v3(max).sub(v3(min)).length() / 2);
+    const cam = this.camera.clone();
+    const fov = (cam.fov * Math.PI) / 180;
+    const across = Math.atan(Math.tan(fov / 2) * Math.min(1, this.size.x / this.size.y));
+    cam.position.copy(centre).addScaledVector(HOME_DIR, (radius / Math.sin(across)) * 1.2);
+    cam.lookAt(centre);
+    cam.updateMatrixWorld();
+    const over = [this.arrow, this.marker, this.hoverMesh, this.gizmo.getHelper(), this.sketchGroup, this.draftGroup, this.planesGroup, this.selFaceMesh].filter(Boolean);
+    const shown = over.map((o) => o.visible);
+    over.forEach((o) => (o.visible = false));
+    try {
+      this.renderer.render(this.scene, cam);
+      const src = this.renderer.domElement;
+      const side = Math.min(src.width, src.height);
+      const out = document.createElement("canvas");
+      out.width = out.height = px;
+      const g = out.getContext("2d");
+      g.fillStyle = "#f5f2ec";
+      g.fillRect(0, 0, px, px);
+      g.drawImage(src, (src.width - side) / 2, (src.height - side) / 2, side, side, 0, 0, px, px);
+      return out.toDataURL("image/jpeg", 0.82);
+    } catch {
+      return null;
+    } finally {
+      over.forEach((o, i) => (o.visible = shown[i]));
+      this.render();
+    }
   }
 
   // A new sketch or one opened again: look square at its plane. A design

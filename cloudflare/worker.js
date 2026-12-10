@@ -23,6 +23,7 @@ import modelFile from "./model-file.js";
 import { event, stats } from "./events.js";
 import { passesTurnstile } from "./turnstile.js";
 import { accountRoutes, recordOrder } from "./accounts.js";
+import { galleryPage, galleryRoutes } from "./gallery.js";
 import { adminStats } from "./stats.js";
 import quoteConfirm from "../api/quote-confirm.js";
 import stickerCheckout from "../api/sticker-checkout.js";
@@ -59,6 +60,7 @@ const routes = {
   event,
   stats,
   ...accountRoutes,
+  ...galleryRoutes,
   "account/stats": adminStats,
   "quote-confirm": toNode(quoteConfirm),
   "sticker-checkout": toNode(stickerCheckout),
@@ -109,6 +111,8 @@ export default {
 
 async function handle(request, env, ctx) {
   const url = new URL(request.url);
+  // Gallery pages are written with the post's title and picture in them.
+  if (/^\/gallery(\/|$)/.test(url.pathname) && request.method === "GET") return galleryPage(request, env);
   if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
 
   // What the api/ files read through process.env and @vercel/blob.

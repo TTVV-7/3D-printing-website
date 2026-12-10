@@ -3,10 +3,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
-import { ChevronDown, Download, FilePlus2, FolderOpen, Loader2, Redo2, Save, Send, Undo2 } from "lucide-react";
+import { ChevronDown, Download, FilePlus2, FileUp, FolderOpen, Globe2, Loader2, Redo2, Save, Send, Undo2 } from "lucide-react";
 import { Logo } from "../../components/Logo.jsx";
-import { chooseDesignFile } from "./files.js";
+import { chooseDesignFile, chooseImportFile } from "./files.js";
 import { useEditor, useEditorState } from "./context.js";
+import { usePrice } from "./Status.jsx";
+import { priceText } from "../state/price.js";
+import { GALLERY } from "../state/gallery.js";
 
 function NameField() {
   const editor = useEditor();
@@ -125,10 +128,17 @@ function FileMenu() {
               <MenuItem icon={FilePlus2} onClick={() => setConfirmNew(true)}>New design</MenuItem>
               <MenuItem icon={FolderOpen} onClick={run(() => chooseDesignFile(editor))}>Open a design…</MenuItem>
               <MenuItem icon={Save} hint="Ctrl S" onClick={run(() => editor.exportAs("json"))}>Save the design file</MenuItem>
+              <MenuItem icon={FileUp} onClick={run(() => chooseImportFile(editor))}>Import STL, 3MF or STEP…</MenuItem>
               <div className="my-1.5 h-px bg-ink/10" />
               <MenuItem icon={Download} onClick={run(() => editor.exportAs("3mf"))}>Download 3MF (with colours)</MenuItem>
               <MenuItem icon={Download} onClick={run(() => editor.exportAs("stl"))}>Download STL</MenuItem>
-              <p className="px-3.5 pb-1 pt-2 text-[11px] leading-snug text-ink/45">Your design also stays in this browser as you work. The design file opens here again, to change it later.</p>
+              {GALLERY && (
+                <>
+                  <div className="my-1.5 h-px bg-ink/10" />
+                  <MenuItem icon={Globe2} onClick={run(() => editor.set({ posting: true }))}>Post to the gallery…</MenuItem>
+                </>
+              )}
+              <p className="px-3.5 pb-1 pt-2 text-[11px] leading-snug text-ink/45">Your design stays in this browser as you work, private unless you post it. The design file opens here again, to change it later.</p>
             </>
           )}
         </div>
@@ -142,6 +152,7 @@ export function TopBar() {
   const canUndo = useEditorState((s) => s.past.length > 0 || Boolean(s.draft?.points.length));
   const canRedo = useEditorState((s) => s.future.length > 0);
   const making = useEditorState((s) => s.quote?.status === "making");
+  const price = usePrice();
   return (
     <header className="relative z-30 flex h-12 flex-shrink-0 items-center gap-1 bg-ink pl-2 pr-2 text-white sm:h-14 sm:gap-2 sm:pl-4 sm:pr-3">
       <a href="/" aria-label="Print Yours home" className="flex-shrink-0 rounded-md p-1 text-white transition hover:text-flame max-sm:[&_svg+svg]:hidden [&_svg:first-child]:h-7 sm:[&_svg:first-child]:h-8">
@@ -167,6 +178,7 @@ export function TopBar() {
         {making ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
         <span className="sm:hidden">Quote</span>
         <span className="hidden sm:inline">Get a quote</span>
+        {price && <span className="rounded-full bg-white/20 px-1.5 py-0.5 font-mono text-[11px] font-medium" aria-label={`about ${priceText(price)}`}>≈{priceText(price)}</span>}
       </button>
     </header>
   );

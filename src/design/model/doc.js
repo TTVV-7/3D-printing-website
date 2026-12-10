@@ -6,7 +6,8 @@
 //     format: "printyours-design", version: 1,
 //     name, clearance (mm a side for holes, nuts and pockets),
 //     features: [ ... ]   in order (kernel/evaluate.js says what each does)
-//     bodies: { b1: { name, colour } }   colour: a filament key (site.config.js)
+//     bodies: { b1: { name, colour, paint? } }   colour: a filament key (site.config.js);
+//       paint: [{ feature, key, colour }] flat faces in a colour of their own
 //     seq: { f, b, e }    the last ids handed out
 //   }
 //
@@ -14,6 +15,7 @@
 // parts (lettering.js): an inlay or a keyring's letters are bodies too, kept
 // in `parts: { key: bodyId }` so each can have its own colour.
 
+import { constraintsLeft } from "../kernel/constraints.js";
 import { PRESETS, presetMode, presetParams, presetParts } from "../kernel/presets.js";
 import { ENTITY_NAMES } from "../kernel/sketch.js";
 
@@ -23,8 +25,13 @@ export const MAX_COLOURS = 4;
 export const DEFAULT_COLOUR = "white";
 export const BED = { x: 256, y: 256, z: 256 };
 
+// `uid` names the design for good (a signed-in customer's account keeps one
+// copy of each); a new design, or a template started fresh, gets a new one.
+export const newUid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const UID = /^[\w-]{4,40}$/;
+
 export function emptyDoc(name = "Untitled part") {
-  return { format: FORMAT, version: VERSION, name, clearance: 0.2, features: [], bodies: {}, seq: { f: 0, b: 0, e: 0 } };
+  return { format: FORMAT, version: VERSION, uid: newUid(), name, clearance: 0.2, features: [], bodies: {}, seq: { f: 0, b: 0, e: 0 } };
 }
 
 // A fresh id of a kind ('f' feature, 'b' body, 'e' sketch entity): [doc, id].
@@ -37,7 +44,13 @@ const KIND_NAMES = { sketch: "Sketch", extrude: "Extrude", box: "Box", cylinder:
 
 // A name for a new feature: "Extrude 3", or the preset's ("Bolt 2").
 export function newFeatureName(doc, feature) {
-  const base = feature.type === "preset" ? PRESETS[feature.preset]?.name ?? "Preset" : feature.type === "transform" && feature.copy ? "Copy" : KIND_NAMES[feature.type] ?? "Feature";
+  if (feature.type === "mesh") {
+    const name = String(doc.assets?.[feature.asset]?.name ?? "Import").slice(0, 50);
+    const used = new Set(doc.features.map((f) => f.name));
+    if (!used.has(name)) return name;
+    for (let i = 2; ; i++) if (!used.has(`${name} ${i}`)) return `${name} ${i}`;
+  }
+  const base = feature.type === "preset" ? PRESETS[feature.preset]?.name ?? "Preset" : feature.type === "transform" && feature.copy ? "Copy" : feature.type === "edge" ? (feature.style === "chamfer" ? "Chamfer" : "Fillet") : KIND_NAMES[feature.type] ?? "Feature";
   const taken = new Set(doc.features.map((f) => f.name));
   for (let i = 1; ; i++) if (!taken.has(`${base} ${i}`)) return `${base} ${i}`;
 }
@@ -117,7 +130,7 @@ export function findFeature(doc, id) {
 export function modeOf(f) {
   if (!f) return null;
   if (f.type === "preset") return f.mode ?? presetMode(f.preset, presetParams(f.preset, f.params));
-  if (["extrude", "box", "cylinder", "sphere"].includes(f.type)) return f.mode ?? "new";
+  if (["extrude", "box", "cylinder", "sphere", "mesh"].includes(f.type)) return f.mode ?? "new";
   return null;
 }
 
@@ -152,6 +165,12 @@ export function removeFeature(doc, id) {
   const gone = findFeature(doc, id);
   if (!gone) return doc;
   const features = doc.features.filter((f) => f.id !== id);
+  // An import no step uses any more goes with it.
+  if (gone.type === "mesh" && doc.assets?.[gone.asset] && !features.some((f) => f.asset === gone.asset)) {
+    const assets = { ...doc.assets };
+    delete assets[gone.asset];
+    doc = { ...doc, assets };
+  }
   const made = [...madeBodies(gone), ...Object.values(gone.parts ?? {})].filter((b) => !features.some((f) => madeBodies(f).includes(b) || Object.values(f.parts ?? {}).includes(b)));
   if (!made.length) return { ...doc, features };
   const bodies = { ...doc.bodies };
@@ -168,6 +187,7 @@ export function dependents(doc, id) {
   return doc.features.filter((g) => g.id !== id && (
     g.sketch === id ||
     g.at?.ref?.feature === id ||
+    g.edges?.some((e) => e?.a?.feature === id || e?.b?.feature === id) ||
     made.some((b) => g.target === b || (g.body === b && madeBody(g) !== b) || g.tools?.includes(b))
   ));
 }
@@ -194,13 +214,35 @@ export function setBody(doc, bodyId, patch) {
 
 // The filament colours in use by bodies that exist (`live`: body ids built).
 export function coloursUsed(doc, live = Object.keys(doc.bodies)) {
-  return [...new Set(live.map((b) => doc.bodies[b]?.colour ?? DEFAULT_COLOUR))];
+  return [...new Set(live.flatMap((b) => coloursOf(doc.bodies[b])))];
+}
+
+// A body's colours: its own and its painted faces'.
+export function coloursOf(body, { skipBody = false, skipFace = null } = {}) {
+  const out = skipBody ? [] : [body?.colour ?? DEFAULT_COLOUR];
+  for (const p of body?.paint ?? []) if (!(skipFace && p.feature === skipFace.feature && p.key === skipFace.key)) out.push(p.colour);
+  return out;
 }
 
 // Can body `bodyId` take colour `key` without going past the AMS's four?
 export function colourAllowed(doc, bodyId, key, live = Object.keys(doc.bodies)) {
-  const others = new Set(live.filter((b) => b !== bodyId).map((b) => doc.bodies[b]?.colour ?? DEFAULT_COLOUR));
+  const others = new Set(live.flatMap((b) => coloursOf(doc.bodies[b], { skipBody: b === bodyId })));
   return others.has(key) || others.size < MAX_COLOURS;
+}
+
+// May a face of a body take this colour, with the four-colour limit?
+export function paintAllowed(doc, bodyId, face, key, live = Object.keys(doc.bodies)) {
+  const others = new Set(live.flatMap((b) => coloursOf(doc.bodies[b], { skipFace: b === bodyId ? face : null })));
+  return others.has(key) || others.size < MAX_COLOURS;
+}
+
+// A face painted (key) or its paint taken off (null).
+export function paintFace(doc, bodyId, face, key) {
+  const body = doc.bodies[bodyId];
+  if (!body || !face?.feature) return doc;
+  const rest = (body.paint ?? []).filter((p) => !(p.feature === face.feature && p.key === face.key));
+  const paint = key && key !== body.colour ? [...rest, { feature: face.feature, key: face.key, colour: key }] : rest;
+  return setBody(doc, bodyId, { paint: paint.length ? paint : undefined });
 }
 
 // The last transform of a body, if it's the last feature (dragging a body a
@@ -229,10 +271,31 @@ export function updateEntity(doc, sketchId, entity) {
   return updateFeature(doc, sketchId, { entities: sk.entities.map((e) => (e.id === entity.id ? entity : e)) });
 }
 
+// Taking curves away takes the constraints on them too.
 export function removeEntities(doc, sketchId, ids) {
   const sk = findFeature(doc, sketchId);
   const drop = new Set(ids);
-  return updateFeature(doc, sketchId, { entities: sk.entities.filter((e) => !drop.has(e.id)) });
+  const entities = sk.entities.filter((e) => !drop.has(e.id));
+  return updateFeature(doc, sketchId, { entities, ...(sk.constraints ? { constraints: constraintsLeft(sk.constraints, entities) } : {}) });
+}
+
+// Constraints (kernel/constraints.js) added to a sketch, each with an id: [doc, made].
+export function addConstraints(doc, sketchId, list) {
+  let next = doc;
+  const made = [];
+  for (const c of list) {
+    let id;
+    [next, id] = takeId(next, "k");
+    made.push({ ...c, id });
+  }
+  const sk = findFeature(next, sketchId);
+  return [updateFeature(next, sketchId, { constraints: [...(sk?.constraints ?? []), ...made] }), made];
+}
+
+export function removeConstraints(doc, sketchId, ids) {
+  const sk = findFeature(doc, sketchId);
+  const drop = new Set(ids);
+  return updateFeature(doc, sketchId, { constraints: (sk.constraints ?? []).filter((c) => !drop.has(c.id)) });
 }
 
 export const entityName = (e, i) => `${ENTITY_NAMES[e.kind] ?? "Curve"} ${i + 1}`;
@@ -252,13 +315,16 @@ export function readDoc(json) {
     if (ids.has(f.id)) throw new Error("This design's history is damaged.");
     ids.add(f.id);
     if (f.type === "sketch" && !Array.isArray(f.entities)) throw new Error("A sketch in this design is damaged.");
+    if (f.type === "sketch" && f.constraints !== undefined && (!Array.isArray(f.constraints) || f.constraints.some((c) => !c || typeof c.type !== "string" || !Array.isArray(c.refs)))) throw new Error("A sketch in this design is damaged.");
   }
   return {
     ...emptyDoc(),
     ...d,
+    uid: typeof d.uid === "string" && UID.test(d.uid) ? d.uid : newUid(),
     name: String(d.name ?? "Untitled part").slice(0, 80),
     clearance: Number.isFinite(d.clearance) ? Math.min(1, Math.max(0, d.clearance)) : 0.2,
     bodies: d.bodies && typeof d.bodies === "object" ? d.bodies : {},
+    assets: d.assets && typeof d.assets === "object" && !Array.isArray(d.assets) ? d.assets : {},
     seq: { f: 0, b: 0, e: 0, ...(d.seq ?? {}) },
   };
 }
@@ -273,7 +339,7 @@ export function summary(doc, built, filaments = []) {
     const min = [0, 1, 2].map((i) => Math.min(...bodies.map((b) => b.bbox.min[i])));
     const max = [0, 1, 2].map((i) => Math.max(...bodies.map((b) => b.bbox.max[i])));
     const size = max.map((v, i) => Math.round((v - min[i]) * 10) / 10);
-    const colours = [...new Set(bodies.map((b) => name(doc.bodies[b.id]?.colour ?? DEFAULT_COLOUR)))];
+    const colours = [...new Set(bodies.flatMap((b) => coloursOf(doc.bodies[b.id]).map(name)))];
     lines.push(`Designed in the Print Yours editor: ${bodies.length === 1 ? "1 part" : `${bodies.length} parts`}, ${size.join(" × ")} mm overall, in ${colours.join(", ")}.`);
   }
   const presets = doc.features.filter((f) => f.type === "preset" && PRESETS[f.preset]);

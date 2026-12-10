@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { ArrowRight, Box, CheckCircle2, ChevronDown, Download, Loader2, LogOut, Mail, Package, Paperclip, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowRight, Box, CheckCircle2, ChevronDown, Download, Loader2, LogOut, Mail, Package, Paperclip, PenTool, RotateCcw, Trash2 } from "lucide-react";
 import { clsx } from "clsx";
 import { ACCOUNTS, fetchMe, refreshMe, reorder } from "./client.js";
 import { NOT_VERIFIED, turnstileHeaders, useTurnstile } from "../lib/turnstile.js";
@@ -24,7 +24,7 @@ const AdminStats = lazy(() =>
 );
 
 // /account/: sign in (Google or an emailed link), then your orders with their
-// status, and the sticker designs you've made. Admins also get every order
+// status, and the sticker designs and parts (from /design) you've made. Admins also get every order
 // with controls to move it along, and a Stats tab of charts (AdminStats.jsx).
 // Server side: cloudflare/accounts.js and cloudflare/stats.js.
 
@@ -168,8 +168,10 @@ function Designs({ designs, onChange }) {
   if (!designs.length) {
     return (
       <p className="rounded-2xl bg-white p-6 text-sm text-ink/60 ring-1 ring-ink/10">
-        Stickers you put in your cart while signed in are kept here, ready to order again.{" "}
-        <a href="/stickers/" className="font-medium text-ink underline decoration-flame underline-offset-4">Make a sticker</a>
+        Parts you draw in the designer and stickers you put in your cart while signed in are kept here, ready to open or order again.{" "}
+        <a href="/design/" className="font-medium text-ink underline decoration-flame underline-offset-4">Design a part</a>
+        {" or "}
+        <a href="/stickers/" className="font-medium text-ink underline decoration-flame underline-offset-4">make a sticker</a>
       </p>
     );
   }
@@ -183,22 +185,32 @@ function Designs({ designs, onChange }) {
     <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
       {designs.map((d) => (
         <li key={d.id} className="flex flex-col rounded-2xl bg-white p-3 ring-1 ring-ink/10">
-          <span className="flex aspect-square items-center justify-center rounded-xl bg-paper p-3">
-            <img src={d.preview || d.data.art} alt="" loading="lazy" className={clsx("max-h-full max-w-full object-contain", d.kind === "thermal" && "[image-rendering:pixelated]")} />
+          <span className={clsx("flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-paper", d.kind !== "part" && "p-3")}>
+            {d.kind === "part" && !d.preview ? (
+              <Box size={40} className="text-ink/25" aria-hidden />
+            ) : (
+              <img src={d.preview || d.data?.art} alt="" loading="lazy" className={clsx("max-h-full max-w-full object-contain", d.kind === "thermal" && "[image-rendering:pixelated]")} />
+            )}
           </span>
           <p className="mt-2 line-clamp-2 text-xs text-ink/60">{d.title}</p>
           <div className="mt-auto flex gap-1.5 pt-2">
-            <button
-              type="button"
-              onClick={async () => {
-                setBusy(d.id);
-                await reorder(d).catch(() => setBusy(null));
-              }}
-              disabled={busy === d.id}
-              className="btn-primary h-9 flex-1 px-2 text-xs"
-            >
-              {busy === d.id ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Order again
-            </button>
+            {d.kind === "part" ? (
+              <a href={`/design/?open=${encodeURIComponent(d.id)}`} className="btn-primary h-9 flex-1 px-2 text-xs">
+                <PenTool size={14} /> Open
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={async () => {
+                  setBusy(d.id);
+                  await reorder(d).catch(() => setBusy(null));
+                }}
+                disabled={busy === d.id}
+                className="btn-primary h-9 flex-1 px-2 text-xs"
+              >
+                {busy === d.id ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Order again
+              </button>
+            )}
             <button type="button" onClick={() => remove(d)} aria-label="Remove design" className="rounded-full p-2 text-ink/45 hover:bg-ink/5 hover:text-ink">
               <Trash2 size={15} />
             </button>

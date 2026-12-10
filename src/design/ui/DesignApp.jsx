@@ -15,6 +15,7 @@ import { MainTools, SketchTools } from "./Tools.jsx";
 import { PresetLibrary } from "./PresetLibrary.jsx";
 import { StartCard } from "./StartCard.jsx";
 import { QuoteDrawer } from "./QuoteDrawer.jsx";
+import { PostDialog } from "./PostDialog.jsx";
 import { DimensionInput } from "./DimensionInput.jsx";
 import { KernelProblem, PhoneHint, StatusBar, Toast } from "./Status.jsx";
 import { useShortcuts } from "./shortcuts.js";
@@ -26,10 +27,12 @@ function ViewportView() {
   useEffect(() => {
     const view = new Viewport(box.current, editor);
     ref.current = view;
+    editor.thumbnail = (px) => view.thumbnail(px);
     if (window.__dz) window.__dz.viewport = view;
     return () => {
       view.dispose();
       if (ref.current === view) ref.current = null;
+      editor.thumbnail = null;
     };
   }, [editor, ref]);
   return <div ref={box} className="absolute inset-0" />;
@@ -164,7 +167,19 @@ function Shell() {
         <div className="hidden lg:flex">
           <SidePanel />
         </div>
-        <main className="dz-stage relative min-w-0 flex-1 overflow-hidden">
+        <main
+          className="dz-stage relative min-w-0 flex-1 overflow-hidden"
+          onDragOver={(e) => {
+            if ([...(e.dataTransfer?.items ?? [])].some((i) => i.kind === "file")) e.preventDefault();
+          }}
+          onDrop={(e) => {
+            const file = e.dataTransfer?.files?.[0];
+            if (!file) return;
+            e.preventDefault();
+            if (/\.(json)$/i.test(file.name)) editor.openFile(file);
+            else editor.importModel(file);
+          }}
+        >
           <ViewportView />
           <div className="absolute left-3 top-3 z-10 hidden md:block">
             <MainTools layout="rail" />
@@ -190,6 +205,7 @@ function Shell() {
       </div>
       <PhoneBar />
       <QuoteDrawer />
+      <PostDialog />
       <Toast />
     </div>
   );

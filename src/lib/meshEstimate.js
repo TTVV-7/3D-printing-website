@@ -33,7 +33,7 @@ const attr = (node, name) => Array.from(node.attributes).find((a) => a.localName
 // 3MFs and Bambu Studio / Orca projects, which keep each part in its own
 // 3D/Objects/*.model file behind p:path components -- three's 3MFLoader
 // doesn't follow those and finds no triangles.
-function parse3mf(buffer) {
+export function parse3mf(buffer) {
   const zip = unzipSync(new Uint8Array(buffer), {
     filter: (f) => /\.model$/i.test(f.name) || /_rels\/\.rels$/i.test(f.name),
   });

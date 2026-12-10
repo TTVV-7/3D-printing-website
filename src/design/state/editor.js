@@ -4,14 +4,17 @@
 // kernel worker rebuilds the bodies whenever the design changes.
 
 import {
-  addEntities, addFeature, colourAllowed, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBodies, madeBody, modeOf, partBodies, readDoc,
-  removeEntities, removeFeature, renameFeature, setBody, summary, takeId, updateEntity, updateFeature, withBody, withParts, BED, DEFAULT_COLOUR, MAX_COLOURS,
+  addConstraints, addEntities, addFeature, colourAllowed, paintAllowed, paintFace as paintFaceIn, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBodies, madeBody, modeOf, newFeatureName, partBodies, readDoc,
+  removeConstraints, removeEntities, removeFeature, renameFeature, setBody, summary, takeId, updateEntity, updateFeature, withBody, withParts, BED, DEFAULT_COLOUR, MAX_COLOURS,
 } from "../model/doc.js";
 import { TEMPLATES, addTemplate } from "../model/templates.js";
 import { PRESETS, presetMode, presetParams } from "../kernel/presets.js";
 import { frameFrom } from "../kernel/frame.js";
 import { designBytes, fileSlug, readDesignBytes, to3mf, toStl } from "../export/formats.js";
 import { createStore } from "./store.js";
+import { designPrice, priceText } from "./price.js";
+import { importFile } from "./importer.js";
+import { CONSTRAINT_NAMES, inferConstraints, isDimension, rankOf, solve } from "../kernel/constraints.js";
 
 const SAVE_KEY = "printyours.design.v1";
 // Changes to one thing this close together undo as one (a drag, typing).
@@ -22,7 +25,7 @@ export const SKETCH_TOOLS = ["line", "rect", "circle", "arc", "polygon"];
 export const HINTS = {
   select: "Click a part or a face. Drag to turn the view, right-drag to pan, scroll or pinch to zoom.",
   plane: "Pick a plane or a flat face of a part to sketch on.",
-  pointer: "Click a curve to change its size, or pick a drawing tool.",
+  pointer: "Drag a point or a curve, click one to size it, shift-click two to constrain them.",
   line: "Click to add points. Double-click or press Enter to stop. Type a length after a click.",
   rect: "Click one corner, then the opposite one. Type the width after the first click.",
   circle: "Click the centre, then the edge. Type a diameter after the first click.",
@@ -33,6 +36,7 @@ export const HINTS = {
   placeText: "Click a flat face to raise, engrave or inlay the text there, or the bed for letters of their own.",
   move: "Drag the arrows to move it, or type how far in the panel.",
   extrude: "Drag the arrow or type a distance. Click a region to add it or leave it out.",
+  fillet: "Click edges to round them. Fillet or chamfer and the size are in the panel.",
 };
 
 function loadSaved(storage) {
@@ -143,12 +147,18 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     sheet: null,
     library: false,
     quote: null,
+    posting: false,
     toast: null,
     grid: 1,
     polygonSides: 6,
     gizmo: "translate",
     confirm: null,
     combineWith: null,
+    // The fillet tool: the fillet or chamfer being added to, and how the next one starts.
+    edging: null,
+    edgeStyle: { style: "fillet", size: 2 },
+    material: "PLA",
+    importing: null,
     view: 0,
   });
   const get = store.get;
@@ -235,9 +245,11 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     if (sel?.kind === "entities") {
       const sk = findFeature(s.doc, sel.sketch);
       const ids = sel.ids.filter((id) => sk?.entities?.some((e) => e.id === id));
-      if (ids.length !== sel.ids.length) patch.selection = ids.length ? { ...sel, ids } : null;
+      const refs = sel.refs?.filter((r) => ["o", "x", "y"].includes(r) || ids.includes(r.split(":")[0]));
+      if (ids.length !== sel.ids.length) patch.selection = ids.length || refs?.length ? { ...sel, ids, refs } : null;
     }
     if (sel?.kind === "regions" && !findFeature(s.doc, sel.sketch)) patch.selection = null;
+    if (sel?.kind === "constraint" && !findFeature(s.doc, sel.sketch)?.constraints?.some((c) => c.id === sel.id)) patch.selection = null;
     set(patch);
   }
 
@@ -290,6 +302,8 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     }
     if (s.sketch) finishSketch({ extrude: false });
     settle();
+    if (tool === "fillet") return set({ tool: "fillet", edging: null, selection: null, library: false });
+    if (s.edging) set({ edging: null });
     if (tool === "move") {
       const body = selectedBody();
       set({ tool: "move", selection: body ? { kind: "body", id: body } : null });
@@ -308,9 +322,10 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     if (s.placing) return set({ placing: null, tool: "select" });
     if (s.sketch) {
       if (s.tool !== "pointer") return set({ tool: "pointer", selection: null });
+      if (s.selection) return select(null);
       return finishSketch({ extrude: false });
     }
-    if (s.tool !== "select") return set({ tool: "select" });
+    if (s.tool !== "select") return set({ tool: "select", edging: null });
     if (s.selection) return select(null);
   }
 
@@ -404,19 +419,93 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     }
   }
 
+  // A curve drawn: added with the constraints where it was drawn gives it
+  // (its ends on others joined, level lines kept level).
   function addEntity(entity) {
     const s = get();
     if (!s.sketch) return null;
-    const [doc, made] = addEntities(s.doc, s.sketch.id, [entity]);
+    let [doc, made] = addEntities(s.doc, s.sketch.id, [entity]);
+    const sk = findFeature(doc, s.sketch.id);
+    const inferred = inferConstraints(sk.entities, made[0]);
+    if (inferred.length) [doc] = addConstraints(doc, s.sketch.id, inferred);
     commit(doc);
     return made[0];
   }
 
+  const sketchFor = (s = get()) => {
+    const id = s.sketch?.id ?? s.selection?.sketch;
+    return id ? findFeature(s.doc, id) : null;
+  };
+
+  // A curve changed by hand (the inspector's fields): it's kept as typed and
+  // the rest of the sketch follows its constraints; if they won't let it be,
+  // it goes as near as they allow.
   function changeEntity(entity) {
     const s = get();
-    const sk = s.sketch?.id ?? s.selection?.sketch;
+    const sk = sketchFor(s);
     if (!sk) return;
-    commit(updateEntity(s.doc, sk, entity), { merge: `entity:${entity.id}` });
+    const cons = sk.constraints ?? [];
+    if (!cons.length) return commit(updateEntity(s.doc, sk.id, entity), { merge: `entity:${entity.id}` });
+    const tried = sk.entities.map((e) => (e.id === entity.id ? entity : e));
+    let r = solve(tried, cons, { hold: [entity.id] });
+    if (!r.ok) {
+      r = solve(sk.entities, cons, { drag: { id: entity.id, to: entity } });
+      if (!r.ok) return toast("Its constraints won't let it change that way.");
+      toast("Its constraints hold it: change or remove them to go further.");
+    }
+    commit(updateFeature(s.doc, sk.id, { entities: r.entities }), { merge: `entity:${entity.id}` });
+  }
+
+  // A point or a curve dragged in the sketch (the view calls this as the
+  // pointer moves; one drag undoes as one). `drag` as kernel/constraints.js
+  // solve() takes it.
+  function dragSketch(drag, key) {
+    const s = get();
+    const sk = sketchFor(s);
+    if (!sk) return false;
+    const r = solve(sk.entities, sk.constraints ?? [], { drag });
+    if (!r.ok) return false;
+    commit(updateFeature(s.doc, sk.id, { entities: r.entities }), { merge: `drag:${key}` });
+    return true;
+  }
+
+  // A constraint added (from constraintsFor): the sketch moves to keep it,
+  // unless it can't, or the others already hold it.
+  function addConstraint(c) {
+    const s = get();
+    const sk = sketchFor(s);
+    if (!sk) return;
+    const cons = sk.constraints ?? [];
+    const next = [...cons, c];
+    const r = solve(sk.entities, next, { hold: [] });
+    const name = CONSTRAINT_NAMES[c.type] ?? "That";
+    if (!r.ok) return toast(`${name} can't hold with the sketch's other constraints.`, "error");
+    if (rankOf(r.entities, next) <= rankOf(sk.entities, cons)) return toast(`The other constraints already hold that: no ${name.toLowerCase()} needed.`);
+    const [doc, made] = addConstraints(updateFeature(s.doc, sk.id, { entities: r.entities }), sk.id, [c]);
+    commit(doc);
+    track("Design constraint", { type: c.type });
+    if (isDimension(c)) set({ selection: { kind: "constraint", sketch: sk.id, id: made[0].id, fresh: true } });
+  }
+
+  // A dimension's value typed in: the sketch follows.
+  function setConstraintValue(id, value) {
+    const s = get();
+    const sk = sketchFor(s);
+    const c = sk?.constraints?.find((k) => k.id === id);
+    const v = Number(value);
+    if (!c || !Number.isFinite(v) || v < 0) return;
+    const cons = sk.constraints.map((k) => (k.id === id ? { ...k, value: v } : k));
+    const r = solve(sk.entities, cons);
+    if (!r.ok) return toast("The sketch can't take that size with its other constraints.", "error");
+    commit(updateFeature(s.doc, sk.id, { entities: r.entities, constraints: cons }), { merge: `constraint:${id}` });
+  }
+
+  function removeConstraint(id) {
+    const s = get();
+    const sk = sketchFor(s);
+    if (!sk) return;
+    commit(removeConstraints(s.doc, sk.id, [id]));
+    if (s.selection?.kind === "constraint" && s.selection.id === id) select(null);
   }
 
   function deleteEntities(ids) {
@@ -425,6 +514,50 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     if (!sk || !ids.length) return;
     commit(removeEntities(s.doc, sk, ids));
     select(null);
+  }
+
+  // --- fillets and chamfers -------------------------------------------------------
+
+  const sameFace = (p, q) => p?.feature === q?.feature && p?.key === q?.key;
+  const sameEdge = (e, g) => (sameFace(e.a, g.a) && sameFace(e.b, g.b)) || (sameFace(e.a, g.b) && sameFace(e.b, g.a));
+
+  // An edge clicked with the fillet tool ({ body, a, b, at }, a and b the
+  // faces either side): added to the fillet being made on that part, taken
+  // off it if it's there, or the start of a new one.
+  function pickEdge(edge) {
+    const s = get();
+    if (!edge.a?.feature || !edge.b?.feature) return toast("That edge can't be rounded: its faces have no names to find them by.");
+    const cur = s.edging ? findFeature(s.doc, s.edging) : null;
+    const item = { a: edge.a, b: edge.b, at: edge.at.map((v) => Math.round(v * 1000) / 1000) };
+    // Only faces made before the fillet can go in it (not its own, or a later feature's).
+    const order = (id) => s.doc.features.findIndex((g) => g.id === id);
+    const before = cur && order(edge.a.feature) < order(cur.id) && order(edge.b.feature) < order(cur.id);
+    if (cur && cur.target === edge.body && before) {
+      const has = cur.edges.some((e) => sameEdge(e, item));
+      const edges = has ? cur.edges.filter((e) => !sameEdge(e, item)) : [...cur.edges, item];
+      if (!edges.length) {
+        commit(removeFeature(s.doc, cur.id));
+        return set({ edging: null, selection: null });
+      }
+      commit(updateFeature(s.doc, cur.id, { edges }));
+      return set({ selection: { kind: "feature", id: cur.id } });
+    }
+    const { style, size } = s.edgeStyle;
+    const [doc, f] = addFeature(s.doc, { type: "edge", target: edge.body, style, size, edges: [item] });
+    commit(doc);
+    set({ edging: f.id, selection: { kind: "feature", id: f.id } });
+    track("Design fillet", { style });
+  }
+
+  // A fillet's or chamfer's kind or size; the next one starts the same.
+  function setEdgeStyle(id, patch) {
+    const s = get();
+    const f = findFeature(s.doc, id);
+    if (!f) return;
+    const next = { ...f, ...patch };
+    const rename = patch.style && /^(Fillet|Chamfer) \d+$/.test(f.name) ? { name: newFeatureName(s.doc, next) } : {};
+    changeFeature(id, { ...patch, ...rename });
+    set({ edgeStyle: { style: next.style, size: next.size } });
   }
 
   // --- extrude --------------------------------------------------------------------
@@ -595,6 +728,18 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     commit(setBody(s.doc, bodyId, { colour: key }));
   }
 
+  // A flat face in a colour of its own (key), or back to the part's (null).
+  function paintFace(bodyId, face, key) {
+    const s = get();
+    if (!face?.feature) return toast("That face can't be painted: it has no name to find it by.");
+    const live = liveBodies(s.built).map((b) => b.id);
+    if (key && !paintAllowed(s.doc, bodyId, face, key, live.includes(bodyId) ? live : [...live, bodyId])) {
+      return toast(`A print can use ${MAX_COLOURS} colours at most (the printer holds four spools). Use a colour already in the design.`);
+    }
+    commit(paintFaceIn(s.doc, bodyId, face, key));
+    if (key) track("Design face painted");
+  }
+
   function renameBody(bodyId, name) {
     const s = get();
     commit(setBody(s.doc, bodyId, { name: String(name).slice(0, 60) || s.doc.bodies[bodyId]?.name }), { merge: `rename:${bodyId}` });
@@ -719,6 +864,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     const sel = s.selection;
     if (!sel) return;
     if (sel.kind === "entities") return deleteEntities(sel.ids);
+    if (sel.kind === "constraint") return removeConstraint(sel.id);
     if (sel.kind === "body") return removeBody(sel.id);
     if (sel.kind === "bodies") {
       commit(withoutBodies(s, sel.ids));
@@ -768,12 +914,39 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     }
   }
 
+  // A part made elsewhere (STL, 3MF, STEP), as a part of the design.
+  async function importModel(file) {
+    if (get().importing) return;
+    set({ importing: file.name });
+    try {
+      const { asset, size, name } = await importFile(file);
+      const s = get();
+      const [withId, assetId] = takeId(s.doc, "a");
+      const doc = { ...withId, assets: { ...(withId.assets ?? {}), [assetId]: asset } };
+      const [next, f] = addFeature(doc, { type: "mesh", asset: assetId, scale: 1, at: { base: "XY" }, mode: "new" });
+      commit(next);
+      set({ selection: { kind: "feature", id: f.id }, tool: "select", sketch: null, extrude: null, placing: null });
+      const across = Math.max(...size);
+      const mm = size.map((v) => Math.round(v * 10) / 10).join(" × ");
+      toast(across < 12 ? `Imported ${name}, only ${mm} mm. If it was drawn in inches, press "It's in inches" in the panel.` : `Imported ${name}, ${mm} mm.`);
+      track("Design import", { kind: file.name.split(".").pop().toLowerCase() });
+    } catch (err) {
+      toast(err.message || "That file couldn't be imported.", "error");
+    } finally {
+      set({ importing: null });
+    }
+  }
+
   // The meshes and colours to send or save: [{ mesh, name, colour }].
   async function parts() {
     const doc = get().doc;
     const { bodies, issues } = await kernel.meshes(doc);
     return {
-      parts: bodies.map((mesh) => ({ mesh, name: doc.bodies[mesh.id]?.name ?? mesh.id, colour: filament(doc.bodies[mesh.id]?.colour) })),
+      parts: bodies.map((mesh) => {
+        const body = doc.bodies[mesh.body ?? mesh.id];
+        const name = body?.name ?? mesh.id;
+        return mesh.body ? { mesh, name: `${name} paint`, colour: filament(mesh.colour) } : { mesh, name, colour: filament(body?.colour) };
+      }),
       issues,
     };
   }
@@ -824,6 +997,9 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
       const file = new File([bytes], `${fileSlug(doc.name)}.3mf`, { type: "model/3mf" });
       const errors = issues.filter((i) => i.level === "error").length;
       const lines = [summary(doc, liveBodies(get().built), filaments)];
+      const st = get();
+      const est = designPrice(liveBodies(st.built).filter((b) => !st.hidden[b.id]), { material: st.material });
+      if (est) lines.push(`In ${st.material}, the editor's estimate was about ${priceText(est)}.`);
       if (errors) lines.push(`(${errors === 1 ? "One step" : `${errors} steps`} in the design had a problem when it was sent.)`);
       set({ quote: { status: "open", file, details: lines.filter(Boolean).join("\n"), parts: list.map((p) => ({ name: p.name, colour: p.colour })) } });
       track("Design quote opened", { parts: list.length });
@@ -855,6 +1031,17 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     finishSketch,
     addEntity,
     changeEntity,
+    dragSketch,
+    pickEdge,
+    setEdgeStyle,
+    // More edges for a fillet already made: the fillet tool, adding to it.
+    addEdgesTo: (id) => {
+      setTool("fillet");
+      set({ edging: id, selection: { kind: "feature", id } });
+    },
+    addConstraint,
+    setConstraintValue,
+    removeConstraint,
     deleteEntities,
     startExtrude,
     setExtrude,
@@ -869,6 +1056,8 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     changeFeature,
     changeParams,
     setColour,
+    paintFace,
+    importModel,
     renameBody,
     removeBody,
     moveBody,
@@ -885,6 +1074,12 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     setClearance,
     newDesign,
     openFile,
+    // A design from somewhere else (the account page): undoable, like a template.
+    open(doc, note = `Opened ${doc.name}.`) {
+      const had = get().doc.features.length > 0;
+      load(doc);
+      toast(had ? `${note} Your last design is one Undo away.` : note, "info", had ? 7000 : 3500);
+    },
     exportAs,
     openQuote,
     closeQuote: () => set({ quote: null }),

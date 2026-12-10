@@ -262,9 +262,9 @@ export function Toggle({ label, checked, onChange, hint }) {
 }
 
 // The filament swatches: `allowed(key)` false greys one out (the four-colour rule).
-export function Swatches({ filaments, value, onChange, allowed = () => true }) {
+export function Swatches({ filaments, value, onChange, allowed = () => true, label = "Colour" }) {
   return (
-    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Colour">
+    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
       {filaments.map((f) => {
         const ok = allowed(f.key);
         return (

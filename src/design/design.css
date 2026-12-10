@@ -250,3 +250,47 @@ body.dz-app {
     transform-origin: top right;
   }
 }
+
+/* A sketch's constraints (Viewport.js syncMarks): small marks beside what
+   they hold, and dimensions over what they measure. Both pick on a click. */
+.dz-overlay > .dz-con,
+.dz-overlay > .dz-dim {
+  pointer-events: auto;
+  cursor: pointer;
+  border: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dz-con {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 3px;
+  border-radius: 5px;
+  background: #fff;
+  color: #1d3a5c;
+  box-shadow: 0 0 0 1px rgb(29 58 92 / 0.25), 0 1px 3px rgb(12 26 46 / 0.15);
+  font: 700 11px/17px Inter, ui-sans-serif, system-ui, sans-serif;
+  text-align: center;
+}
+
+.dz-dim {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.92);
+  color: #0c1a2e;
+  box-shadow: 0 0 0 1px rgb(12 26 46 / 0.3);
+  font: 600 11px/1.2 "JetBrains Mono", ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+.dz-con:hover,
+.dz-dim:hover {
+  box-shadow: 0 0 0 1.5px #ff5b1f;
+}
+
+.dz-con[data-on="1"],
+.dz-dim[data-on="1"] {
+  background: #ff5b1f;
+  color: #fff;
+  box-shadow: none;
+}
