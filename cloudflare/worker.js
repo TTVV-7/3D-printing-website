@@ -4,6 +4,7 @@
 //   /api/<name> for a file in api/   -> that file, run through node-adapter.js
 //   /api/quote-upload                -> cloudflare/quote-upload.js (R2 upload)
 //   /api/sticker-ai                  -> cloudflare/sticker-ai.js (AI sticker art)
+//   /api/design-assistant            -> cloudflare/design-assistant.js (the editor's AI helper)
 //   /api/event, /api/stats           -> cloudflare/events.js (site analytics)
 //   /api/auth/*, /api/account/*      -> cloudflare/accounts.js (customer accounts)
 //   /api/account/stats               -> cloudflare/stats.js (admin charts)
@@ -19,6 +20,7 @@ import { toNode } from "./node-adapter.js";
 import quoteUpload from "./quote-upload.js";
 import stickerAi from "./sticker-ai.js";
 import priceChat from "./price-chat.js";
+import designAssistant from "./design-assistant.js";
 import modelFile from "./model-file.js";
 import { event, stats } from "./events.js";
 import { passesTurnstile } from "./turnstile.js";
@@ -55,6 +57,7 @@ const routes = {
   "quote-upload": quoteUpload,
   "sticker-ai": stickerAi,
   "price-chat": priceChat,
+  "design-assistant": designAssistant,
   "model-file": modelFile,
   event,
   stats,
