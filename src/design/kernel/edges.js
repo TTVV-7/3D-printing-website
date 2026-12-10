@@ -260,6 +260,25 @@ function rimEdge(ctx, run, flat, style, size) {
 // is): { solid (with face id `faceId` all over), convex } — take it away
 // when convex, add it when not. fa and fb are the faces (evaluate.js
 // findFace), `near` a point by the edge.
+// How far a face reaches from a straight edge's line, square to it: the
+// widest a round or bevel on that edge can be. (The face's farthest point,
+// so a face that's narrow only near the edge still passes.)
+function faceWidth(mesh, id, run) {
+  const { numProp, vertProperties: p, triVerts: tv, faceID } = mesh;
+  const o = run[0].a;
+  const dir = norm(sub(run[0].b, o));
+  let most = 0;
+  for (let t = 0; t < tv.length / 3; t++) {
+    if (faceID[t] !== id) continue;
+    for (let k = 0; k < 3; k++) {
+      const v = tv[3 * t + k] * numProp;
+      const d = sub([p[v], p[v + 1], p[v + 2]], o);
+      most = Math.max(most, len(sub(d, scale(dir, dot(d, dir)))));
+    }
+  }
+  return most;
+}
+
 export function edgeSolid(ctx, body, fa, fb, near, { style = "fillet", size = 1, reachOf = () => 0 } = {}) {
   if (!(size > 0)) throw new Error("Its size is zero.");
   const mesh = body.getMesh();
@@ -283,7 +302,13 @@ export function edgeSolid(ctx, body, fa, fb, near, { style = "fillet", size = 1,
     return most;
   };
   let made;
-  if (fa.planar && fb.planar) made = straightEdge(ctx, run, fa, fb, style, size, extend);
+  if (fa.planar && fb.planar) {
+    // A round or bevel wider than a face beside the edge runs off it, and
+    // the shape that comes out is nonsense: say so instead.
+    const narrowest = Math.min(faceWidth(mesh, fa.id, run), faceWidth(mesh, fb.id, run));
+    if (size > narrowest + EPS) throw new Error(`It's bigger than a face beside the edge (${Math.round(narrowest * 10) / 10} mm across): make it ${Math.floor(narrowest * 10) / 10} mm or less.`);
+    made = straightEdge(ctx, run, fa, fb, style, size, extend);
+  }
   else if (fa.planar && !fb.planar) made = rimEdge(ctx, run, fa, style, size);
   else if (fb.planar && !fa.planar) made = rimEdge(ctx, run.map((s) => ({ ...s, ca: s.cb, cb: s.ca, na: s.nb, nb: s.na })), fb, style, size);
   else throw new Error("Only straight edges and round rims can be rounded.");
