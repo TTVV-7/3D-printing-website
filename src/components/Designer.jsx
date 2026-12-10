@@ -41,6 +41,7 @@ const COMPARE = [
   ["Sketch constraints and driving dimensions", true, true],
   ["Fillets and chamfers", "Straight edges and round rims", true],
   ["Lofts and sweeps", false, true],
+  ["Import STL, 3MF and STEP files", true, true],
   ["STEP export for engineering work", false, true],
   ["Printed and delivered for you", "Fixed-price quote, printed in Vancouver", false],
 ];
