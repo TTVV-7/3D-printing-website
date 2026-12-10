@@ -43,7 +43,7 @@ const KIND_NAMES = { sketch: "Sketch", extrude: "Extrude", box: "Box", cylinder:
 
 // A name for a new feature: "Extrude 3", or the preset's ("Bolt 2").
 export function newFeatureName(doc, feature) {
-  const base = feature.type === "preset" ? PRESETS[feature.preset]?.name ?? "Preset" : feature.type === "transform" && feature.copy ? "Copy" : KIND_NAMES[feature.type] ?? "Feature";
+  const base = feature.type === "preset" ? PRESETS[feature.preset]?.name ?? "Preset" : feature.type === "transform" && feature.copy ? "Copy" : feature.type === "edge" ? (feature.style === "chamfer" ? "Chamfer" : "Fillet") : KIND_NAMES[feature.type] ?? "Feature";
   const taken = new Set(doc.features.map((f) => f.name));
   for (let i = 1; ; i++) if (!taken.has(`${base} ${i}`)) return `${base} ${i}`;
 }
@@ -174,6 +174,7 @@ export function dependents(doc, id) {
   return doc.features.filter((g) => g.id !== id && (
     g.sketch === id ||
     g.at?.ref?.feature === id ||
+    g.edges?.some((e) => e?.a?.feature === id || e?.b?.feature === id) ||
     made.some((b) => g.target === b || (g.body === b && madeBody(g) !== b) || g.tools?.includes(b))
   ));
 }

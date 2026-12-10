@@ -525,6 +525,51 @@ function RemovePanel({ f }) {
   );
 }
 
+// A fillet or chamfer: its kind, its size, and how many edges it rounds.
+function EdgeStyleFields({ style, size, onChange }) {
+  return (
+    <>
+      <Segmented value={style} onChange={(v) => onChange({ style: v })} options={[["fillet", "Fillet"], ["chamfer", "Chamfer"]]} />
+      <NumberField label={style === "fillet" ? "Radius" : "Distance"} value={size} min={0.1} max={50} step={0.5} onChange={(v) => onChange({ size: v })} />
+    </>
+  );
+}
+
+function EdgePanel({ f }) {
+  const editor = useEditor();
+  const tool = useEditorState((s) => s.tool);
+  const edging = useEditorState((s) => s.edging);
+  const doc = useEditorState((s) => s.doc);
+  const adding = tool === "fillet" && edging === f.id;
+  const n = f.edges.length;
+  return (
+    <FeatureHeader f={f}>
+      <EdgeStyleFields style={f.style} size={f.size} onChange={(patch) => editor.setEdgeStyle(f.id, patch)} />
+      <p className="text-xs text-ink/55">
+        {n} {n === 1 ? "edge" : "edges"} on {doc.bodies[f.target]?.name ?? "a part"}.{" "}
+        {adding ? "Click more edges to add them, or one already done to take it off." : ""}
+      </p>
+      {adding ? (
+        <Button kind="primary" onClick={() => editor.setTool("select")}>Done</Button>
+      ) : (
+        <Button onClick={() => editor.addEdgesTo(f.id)}>Add or take off edges</Button>
+      )}
+    </FeatureHeader>
+  );
+}
+
+function FilletPanel() {
+  const editor = useEditor();
+  const edgeStyle = useEditorState((s) => s.edgeStyle);
+  return (
+    <Section title={edgeStyle.style === "fillet" ? "Round edges" : "Bevel edges"}>
+      <EdgeStyleFields style={edgeStyle.style} size={edgeStyle.size} onChange={(patch) => editor.set({ edgeStyle: { ...edgeStyle, ...patch } })} />
+      <p className="text-xs text-ink/55">Click an edge of a part, where two faces meet. Click more to round them the same way.</p>
+      <Button onClick={() => editor.setTool("select")}>Done</Button>
+    </Section>
+  );
+}
+
 function FeaturePanel({ id, live }) {
   const doc = useEditorState((s) => s.doc);
   const f = findFeature(doc, id);
@@ -546,6 +591,8 @@ function FeaturePanel({ id, live }) {
       return <BooleanPanel f={f} />;
     case "remove":
       return <RemovePanel f={f} />;
+    case "edge":
+      return <EdgePanel f={f} />;
     default:
       return <FeatureHeader f={f} />;
   }
@@ -747,6 +794,7 @@ export function useInspectorTopic() {
   if (placing) return "placing";
   if (tool === "move") return "move";
   if (selection) return selection.kind;
+  if (tool === "fillet") return "fillet";
   return null;
 }
 
@@ -762,6 +810,8 @@ export function Inspector() {
       return <FeaturePanel id={extrude.id} live />;
     case "placing":
       return <PlacingPanel placing={placing} />;
+    case "fillet":
+      return <FilletPanel />;
     case "move":
       return <MovePanel id={selection?.kind === "body" ? selection.id : null} />;
     case "feature":

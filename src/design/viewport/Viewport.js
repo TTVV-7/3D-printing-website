@@ -127,6 +127,14 @@ export class Viewport {
     this.hoverMesh.visible = false;
     this.hoverMesh.renderOrder = 2;
     this.scene.add(this.hoverMesh);
+    // The edge under the pointer with the fillet tool, drawn thick.
+    this.edgeHoverMat = lineMaterial(C.flame, 4, { depthTest: false, transparent: true });
+    this.lineMats.push(this.edgeHoverMat);
+    this.edgeHover = new LineSegments2(new LineSegmentsGeometry(), this.edgeHoverMat);
+    this.edgeHover.visible = false;
+    this.edgeHover.renderOrder = 6;
+    this.scene.add(this.edgeHover);
+    this.occluder = new Raycaster();
 
     // The extrude arrow.
     this.arrow = new Group();
@@ -405,7 +413,9 @@ export class Viewport {
     if (s.tool !== prev.tool || s.placing !== prev.placing) {
       this.marker.visible = false;
       this.setHover(null);
+      this.setEdgeHover(null);
     }
+    if (s.built !== prev.built) this.setEdgeHover(null);
     if (s.view !== prev.view && prev.view !== undefined) this.focus(s);
     if (prev.sketch && !s.sketch) this.leaveSketchView();
     if (s.built !== prev.built) this.checkBox(s);
@@ -519,6 +529,73 @@ export class Viewport {
       this.hoverMesh.position.copy(entry.holder.position);
       this.hoverMesh.visible = true;
     }
+    this.requestRender();
+  }
+
+  // The edge under the pointer: the nearest body edge on screen that isn't
+  // hidden behind a part. { entry, i, point } or null.
+  pickEdge() {
+    if (!this.pointer) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const px = this.pointer.x - rect.left, py = this.pointer.y - rect.top;
+    const reach = this.pointer.touch ? 22 : 10;
+    const found = [];
+    const v = new Vector3();
+    const screen = (x, y, z) => {
+      v.set(x, y, z).project(this.camera);
+      return v.z > 1 ? null : [((v.x + 1) / 2) * this.size.x, ((1 - v.y) / 2) * this.size.y];
+    };
+    for (const entry of this.bodies.values()) {
+      if (!entry.holder.visible || !entry.data.edgeFaces) continue;
+      const E = entry.data.edges;
+      for (let i = 0; i < E.length / 6; i++) {
+        const a = screen(E[6 * i], E[6 * i + 1], E[6 * i + 2]);
+        const b = a && screen(E[6 * i + 3], E[6 * i + 4], E[6 * i + 5]);
+        if (!b) continue;
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const len2 = dx * dx + dy * dy;
+        const t = len2 > 1e-9 ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / len2)) : 0;
+        const d = Math.hypot(a[0] + t * dx - px, a[1] + t * dy - py);
+        if (d < reach) found.push({ entry, i, t, d });
+      }
+    }
+    found.sort((p, q) => p.d - q.d);
+    const meshes = [...this.bodies.values()].filter((e) => e.holder.visible).map((e) => e.mesh);
+    for (const f of found.slice(0, 6)) {
+      const E = f.entry.data.edges, i = f.i;
+      const point = [0, 1, 2].map((k) => E[6 * i + k] + f.t * (E[6 * i + 3 + k] - E[6 * i + k]));
+      const to = v3(point).sub(this.camera.position);
+      const far = to.length();
+      this.occluder.set(this.camera.position, to.normalize());
+      const hit = this.occluder.intersectObjects(meshes, false)[0];
+      if (hit && hit.distance < far - Math.max(0.3, this.mmPerPx(point) * 3)) continue;
+      return { entry: f.entry, i, point };
+    }
+    return null;
+  }
+
+  // An edge with the fillet tool: the whole run between the same two faces, lit.
+  setEdgeHover(hit) {
+    const key = hit ? `${hit.entry.id}:${hit.entry.data.edgeFaces[2 * hit.i]}:${hit.entry.data.edgeFaces[2 * hit.i + 1]}` : null;
+    this.edgeHit = hit;
+    if (key === this.edgeHoverKey) return;
+    this.edgeHoverKey = key;
+    if (!hit) {
+      this.edgeHover.visible = false;
+      this.requestRender();
+      return;
+    }
+    const { edges: E, edgeFaces: F } = hit.entry.data;
+    const fa = F[2 * hit.i], fb = F[2 * hit.i + 1];
+    const out = [];
+    for (let j = 0; j < F.length / 2; j++) {
+      if ((F[2 * j] === fa && F[2 * j + 1] === fb) || (F[2 * j] === fb && F[2 * j + 1] === fa)) for (let k = 0; k < 6; k++) out.push(E[6 * j + k]);
+    }
+    this.edgeHover.geometry.dispose();
+    const g = new LineSegmentsGeometry();
+    g.setPositions(out);
+    this.edgeHover.geometry = g;
+    this.edgeHover.visible = true;
     this.requestRender();
   }
 
@@ -1091,6 +1168,7 @@ export class Viewport {
     }
     this.pointer = null;
     this.setHover(null);
+    this.setEdgeHover(null);
     this.marker.visible = false;
     this.snap = null;
     const s = this.editor.get();
@@ -1126,6 +1204,13 @@ export class Viewport {
       for (const m of this.planesGroup.children) m.material.opacity = m.userData.base === plane?.base && !(body && body.distance < plane.distance) ? 0.32 : 0.16;
       this.setHover(body && body.face?.planar && (!plane || body.distance < plane.distance) ? body : null);
       this.requestRender();
+      return;
+    }
+    if (s.tool === "fillet") {
+      this.setHover(null);
+      const edge = this.pickEdge();
+      this.setEdgeHover(edge);
+      this.renderer.domElement.style.cursor = edge ? "pointer" : "";
       return;
     }
     if (s.tool === "place") {
@@ -1249,6 +1334,20 @@ export class Viewport {
       } else if (body) {
         this.editor.toast("That face is curved: pick a flat face or a plane.");
       }
+      return;
+    }
+    if (s.tool === "fillet") {
+      const edge = this.pickEdge();
+      if (!edge) {
+        if (this.pickBody()) return this.editor.toast("Click an edge: the line where two faces meet.");
+        return this.editor.set({ edging: null, selection: null });
+      }
+      const F = edge.entry.data.edgeFaces;
+      const face = (id) => {
+        const f = edge.entry.faces.get(id);
+        return f ? { feature: f.feature, key: f.key } : null;
+      };
+      this.editor.pickEdge({ body: edge.entry.id, a: face(F[2 * edge.i]), b: face(F[2 * edge.i + 1]), at: edge.point });
       return;
     }
     if (s.tool === "place") {

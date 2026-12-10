@@ -3,7 +3,7 @@
 
 import { clsx } from "clsx";
 import {
-  ArrowUpFromLine, Box, Check, Circle, Combine, Cylinder, Globe, Hexagon, Library, MousePointer2, Move3d, PenLine, Slash, Spline, Square, Type,
+  ArrowUpFromLine, Box, Check, Circle, Combine, Cylinder, Globe, Hexagon, Library, MousePointer2, Move3d, PenLine, Radius, Slash, Spline, Square, Type,
 } from "lucide-react";
 import { findFeature } from "../model/doc.js";
 import { useEditor, useEditorState } from "./context.js";
@@ -79,6 +79,7 @@ export function MainTools({ layout = "rail" }) {
     { icon: Box, label: "Box", key: "B", rail: true, active: shape === "box", onClick: () => editor.beginPlace({ kind: "shape", shape: "box" }) },
     { icon: Cylinder, label: "Cylinder", rail: true, active: shape === "cylinder", onClick: () => editor.beginPlace({ kind: "shape", shape: "cylinder" }) },
     { icon: Globe, label: "Sphere", rail: true, active: shape === "sphere", onClick: () => editor.beginPlace({ kind: "shape", shape: "sphere" }) },
+    { icon: Radius, label: "Fillet", active: tool === "fillet", onClick: () => editor.setTool(tool === "fillet" ? "select" : "fillet") },
     { icon: Move3d, label: "Move", key: "M", active: tool === "move", onClick: () => editor.setTool(tool === "move" ? "select" : "move") },
     { icon: Combine, label: "Combine", rail: true, onClick: () => combineNow(editor) },
   ].filter((it) => layout === "rail" || !it.rail);

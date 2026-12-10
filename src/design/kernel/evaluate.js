@@ -16,6 +16,7 @@ import { pickRegions, sketchRegions, entityPolyline } from "./sketch.js";
 import { PRESETS, presetMode, presetParams } from "./presets.js";
 import { box, cylinder, faceGeometry, labelled, relabelled, sphere } from "./solids.js";
 import { DEG } from "./vec.js";
+import { edgeSolid, labelEdge } from "./edges.js";
 
 // A face id is the feature's place in the history and a count: room for
 // 65535 faces a feature.
@@ -368,6 +369,37 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
       case "remove":
         state.bodies.delete(f.body);
         return;
+      case "edge": {
+        // Fillets or chamfers on edges of a body (edges.js), one after another.
+        const target = state.bodies.get(f.target);
+        if (!target) throw new Error("The body it works on is gone.");
+        const size = Number(f.size) || 0;
+        let body = target;
+        let done = 0;
+        const problems = [];
+        (f.edges ?? []).forEach((e, i) => {
+          const fa = e?.a && find(e.a), fb = e?.b && find(e.b);
+          if (!fa || !fb || fa.body !== f.target || fb.body !== f.target) {
+            problems.push("An edge it rounded is gone.");
+            return;
+          }
+          try {
+            const { solid, convex } = edgeSolid(ctx, body, fa, fb, e.at, { style: f.style, size });
+            const piece = labelEdge(ctx, solid, `${f.style === "chamfer" ? "chamfer" : "fillet"}:${i}`);
+            const next = convex ? body.subtract(piece) : body.add(piece);
+            piece.delete();
+            if (body !== target) body.delete();
+            body = next;
+            done++;
+          } catch (err) {
+            problems.push(err.message);
+          }
+        });
+        if (!done && problems.length) throw new Error(problems[0]);
+        if (problems.length) state.issues.push({ feature: f.id, level: "warning", message: problems[0] });
+        state.bodies.set(f.target, body);
+        return;
+      }
       default:
         throw new Error(`Unknown feature "${f.type}".`);
     }
@@ -522,6 +554,8 @@ export function displayMesh(solid, faceInfo, crease = 35) {
   // Edges: where two faces meet at an angle, and any open edge.
   const seen = new Map();
   const edges = [];
+  // The two faces each edge segment is between, for picking an edge to round.
+  const edgeFaces = [];
   const cos1 = Math.cos(Math.PI / 180);
   for (let t = 0; t < nTri; t++) {
     for (let k = 0; k < 3; k++) {
@@ -537,6 +571,7 @@ export function displayMesh(solid, faceInfo, crease = 35) {
       const d = fn[3 * other] * fn[3 * t] + fn[3 * other + 1] * fn[3 * t + 1] + fn[3 * other + 2] * fn[3 * t + 2];
       if (d > cos1) continue;
       edges.push(p[a * numProp], p[a * numProp + 1], p[a * numProp + 2], p[b * numProp], p[b * numProp + 1], p[b * numProp + 2]);
+      edgeFaces.push(faceID[other], faceID[t]);
     }
   }
 
@@ -551,6 +586,7 @@ export function displayMesh(solid, faceInfo, crease = 35) {
     normals,
     triFace: Uint32Array.from(faceID),
     edges: new Float32Array(edges),
+    edgeFaces: Uint32Array.from(edgeFaces),
     faces,
     volume: solid.volume(),
     area: solid.surfaceArea(),

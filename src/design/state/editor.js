@@ -4,7 +4,7 @@
 // kernel worker rebuilds the bodies whenever the design changes.
 
 import {
-  addConstraints, addEntities, addFeature, colourAllowed, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBodies, madeBody, modeOf, partBodies, readDoc,
+  addConstraints, addEntities, addFeature, colourAllowed, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBodies, madeBody, modeOf, newFeatureName, partBodies, readDoc,
   removeConstraints, removeEntities, removeFeature, renameFeature, setBody, summary, takeId, updateEntity, updateFeature, withBody, withParts, BED, DEFAULT_COLOUR, MAX_COLOURS,
 } from "../model/doc.js";
 import { TEMPLATES, addTemplate } from "../model/templates.js";
@@ -34,6 +34,7 @@ export const HINTS = {
   placeText: "Click a flat face to raise, engrave or inlay the text there, or the bed for letters of their own.",
   move: "Drag the arrows to move it, or type how far in the panel.",
   extrude: "Drag the arrow or type a distance. Click a region to add it or leave it out.",
+  fillet: "Click edges to round them. Fillet or chamfer and the size are in the panel.",
 };
 
 function loadSaved(storage) {
@@ -150,6 +151,9 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     gizmo: "translate",
     confirm: null,
     combineWith: null,
+    // The fillet tool: the fillet or chamfer being added to, and how the next one starts.
+    edging: null,
+    edgeStyle: { style: "fillet", size: 2 },
     view: 0,
   });
   const get = store.get;
@@ -293,6 +297,8 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     }
     if (s.sketch) finishSketch({ extrude: false });
     settle();
+    if (tool === "fillet") return set({ tool: "fillet", edging: null, selection: null, library: false });
+    if (s.edging) set({ edging: null });
     if (tool === "move") {
       const body = selectedBody();
       set({ tool: "move", selection: body ? { kind: "body", id: body } : null });
@@ -314,7 +320,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
       if (s.selection) return select(null);
       return finishSketch({ extrude: false });
     }
-    if (s.tool !== "select") return set({ tool: "select" });
+    if (s.tool !== "select") return set({ tool: "select", edging: null });
     if (s.selection) return select(null);
   }
 
@@ -503,6 +509,50 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     if (!sk || !ids.length) return;
     commit(removeEntities(s.doc, sk, ids));
     select(null);
+  }
+
+  // --- fillets and chamfers -------------------------------------------------------
+
+  const sameFace = (p, q) => p?.feature === q?.feature && p?.key === q?.key;
+  const sameEdge = (e, g) => (sameFace(e.a, g.a) && sameFace(e.b, g.b)) || (sameFace(e.a, g.b) && sameFace(e.b, g.a));
+
+  // An edge clicked with the fillet tool ({ body, a, b, at }, a and b the
+  // faces either side): added to the fillet being made on that part, taken
+  // off it if it's there, or the start of a new one.
+  function pickEdge(edge) {
+    const s = get();
+    if (!edge.a?.feature || !edge.b?.feature) return toast("That edge can't be rounded: its faces have no names to find them by.");
+    const cur = s.edging ? findFeature(s.doc, s.edging) : null;
+    const item = { a: edge.a, b: edge.b, at: edge.at.map((v) => Math.round(v * 1000) / 1000) };
+    // Only faces made before the fillet can go in it (not its own, or a later feature's).
+    const order = (id) => s.doc.features.findIndex((g) => g.id === id);
+    const before = cur && order(edge.a.feature) < order(cur.id) && order(edge.b.feature) < order(cur.id);
+    if (cur && cur.target === edge.body && before) {
+      const has = cur.edges.some((e) => sameEdge(e, item));
+      const edges = has ? cur.edges.filter((e) => !sameEdge(e, item)) : [...cur.edges, item];
+      if (!edges.length) {
+        commit(removeFeature(s.doc, cur.id));
+        return set({ edging: null, selection: null });
+      }
+      commit(updateFeature(s.doc, cur.id, { edges }));
+      return set({ selection: { kind: "feature", id: cur.id } });
+    }
+    const { style, size } = s.edgeStyle;
+    const [doc, f] = addFeature(s.doc, { type: "edge", target: edge.body, style, size, edges: [item] });
+    commit(doc);
+    set({ edging: f.id, selection: { kind: "feature", id: f.id } });
+    track("Design fillet", { style });
+  }
+
+  // A fillet's or chamfer's kind or size; the next one starts the same.
+  function setEdgeStyle(id, patch) {
+    const s = get();
+    const f = findFeature(s.doc, id);
+    if (!f) return;
+    const next = { ...f, ...patch };
+    const rename = patch.style && /^(Fillet|Chamfer) \d+$/.test(f.name) ? { name: newFeatureName(s.doc, next) } : {};
+    changeFeature(id, { ...patch, ...rename });
+    set({ edgeStyle: { style: next.style, size: next.size } });
   }
 
   // --- extrude --------------------------------------------------------------------
@@ -935,6 +985,13 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     addEntity,
     changeEntity,
     dragSketch,
+    pickEdge,
+    setEdgeStyle,
+    // More edges for a fillet already made: the fillet tool, adding to it.
+    addEdgesTo: (id) => {
+      setTool("fillet");
+      set({ edging: id, selection: { kind: "feature", id } });
+    },
     addConstraint,
     setConstraintValue,
     removeConstraint,
