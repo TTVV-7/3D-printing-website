@@ -3,9 +3,9 @@
 
 import { clsx } from "clsx";
 import {
-  ArrowUpFromLine, Box, Check, Circle, Combine, Cylinder, Globe, Hexagon, Library, MousePointer2, Move3d, PenLine, Radius, Slash, Spline, Square, Cone, Type,
+  ArrowUpFromLine, Box, Check, Circle, Combine, Cylinder, Globe, Hexagon, Library, MousePointer2, Move3d, PenLine, Radius, Slash, Spline, Square, Cone, Type, Drill,
 } from "lucide-react";
-import { findFeature } from "../model/doc.js";
+import { findFeature, sketchUsed } from "../model/doc.js";
 import { useEditor, useEditorState } from "./context.js";
 
 function ToolButton({ icon: Icon, label, keyHint, active, onClick, disabled, layout }) {
@@ -44,7 +44,7 @@ export function extrudeNow(editor) {
     const f = findFeature(s.doc, s.selection.id);
     if (f?.type === "sketch") return editor.startExtrude(f.id);
   }
-  const loose = [...s.doc.features].reverse().find((f) => f.type === "sketch" && !s.doc.features.some((g) => (g.type === "extrude" || g.type === "revolve") && g.sketch === f.id));
+  const loose = [...s.doc.features].reverse().find((f) => f.type === "sketch" && !sketchUsed(s.doc, f.id));
   if (loose && s.built?.sketches?.find((k) => k.id === loose.id)?.regions.length) return editor.startExtrude(loose.id);
   editor.toast("Draw a closed shape in a sketch first, then pull it up with Extrude.");
 }
@@ -59,7 +59,7 @@ export function revolveNow(editor) {
     if (f?.type === "sketch") return editor.startRevolve(f.id);
     if (f?.type === "extrude") return editor.startRevolve(f.sketch, f.regions);
   }
-  const loose = [...s.doc.features].reverse().find((f) => f.type === "sketch" && !s.doc.features.some((g) => (g.type === "extrude" || g.type === "revolve") && g.sketch === f.id));
+  const loose = [...s.doc.features].reverse().find((f) => f.type === "sketch" && !sketchUsed(s.doc, f.id));
   if (loose) return editor.startRevolve(loose.id);
   editor.toast("Sketch a profile and a line beside it, then Revolve turns the profile about the line.");
 }
@@ -68,6 +68,14 @@ export function revolveNow(editor) {
 export function textNow(editor) {
   const s = editor.get();
   editor.beginPlace({ kind: "preset", preset: "text" });
+  const sel = s.selection;
+  if (sel?.kind === "body" && sel.face?.planar) editor.placeAt({ point: sel.face.centroid, face: sel.face, body: sel.id });
+}
+
+// Hole: on the face picked, if one is, else wait for a click.
+export function holeNow(editor) {
+  const s = editor.get();
+  editor.beginPlace({ kind: "preset", preset: "hole" });
   const sel = s.selection;
   if (sel?.kind === "body" && sel.face?.planar) editor.placeAt({ point: sel.face.centroid, face: sel.face, body: sel.id });
 }
@@ -91,7 +99,8 @@ export function MainTools({ layout = "rail" }) {
     { icon: ArrowUpFromLine, label: "Extrude", key: "E", active: Boolean(extrude), onClick: () => extrudeNow(editor) },
     { icon: Cone, label: "Revolve", onClick: () => revolveNow(editor) },
     { icon: Type, label: "Text", key: "T", active: placing?.preset === "text", onClick: () => textNow(editor) },
-    { icon: Library, label: "Presets", key: "P", active: library || (placing?.kind === "preset" && placing.preset !== "text"), onClick: () => editor.set({ library: !library }) },
+    { icon: Drill, label: "Hole", rail: true, active: placing?.preset === "hole", onClick: () => holeNow(editor) },
+    { icon: Library, label: "Presets", key: "P", active: library || (placing?.kind === "preset" && !["text", "hole"].includes(placing.preset)), onClick: () => editor.set({ library: !library }) },
     // On a phone the shapes are in Presets, and combining is in a part's panel.
     { icon: Box, label: "Box", key: "B", rail: true, active: shape === "box", onClick: () => editor.beginPlace({ kind: "shape", shape: "box" }) },
     { icon: Cylinder, label: "Cylinder", rail: true, active: shape === "cylinder", onClick: () => editor.beginPlace({ kind: "shape", shape: "cylinder" }) },
@@ -104,7 +113,7 @@ export function MainTools({ layout = "rail" }) {
     <div className={clsx(layout === "rail" ? "flex flex-col gap-1 rounded-2xl border border-ink/10 bg-white/90 p-1.5 shadow-sm backdrop-blur" : "flex justify-around gap-0.5 overflow-x-auto px-1.5 py-1")} role="toolbar" aria-label="Tools">
       {items.map((it, i) => (
         <div key={it.label} className="contents">
-          {layout === "rail" && (i === 3 || i === 5 || i === 8) && <div className="mx-2 my-0.5 h-px bg-ink/10" />}
+          {layout === "rail" && (i === 3 || i === 6 || i === 10) && <div className="mx-2 my-0.5 h-px bg-ink/10" />}
           <ToolButton icon={it.icon} label={it.label} keyHint={it.key} active={it.active} onClick={it.onClick} layout={layout === "bar" ? "fit" : layout} />
         </div>
       ))}

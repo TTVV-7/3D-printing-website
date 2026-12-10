@@ -219,6 +219,52 @@ export const PRESETS = {
     },
   },
 
+  hole: {
+    name: "Hole",
+    group: "Holes",
+    blurb: "A hole of any size: a set depth or right through, with a drill point, counterbore or countersink.",
+    modes: { any: "cut" },
+    defaults: { diameter: 5, through: true, depth: 10, tip: "flat", head: "none", boreDiameter: 9, boreDepth: 3, sinkDiameter: 10, sinkAngle: "90" },
+    params: [
+      { key: "diameter", label: "Diameter", type: "mm", min: 0.5, max: 200, step: 0.5, chips: [3, 4, 5, 6, 8, 10] },
+      { key: "through", label: "Right through", type: "bool", hint: "As deep as the part is behind the face", when: (p, at) => at.onFace },
+      { key: "depth", label: "Depth", type: "mm", min: 0.2, max: 300, step: 0.5, when: (p, at) => !(at.onFace && p.through) },
+      { key: "tip", label: "Bottom", type: "segmented", options: [["flat", "Flat"], ["drill", "Drill point"]], when: (p, at) => !(at.onFace && p.through) },
+      { key: "head", label: "At the face", type: "segmented", options: [["none", "Plain"], ["counterbore", "Counterbore"], ["countersink", "Countersink"]] },
+      { key: "boreDiameter", label: "Counterbore diameter", type: "mm", min: 1, max: 250, step: 0.5, when: (p) => p.head === "counterbore" },
+      { key: "boreDepth", label: "Counterbore depth", type: "mm", min: 0.2, max: 100, step: 0.2, when: (p) => p.head === "counterbore" },
+      { key: "sinkDiameter", label: "Countersink diameter", type: "mm", min: 1, max: 250, step: 0.5, when: (p) => p.head === "countersink" },
+      { key: "sinkAngle", label: "Countersink angle", type: "segmented", options: [["82", "82°"], ["90", "90°"], ["100", "100°"]], when: (p) => p.head === "countersink" },
+    ],
+    describe: (p) => `Ø${fmt(p.diameter)} hole, ${p.through ? "right through" : `${fmt(p.depth)} mm deep`}${p.head === "counterbore" ? `, counterbored Ø${fmt(p.boreDiameter)}` : p.head === "countersink" ? `, countersunk Ø${fmt(p.sinkDiameter)}` : ""}`,
+    build(ctx, p) {
+      const r = Math.max(0.25, Number(p.diameter) / 2 || 2.5);
+      // Right through: as far as the part goes behind the face, and a bit.
+      const reach = p.through ? ctx.reach?.() : null;
+      const through = Number.isFinite(reach) && reach > 0;
+      const depth = through ? reach + 1 : Math.max(0.2, Number(p.depth) || 10);
+      let hole;
+      if (!through && p.tip === "drill") {
+        // A twist drill's 118° point.
+        const tip = r / Math.tan((59 * Math.PI) / 180);
+        hole = lathe(ctx, [[0, -depth - tip], [r, -depth], [r, EPS], [0, EPS]], ["tip", "wall", "top", null]);
+      } else hole = cylinder(ctx, r, -depth, EPS, { keys: { top: "top", bottom: "floor", side: "wall" } });
+      if (p.head === "counterbore") {
+        const rb = Math.max(r + 0.2, Number(p.boreDiameter) / 2 || r * 1.8);
+        const bd = Math.min(depth, Math.max(0.2, Number(p.boreDepth) || 3));
+        return unite(hole, cylinder(ctx, rb, -bd, EPS, { keys: { top: "top", bottom: "bore-floor", side: "bore" } }));
+      }
+      if (p.head === "countersink") {
+        const rk = Math.max(r + 0.2, Number(p.sinkDiameter) / 2 || r * 2);
+        const half = ((Number(p.sinkAngle) || 90) / 2) * (Math.PI / 180);
+        const kd = Math.min(depth, (rk - r) / Math.tan(half));
+        const rTop = r + (kd + EPS) * Math.tan(half);
+        return unite(hole, lathe(ctx, [[0, -kd - 0.01], [r, -kd - 0.01], [r, -kd], [rTop, EPS], [0, EPS]], [null, "wall", "countersink", "top", null]));
+      }
+      return hole;
+    },
+  },
+
   "screw-hole": {
     name: "Screw hole",
     group: "Holes",

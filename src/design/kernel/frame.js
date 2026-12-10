@@ -70,3 +70,16 @@ export function rayToFrame(f, origin, dir) {
   const l = toLocal(f, p);
   return [l[0], l[1]];
 }
+
+// A sketch plane moved off where it was put: `offset` mm along its normal,
+// then tilted `tilt` degrees about its own X axis (at.offset, at.tilt).
+export function shiftFrame(frame, at) {
+  const d = Number(at?.offset) || 0;
+  const t = ((Number(at?.tilt) || 0) * Math.PI) / 180;
+  if (!d && !t) return frame;
+  const { o, x, y, n } = frame;
+  const moved = [o[0] + n[0] * d, o[1] + n[1] * d, o[2] + n[2] * d];
+  if (!t) return { ...frame, o: moved };
+  const c = Math.cos(t), s = Math.sin(t);
+  return { ...frame, o: moved, x, y: [0, 1, 2].map((i) => y[i] * c + n[i] * s), n: [0, 1, 2].map((i) => n[i] * c - y[i] * s) };
+}

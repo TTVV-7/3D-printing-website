@@ -17,10 +17,10 @@ import { TransformControls } from "three/examples/jsm/controls/TransformControls
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
-import { BASE_PLANES, frameFrom, frameMatrix, rayToFrame, toWorld } from "../kernel/frame.js";
+import { BASE_PLANES, frameFrom, frameMatrix, rayToFrame, shiftFrame, toWorld } from "../kernel/frame.js";
 import { entityPolyline, moveEntity, pickRegions, regionAt, snapShapes } from "../kernel/sketch.js";
 import { SNAP_NAMES, SNAP_PX, SNAP_PX_TOUCH, candidatesFor, footOf, inferAxis, nearestSnap } from "../kernel/snaps.js";
-import { BED, findFeature } from "../model/doc.js";
+import { BED, findFeature, sketchesOf } from "../model/doc.js";
 import { SKETCH_TOOLS, liveBodies } from "../state/editor.js";
 import { clickDraft, constrained, draftEntity, draftLabel, newDraft, typedFields } from "./drawing.js";
 import { createViewCube } from "./viewCube.js";
@@ -50,8 +50,8 @@ const HOME_DIR = new Vector3(0.62, -0.86, 0.62).normalize();
 const CLICK_SLOP = 6;
 
 const frameOfAt = (at) => {
-  if (at?.base && BASE_PLANES[at.base]) return { ...BASE_PLANES[at.base], o: at.o ?? BASE_PLANES[at.base].o };
-  return frameFrom(at?.o ?? [0, 0, 0], at?.n ?? [0, 0, 1], at?.x ?? null);
+  if (at?.base && BASE_PLANES[at.base]) return shiftFrame({ ...BASE_PLANES[at.base], o: at.o ?? BASE_PLANES[at.base].o }, at);
+  return shiftFrame(frameFrom(at?.o ?? [0, 0, 0], at?.n ?? [0, 0, 1], at?.x ?? null), at);
 };
 const v3 = (a) => new Vector3(a[0], a[1], a[2]);
 // Picking where to sketch: a flat face of a part under the pointer wins over
@@ -660,7 +660,7 @@ export class Viewport {
   // used by an extrude yet.
   shownSketches(s) {
     const features = s.doc.features;
-    const used = new Set(features.filter((f) => f.type === "extrude" || f.type === "revolve").map((f) => f.sketch));
+    const used = new Set(features.flatMap(sketchesOf));
     const extruding = s.extrude ? findFeature(s.doc, s.extrude.id)?.sketch : null;
     const picked = s.selection?.kind === "regions" ? s.selection.sketch : null;
     const shown = [];
@@ -1417,6 +1417,12 @@ export class Viewport {
       return;
     }
     if (body) {
+      // A shell picked: clicking its part's faces opens or closes them.
+      const sel = s.selection?.kind === "feature" ? findFeature(s.doc, s.selection.id) : null;
+      if (sel?.type === "shell" && sel.target === body.body && body.face?.feature && !add) {
+        this.editor.toggleShellFace(sel.id, body.face);
+        return;
+      }
       this.editor.pickBody(body.body, body.face, { add });
       return;
     }

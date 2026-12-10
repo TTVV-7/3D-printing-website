@@ -2,7 +2,7 @@
 
 import {
   ArrowUpFromLine, Bolt, Box, CircleDashed, CircleDot, Combine, Copy, Cylinder, Disc, Globe, Hexagon, KeyRound, Magnet, Move3d, Nut,
-  FileUp, FlipHorizontal2, LayoutGrid, Grid2x2, Package, PackageOpen, PawPrint, PenLine, Radius, SprayCan, Tag, Cone, Trash2, Type,
+  FileUp, FlipHorizontal2, LayoutGrid, Grid2x2, Package, PackageOpen, PawPrint, PenLine, Radius, SprayCan, Tag, Cone, Trash2, Type, Drill, Layers, Route,
 } from "lucide-react";
 
 export const TEMPLATE_ICONS = {
@@ -22,6 +22,7 @@ export const PRESET_ICONS = {
   "tapped-hole": CircleDot,
   insert: Disc,
   "screw-hole": CircleDashed,
+  hole: Drill,
   magnet: Magnet,
   jar: Package,
   cap: PackageOpen,
@@ -42,6 +43,12 @@ export function featureIcon(f) {
       return f.kind === "mirror" ? FlipHorizontal2 : Grid2x2;
     case "revolve":
       return Cone;
+    case "shell":
+      return PackageOpen;
+    case "loft":
+      return Layers;
+    case "sweep":
+      return Route;
     case "box":
       return Box;
     case "cylinder":

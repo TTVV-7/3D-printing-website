@@ -11,16 +11,19 @@
 // stand on them: a sketch or a preset put on a face follows it when the face
 // moves (an extrude made taller lifts what's on its top).
 
-import { BASE_PLANES, frameFrom, frameMatrix, frameOnPlane } from "./frame.js";
+import { BASE_PLANES, frameFrom, frameMatrix, frameOnPlane, shiftFrame } from "./frame.js";
 import { pickRegions, sketchRegions, entityPolyline } from "./sketch.js";
 import { PRESETS, presetMode, presetParams } from "./presets.js";
 import { box, cylinder, faceGeometry, labelled, relabelled, sphere } from "./solids.js";
-import { DEG } from "./vec.js";
+import { DEG, polygonArea } from "./vec.js";
 import { cornerSolids, edgeSolid, labelEdge } from "./edges.js";
 import { paintLayers } from "./paint.js";
 import { readAsset } from "../model/assets.js";
 import { revolveRegions } from "./revolve.js";
 import { patternCopies } from "./pattern.js";
+import { shellSolid } from "./shell.js";
+import { loftSolid } from "./loft.js";
+import { sketchPath, sweepSolid } from "./sweep.js";
 
 // A face id is the feature's place in the history and a count: room for
 // 65535 faces a feature.
@@ -45,11 +48,11 @@ function hash(str, seed = 0) {
 function placement(at, state, find) {
   const base = at?.base && BASE_PLANES[at.base];
   const saved = base ? { ...base, o: at.o ?? base.o } : frameFrom(at?.o ?? [0, 0, 0], at?.n ?? [0, 0, 1], at?.x ?? null);
-  if (!at?.ref) return { frame: saved, warning: null };
+  if (!at?.ref) return { frame: shiftFrame(saved, at), warning: null };
   const face = find(at.ref);
-  if (!face) return { frame: saved, warning: "The face it was on is gone, so it stays where it was." };
-  if (!face.planar) return { frame: saved, warning: "The face it was on is no longer flat, so it stays where it was." };
-  return { frame: frameOnPlane(saved, face), warning: null };
+  if (!face) return { frame: shiftFrame(saved, at), warning: "The face it was on is gone, so it stays where it was." };
+  if (!face.planar) return { frame: shiftFrame(saved, at), warning: "The face it was on is no longer flat, so it stays where it was." };
+  return { frame: shiftFrame(frameOnPlane(saved, face), at), warning: null };
 }
 
 // A grid of a sketch's segments, for finding which curve a point lies on.
@@ -316,6 +319,37 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
         apply(state, f, placed(solid, sk.frame), f.mode ?? "new");
         return;
       }
+      case "loft": {
+        // Through one closed profile from each sketch, in order (loft.js).
+        const sections = (f.sections ?? []).map((sec) => {
+          const sk = state.sketches.get(sec?.sketch);
+          if (!sk) throw new Error("A sketch it lofts through is gone.");
+          const { regions } = pickRegions(sk.found, sec.region ? [sec.region] : null);
+          const all = regions.length ? regions : pickRegions(sk.found, null).regions;
+          if (!all.length) throw new Error("A sketch it lofts through has no closed shape.");
+          const r = all.reduce((best, x) => (Math.abs(polygonArea(x.outer)) > Math.abs(polygonArea(best.outer)) ? x : best));
+          return { frame: sk.frame, outline: r.outer };
+        });
+        const solid = loftSolid(wasm, sections, { start: ctx.id("start"), end: ctx.id("end"), side: ctx.id("side") });
+        apply(state, f, solid, f.mode ?? "new");
+        return;
+      }
+      case "sweep": {
+        // A sketch's closed shape carried along another sketch's curves (sweep.js).
+        const prof = state.sketches.get(f.sketch);
+        const along = state.sketches.get(f.path);
+        if (!prof) throw new Error("The profile's sketch is gone.");
+        if (!along) throw new Error("The path's sketch is gone.");
+        const { regions } = pickRegions(prof.found, f.region ? [f.region] : null);
+        const all = regions.length ? regions : pickRegions(prof.found, null).regions;
+        if (!all.length) throw new Error("The profile's sketch has no closed shape.");
+        const r = all.reduce((best, x) => (Math.abs(polygonArea(x.outer)) > Math.abs(polygonArea(best.outer)) ? x : best));
+        const route = sketchPath(features.find((g) => g.id === f.path)?.entities ?? []);
+        if (!route) throw new Error("The path's sketch has no lines or arcs to follow.");
+        const solid = sweepSolid(wasm, { frame: prof.frame, outline: r.outer }, { frame: along.frame, ...route }, { start: ctx.id("start"), end: ctx.id("end"), side: ctx.id("side") });
+        apply(state, f, solid, f.mode ?? "new");
+        return;
+      }
       case "pattern": {
         // Copies of a part (in a row, round an axis, or mirrored), joined into it.
         const target = state.bodies.get(f.target);
@@ -459,6 +493,23 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
       case "remove":
         state.bodies.delete(f.body);
         return;
+      case "shell": {
+        // Hollowed to walls `thickness` thick, the faces in `open` left open (shell.js).
+        const target = state.bodies.get(f.target);
+        if (!target) throw new Error("The body it hollows is gone.");
+        const open = new Set();
+        let lost = 0;
+        for (const ref of f.open ?? []) {
+          const face = ref && find(ref);
+          if (face && face.body === f.target) open.add(face.id);
+          else lost++;
+        }
+        if (lost) state.issues.push({ feature: f.id, level: "warning", message: "A face it left open is gone; that side is closed now." });
+        const inside = ctx.id("inside");
+        const out = shellSolid(wasm, target, { thickness: f.thickness, open, label: (s) => labelled(wasm, s, () => inside) });
+        state.bodies.set(f.target, out);
+        return;
+      }
       case "edge": {
         // Fillets or chamfers on edges of a body (edges.js). Each edge is
         // measured on the body as it was before any of them, so edges that

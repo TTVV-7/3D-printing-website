@@ -5,12 +5,12 @@
 import { useMemo } from "react";
 import { clsx } from "clsx";
 import {
-  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Copy, Crosshair, Eye, EyeOff, FlipVertical2, Move3d, PenLine, Rotate3d, Cone, Trash2, X, Grid2x2, FlipHorizontal2,
+  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Copy, Crosshair, Eye, EyeOff, FlipVertical2, Move3d, PenLine, Rotate3d, Cone, Trash2, X, Grid2x2, FlipHorizontal2, PackageOpen, Layers, Plus, Route,
 } from "lucide-react";
 import { PRESETS, presetParams } from "../kernel/presets.js";
 import { BASE_PLANES } from "../kernel/frame.js";
 import { acrossFlats, lineAngle, lineLength, radiusForFlats, sketchRegions, withAngle, withLength, withSize, ENTITY_NAMES } from "../kernel/sketch.js";
-import { colourAllowed, coloursUsed, dependents, findFeature, madeBodies, MAX_COLOURS, paintAllowed } from "../model/doc.js";
+import { colourAllowed, coloursUsed, dependents, findFeature, madeBodies, MAX_COLOURS, paintAllowed, sketchUsed } from "../model/doc.js";
 import { PAINT_DEPTH } from "../kernel/paint.js";
 import { CONSTRAINT_NAMES, analyse, constraintsFor, dimensionText, isDimension, parseRef } from "../kernel/constraints.js";
 import { extentOf, liveBodies } from "../state/editor.js";
@@ -297,6 +297,7 @@ function SketchPanel() {
           {regions.regions.length > 0 && " Finish to pull the regions up into a solid."}
         </p>
         <Freedom f={f} />
+        <PlaneFields f={f} />
         <div className="grid grid-cols-2 gap-2">
           <SelectField label="Snap to grid" value={String(grid)} options={[["0", "Off"], ["0.1", "0.1 mm"], ["0.5", "0.5 mm"], ["1", "1 mm"], ["2", "2 mm"], ["5", "5 mm"], ["10", "10 mm"]]} onChange={(v) => editor.set({ grid: Number(v) })} />
           {tool === "polygon" && <NumberField label="Sides" unit="" digits={0} value={sides} min={3} max={64} onChange={(v) => editor.set({ polygonSides: Math.round(v) })} />}
@@ -324,17 +325,30 @@ function SketchPanel() {
   );
 }
 
+function PlaneFields({ f }) {
+  const editor = useEditor();
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <NumberField label="Offset" value={f.at?.offset ?? 0} step={1} onChange={(v) => editor.setSketchPlane(f.id, { offset: v })} />
+      <NumberField label="Tilt" unit="°" value={f.at?.tilt ?? 0} step={15} min={-89} max={89} onChange={(v) => editor.setSketchPlane(f.id, { tilt: v })} />
+    </div>
+  );
+}
+
 function SketchFeaturePanel({ f }) {
   const editor = useEditor();
   const doc = useEditorState((s) => s.doc);
-  const used = doc.features.some((g) => (g.type === "extrude" || g.type === "revolve") && g.sketch === f.id);
+  const used = sketchUsed(doc, f.id);
   return (
     <FeatureHeader f={f}>
-      <p className="text-xs text-ink/55">{f.entities?.length ?? 0} curves on {f.at?.base ? BASE_PLANES[f.at.base].name : "a face"}.</p>
+      <p className="text-xs text-ink/55">{f.entities?.length ?? 0} curves on {f.at?.base ? BASE_PLANES[f.at.base].name : "a face"}{f.at?.offset ? `, ${f.at.offset} mm off it` : ""}{f.at?.tilt ? `, tilted ${f.at.tilt}°` : ""}.</p>
+      <PlaneFields f={f} />
       <div className="flex flex-wrap gap-1.5">
         <Button small onClick={() => editor.editSketch(f.id)}><PenLine size={14} /> Edit sketch</Button>
         {!used && <Button small kind="primary" onClick={() => editor.startExtrude(f.id)}><ArrowUpFromLine size={14} /> Extrude</Button>}
         {!used && <Button small onClick={() => editor.startRevolve(f.id)}><Cone size={14} /> Revolve</Button>}
+        {!used && <Button small title="Blend this profile into another sketch's" onClick={() => editor.startLoft(f.id)}><Layers size={14} /> Loft</Button>}
+        {!used && <Button small title="Carry this profile along another sketch's lines" onClick={() => editor.startSweep(f.id)}><Route size={14} /> Sweep</Button>}
       </div>
     </FeatureHeader>
   );
@@ -412,6 +426,111 @@ function RevolvePanel({ f }) {
       />
       {mode !== "new" && <BodyPicker label={mode === "cut" ? "Cut from" : mode === "join" ? "Join to" : "Overlap with"} value={f.target} exclude={f.body ? [f.body] : []} onChange={(target) => set({ target })} />}
       <p className="text-xs text-ink/55">The sketch's shapes turn about the line, as on a lathe. A shape that crosses the line is cut off at it.</p>
+    </FeatureHeader>
+  );
+}
+
+// --- loft -------------------------------------------------------------------------
+
+function LoftPanel({ f }) {
+  const editor = useEditor();
+  const doc = useEditorState((s) => s.doc);
+  const bodies = useBodies();
+  const mode = f.mode ?? "new";
+  const sections = f.sections ?? [];
+  const set = (patch) => editor.setLoft(f.id, patch);
+  const sketches = doc.features.filter((g) => g.type === "sketch" && sketchRegions(g.entities ?? []).regions.length > 0);
+  const options = sketches.map((g) => [g.id, g.name]);
+  const spare = sketches.find((g) => !sections.some((x) => x.sketch === g.id));
+  const others = bodies.filter((b) => b.id !== f.body);
+  return (
+    <FeatureHeader f={f}>
+      <div className="space-y-1.5">
+        {sections.map((sec, i) => (
+          <div key={i} className="flex items-end gap-1.5">
+            <div className="flex-1">
+              <SelectField label={i === 0 ? "From" : i === sections.length - 1 ? "To" : "Through"} value={sec.sketch} options={options} onChange={(sketch) => set({ sections: sections.map((x, k) => (k === i ? { sketch } : x)) })} />
+            </div>
+            {sections.length > 2 && <Button title="Leave this profile out" onClick={() => set({ sections: sections.filter((_, k) => k !== i) })}><X size={15} /></Button>}
+          </div>
+        ))}
+        {spare && <Button small onClick={() => set({ sections: [...sections, { sketch: spare.id }] })}><Plus size={14} /> Another profile</Button>}
+      </div>
+      <Segmented
+        label="Makes"
+        value={mode}
+        onChange={(m) => set({ mode: m })}
+        options={[["new", "New part"], ["join", "Join", !others.length], ["cut", "Cut", !others.length], ["intersect", "Keep overlap", !others.length]]}
+      />
+      {mode !== "new" && <BodyPicker label={mode === "cut" ? "Cut from" : mode === "join" ? "Join to" : "Overlap with"} value={f.target} exclude={f.body ? [f.body] : []} onChange={(target) => set({ target })} />}
+      <p className="text-xs text-ink/55">Blends each sketch's largest closed shape into the next. Give a sketch an offset to set the profiles apart.</p>
+    </FeatureHeader>
+  );
+}
+
+function SweepPanel({ f }) {
+  const editor = useEditor();
+  const doc = useEditorState((s) => s.doc);
+  const bodies = useBodies();
+  const mode = f.mode ?? "new";
+  const set = (patch) => editor.setLoft(f.id, patch);
+  const sketches = doc.features.filter((g) => g.type === "sketch");
+  const closed = sketches.filter((g) => sketchRegions(g.entities ?? []).regions.length > 0);
+  const others = bodies.filter((b) => b.id !== f.body);
+  return (
+    <FeatureHeader f={f}>
+      <SelectField label="Profile" value={f.sketch} options={closed.map((g) => [g.id, g.name])} onChange={(sketch) => set({ sketch })} />
+      <SelectField label="Along" value={f.path} options={sketches.filter((g) => g.id !== f.sketch).map((g) => [g.id, g.name])} onChange={(path) => set({ path })} />
+      <Segmented
+        label="Makes"
+        value={mode}
+        onChange={(m) => set({ mode: m })}
+        options={[["new", "New part"], ["join", "Join", !others.length], ["cut", "Cut", !others.length], ["intersect", "Keep overlap", !others.length]]}
+      />
+      {mode !== "new" && <BodyPicker label={mode === "cut" ? "Cut from" : mode === "join" ? "Join to" : "Overlap with"} value={f.target} exclude={f.body ? [f.body] : []} onChange={(target) => set({ target })} />}
+      <p className="text-xs text-ink/55">The profile's largest closed shape follows the path's lines and arcs, joined end to end (or one closed curve, for a ring). Start the path where the profile sits.</p>
+    </FeatureHeader>
+  );
+}
+
+// --- shell ------------------------------------------------------------------------
+
+// What to call an open face in the list: which way it faces.
+function faceLabel(face) {
+  if (!face) return "A face";
+  const [x, y, z] = face.n;
+  if (z > 0.9) return "Top face";
+  if (z < -0.9) return "Bottom face";
+  if (Math.abs(z) < 0.1) return Math.abs(x) > Math.abs(y) ? (x > 0 ? "Right face" : "Left face") : y > 0 ? "Back face" : "Front face";
+  return face.planar ? "Sloped face" : "Curved face";
+}
+
+function ShellPanel({ f }) {
+  const editor = useEditor();
+  const bodies = useBodies();
+  const doc = useEditorState((s) => s.doc);
+  const b = bodies.find((x) => x.id === f.target);
+  const open = f.open ?? [];
+  const faceOf = (r) => b?.faces?.find((x) => x.feature === r.feature && x.key === r.key);
+  return (
+    <FeatureHeader f={f}>
+      <NumberField label="Walls" value={f.thickness ?? 2} step={0.2} min={0.2} onChange={(v) => editor.setShell(f.id, { thickness: Math.max(0.2, v || 2) })} />
+      <div className="space-y-1">
+        <p className="text-xs font-medium text-ink/70">Open faces</p>
+        {open.length ? (
+          <ul className="space-y-1">
+            {open.map((r) => (
+              <li key={`${r.feature}:${r.key}`} className="flex items-center justify-between rounded-md bg-ink/[0.04] px-2 py-1 text-xs">
+                <span>{faceLabel(faceOf(r))} <span className="text-ink/45">of {findFeature(doc, r.feature)?.name ?? "a feature"}</span></span>
+                <button type="button" title="Close this face" className="rounded p-0.5 text-ink/50 hover:bg-ink/10 hover:text-ink" onClick={() => editor.toggleShellFace(f.id, r)}><X size={13} /></button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-ink/55">None: the part is hollow inside, closed all round.</p>
+        )}
+      </div>
+      <p className="text-xs text-ink/55">Click a face of {doc.bodies[f.target]?.name ?? "the part"} to open it, or click its rim to close it again.</p>
     </FeatureHeader>
   );
 }
@@ -679,6 +798,12 @@ function FeaturePanel({ id, live }) {
       return <RevolvePanel f={f} />;
     case "pattern":
       return <PatternPanel f={f} />;
+    case "shell":
+      return <ShellPanel f={f} />;
+    case "loft":
+      return <LoftPanel f={f} />;
+    case "sweep":
+      return <SweepPanel f={f} />;
     case "preset":
       return <PresetPanel f={f} />;
     case "box":
@@ -789,6 +914,7 @@ function BodyPanel({ id, face }) {
           <Button small onClick={() => editor.copyBody(id)}><Copy size={14} /> Copy</Button>
           <Button small onClick={() => editor.patternBody(id, "linear")}><Grid2x2 size={14} /> Pattern</Button>
           <Button small onClick={() => editor.patternBody(id, "mirror")}><FlipHorizontal2 size={14} /> Mirror</Button>
+          <Button small title="Hollow it out, open on the face picked (or its top)" onClick={() => editor.shellBody(id, face)}><PackageOpen size={14} /> Shell</Button>
           <Button small onClick={() => editor.toggleHidden(id)}>{hidden[id] ? <Eye size={14} /> : <EyeOff size={14} />} {hidden[id] ? "Show" : "Hide"}</Button>
           <Button small kind="danger" onClick={() => editor.removeBody(id)}><Trash2 size={14} /> Delete</Button>
         </div>

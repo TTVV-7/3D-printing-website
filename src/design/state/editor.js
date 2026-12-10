@@ -5,7 +5,7 @@
 
 import {
   addConstraints, addEntities, addFeature, colourAllowed, paintAllowed, paintFace as paintFaceIn, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBodies, madeBody, modeOf, newFeatureName, partBodies, readDoc,
-  removeConstraints, removeEntities, removeFeature, renameFeature, setBody, summary, takeId, updateEntity, updateFeature, withBody, withParts, BED, DEFAULT_COLOUR, MAX_COLOURS,
+  removeConstraints, removeEntities, removeFeature, renameFeature, setBody, summary, takeId, updateEntity, updateFeature, withBody, withParts, sketchUsed, BED, DEFAULT_COLOUR, MAX_COLOURS,
 } from "../model/doc.js";
 import { TEMPLATES, addTemplate } from "../model/templates.js";
 import { PRESETS, presetMode, presetParams } from "../kernel/presets.js";
@@ -437,7 +437,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
       commit(removeFeature(get().doc, f.id));
       return;
     }
-    const used = get().doc.features.some((g) => (g.type === "extrude" || g.type === "revolve") && g.sketch === f.id);
+    const used = sketchUsed(get().doc, f.id);
     if (extrude && session.fresh && !used) {
       // Its regions come with the next build; wait for it.
       const check = () => {
@@ -692,6 +692,64 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     commit(updateFeature(doc, id, next), { merge: `feature:${id}:${Object.keys(patch).join(",")}` });
   }
 
+  // Move a sketch's plane off its base or face: offset along the normal (mm), tilt about the sketch's X (°).
+  function setSketchPlane(id, patch) {
+    const f = findFeature(get().doc, id);
+    if (!f || f.type !== "sketch") return;
+    const at = { ...(f.at ?? {}) };
+    for (const k of ["offset", "tilt"]) {
+      if (!(k in patch)) continue;
+      const v = Number(patch[k]) || 0;
+      if (v) at[k] = k === "tilt" ? Math.max(-89, Math.min(89, v)) : v;
+      else delete at[k];
+    }
+    commit(updateFeature(get().doc, id, { ...f, at }), { merge: `feature:${id}:plane:${Object.keys(patch).join(",")}` });
+  }
+
+  // A loft from this sketch's profile to the next loose sketch's (or the one before).
+  function startLoft(sketchId) {
+    const doc = get().doc;
+    const closed = (g) => g.type === "sketch" && sketchRegions(g.entities ?? []).regions.length > 0;
+    const sketches = doc.features.filter(closed);
+    const at = sketches.findIndex((g) => g.id === sketchId);
+    if (at < 0) return toast("Draw a closed shape in the sketch first.");
+    const free = (g) => g.id !== sketchId && !sketchUsed(doc, g.id);
+    const other = sketches.slice(at + 1).find(free) ?? [...sketches.slice(0, at)].reverse().find(free);
+    if (!other) return toast("Sketch a second profile on another plane (give it an offset), then Loft between them.");
+    const order = doc.features.indexOf(other) > doc.features.indexOf(sketches[at]) ? [sketchId, other.id] : [other.id, sketchId];
+    const [next, f] = addFeature(doc, { type: "loft", sections: order.map((sketch) => ({ sketch })), mode: "new" });
+    commit(next);
+    set({ extrude: null, selection: { kind: "feature", id: f.id }, tool: "select" });
+    track("Design loft");
+  }
+
+  // This sketch's shape swept along another sketch's lines and arcs.
+  function startSweep(sketchId) {
+    const doc = get().doc;
+    const sk = findFeature(doc, sketchId);
+    if (!sk || !sketchRegions(sk.entities ?? []).regions.length) return toast("Draw a closed shape in the sketch first: that's what gets swept.");
+    const others = doc.features.filter((g) => g.type === "sketch" && g.id !== sketchId && !sketchUsed(doc, g.id) && (g.entities ?? []).length);
+    // A sketch of open lines or arcs first: that's a path.
+    const path = others.find((g) => sketchRegions(g.entities).open?.length) ?? others[0];
+    if (!path) return toast("Draw the path in another sketch (lines and arcs joined end to end), then Sweep.");
+    const [next, f] = addFeature(doc, { type: "sweep", sketch: sketchId, path: path.id, mode: "new" });
+    commit(next);
+    set({ extrude: null, selection: { kind: "feature", id: f.id }, tool: "select" });
+    track("Design sweep");
+  }
+
+  // A loft's or a sweep's settings.
+  function setLoft(id, patch) {
+    const s = get();
+    const f = findFeature(s.doc, id);
+    if (!f || (f.type !== "loft" && f.type !== "sweep")) return;
+    let next = { ...f, ...patch };
+    let doc = s.doc;
+    if (next.mode === "new") [doc, next] = withBody(doc, next);
+    if (next.mode !== "new" && !next.target) next.target = liveBodies(s.built).find((b) => b.id !== f.body)?.id ?? null;
+    commit(updateFeature(doc, id, next), { merge: `feature:${id}:${Object.keys(patch).join(",")}` });
+  }
+
   // --- presets and shapes -----------------------------------------------------------
 
   function beginPlace(placing) {
@@ -883,6 +941,41 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     commit(doc);
     set({ selection: { kind: "feature", id: f.id }, tool: "select" });
     track("Design pattern", { kind });
+  }
+
+  // Hollow a part to walls, open on one face: the face picked, else its top.
+  function shellBody(bodyId, face = null) {
+    const s = get();
+    const b = s.built?.bodies.find((x) => x.id === bodyId);
+    if (!b || b.empty) return toast("That part has nothing to hollow yet.");
+    const { min, max } = b.bbox;
+    const span = Math.min(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+    const thickness = Math.max(0.4, Math.min(2, Math.round((span / 5) * 10) / 10));
+    let open = face?.feature && face.planar ? face : null;
+    if (!open) {
+      const tops = (b.faces ?? []).filter((x) => x.feature && x.planar && x.n[2] > 0.99);
+      open = tops.sort((p, q) => q.centroid[2] - p.centroid[2] || q.area - p.area)[0] ?? null;
+    }
+    const [doc, f] = addFeature(s.doc, { type: "shell", target: bodyId, thickness, open: open ? [{ feature: open.feature, key: open.key }] : [] });
+    commit(doc);
+    set({ selection: { kind: "feature", id: f.id }, tool: "select" });
+    track("Design shell");
+  }
+
+  function setShell(id, patch) {
+    const f = findFeature(get().doc, id);
+    if (!f || f.type !== "shell") return;
+    commit(updateFeature(get().doc, id, { ...f, ...patch }), { merge: `feature:${id}:${Object.keys(patch).join(",")}` });
+  }
+
+  // A face of the shelled part clicked: open it, or close it again.
+  function toggleShellFace(id, ref) {
+    const f = findFeature(get().doc, id);
+    if (!f || f.type !== "shell" || !ref?.feature) return;
+    const open = f.open ?? [];
+    const has = open.some((r) => r.feature === ref.feature && r.key === ref.key);
+    const next = has ? open.filter((r) => !(r.feature === ref.feature && r.key === ref.key)) : [...open, { feature: ref.feature, key: ref.key }];
+    commit(updateFeature(get().doc, id, { ...f, open: next }));
   }
 
   function setPattern(id, patch) {
@@ -1163,8 +1256,15 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     startExtrude,
     startRevolve,
     setRevolve,
+    setSketchPlane,
+    startLoft,
+    startSweep,
+    setLoft,
     patternBody,
     setPattern,
+    shellBody,
+    setShell,
+    toggleShellFace,
     setExtrude,
     toggleRegion,
     finishExtrude,
