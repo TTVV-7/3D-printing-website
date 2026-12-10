@@ -11,7 +11,7 @@
 // stand on them: a sketch or a preset put on a face follows it when the face
 // moves (an extrude made taller lifts what's on its top).
 
-import { BASE_PLANES, frameFrom, frameMatrix, frameOnPlane } from "./frame.js";
+import { BASE_PLANES, frameFrom, frameMatrix, frameOnPlane, shiftFrame } from "./frame.js";
 import { pickRegions, sketchRegions, entityPolyline } from "./sketch.js";
 import { PRESETS, presetMode, presetParams } from "./presets.js";
 import { box, cylinder, faceGeometry, labelled, relabelled, sphere } from "./solids.js";
@@ -45,11 +45,11 @@ function hash(str, seed = 0) {
 function placement(at, state, find) {
   const base = at?.base && BASE_PLANES[at.base];
   const saved = base ? { ...base, o: at.o ?? base.o } : frameFrom(at?.o ?? [0, 0, 0], at?.n ?? [0, 0, 1], at?.x ?? null);
-  if (!at?.ref) return { frame: saved, warning: null };
+  if (!at?.ref) return { frame: shiftFrame(saved, at), warning: null };
   const face = find(at.ref);
-  if (!face) return { frame: saved, warning: "The face it was on is gone, so it stays where it was." };
-  if (!face.planar) return { frame: saved, warning: "The face it was on is no longer flat, so it stays where it was." };
-  return { frame: frameOnPlane(saved, face), warning: null };
+  if (!face) return { frame: shiftFrame(saved, at), warning: "The face it was on is gone, so it stays where it was." };
+  if (!face.planar) return { frame: shiftFrame(saved, at), warning: "The face it was on is no longer flat, so it stays where it was." };
+  return { frame: shiftFrame(frameOnPlane(saved, face), at), warning: null };
 }
 
 // A grid of a sketch's segments, for finding which curve a point lies on.

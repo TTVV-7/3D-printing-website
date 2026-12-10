@@ -297,6 +297,7 @@ function SketchPanel() {
           {regions.regions.length > 0 && " Finish to pull the regions up into a solid."}
         </p>
         <Freedom f={f} />
+        <PlaneFields f={f} />
         <div className="grid grid-cols-2 gap-2">
           <SelectField label="Snap to grid" value={String(grid)} options={[["0", "Off"], ["0.1", "0.1 mm"], ["0.5", "0.5 mm"], ["1", "1 mm"], ["2", "2 mm"], ["5", "5 mm"], ["10", "10 mm"]]} onChange={(v) => editor.set({ grid: Number(v) })} />
           {tool === "polygon" && <NumberField label="Sides" unit="" digits={0} value={sides} min={3} max={64} onChange={(v) => editor.set({ polygonSides: Math.round(v) })} />}
@@ -324,13 +325,24 @@ function SketchPanel() {
   );
 }
 
+function PlaneFields({ f }) {
+  const editor = useEditor();
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <NumberField label="Offset" value={f.at?.offset ?? 0} step={1} onChange={(v) => editor.setSketchPlane(f.id, { offset: v })} />
+      <NumberField label="Tilt" unit="°" value={f.at?.tilt ?? 0} step={15} min={-89} max={89} onChange={(v) => editor.setSketchPlane(f.id, { tilt: v })} />
+    </div>
+  );
+}
+
 function SketchFeaturePanel({ f }) {
   const editor = useEditor();
   const doc = useEditorState((s) => s.doc);
   const used = doc.features.some((g) => (g.type === "extrude" || g.type === "revolve") && g.sketch === f.id);
   return (
     <FeatureHeader f={f}>
-      <p className="text-xs text-ink/55">{f.entities?.length ?? 0} curves on {f.at?.base ? BASE_PLANES[f.at.base].name : "a face"}.</p>
+      <p className="text-xs text-ink/55">{f.entities?.length ?? 0} curves on {f.at?.base ? BASE_PLANES[f.at.base].name : "a face"}{f.at?.offset ? `, ${f.at.offset} mm off it` : ""}{f.at?.tilt ? `, tilted ${f.at.tilt}°` : ""}.</p>
+      <PlaneFields f={f} />
       <div className="flex flex-wrap gap-1.5">
         <Button small onClick={() => editor.editSketch(f.id)}><PenLine size={14} /> Edit sketch</Button>
         {!used && <Button small kind="primary" onClick={() => editor.startExtrude(f.id)}><ArrowUpFromLine size={14} /> Extrude</Button>}

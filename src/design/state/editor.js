@@ -692,6 +692,20 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     commit(updateFeature(doc, id, next), { merge: `feature:${id}:${Object.keys(patch).join(",")}` });
   }
 
+  // Move a sketch's plane off its base or face: offset along the normal (mm), tilt about the sketch's X (°).
+  function setSketchPlane(id, patch) {
+    const f = findFeature(get().doc, id);
+    if (!f || f.type !== "sketch") return;
+    const at = { ...(f.at ?? {}) };
+    for (const k of ["offset", "tilt"]) {
+      if (!(k in patch)) continue;
+      const v = Number(patch[k]) || 0;
+      if (v) at[k] = k === "tilt" ? Math.max(-89, Math.min(89, v)) : v;
+      else delete at[k];
+    }
+    commit(updateFeature(get().doc, id, { ...f, at }), { merge: `feature:${id}:plane:${Object.keys(patch).join(",")}` });
+  }
+
   // --- presets and shapes -----------------------------------------------------------
 
   function beginPlace(placing) {
@@ -1163,6 +1177,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     startExtrude,
     startRevolve,
     setRevolve,
+    setSketchPlane,
     patternBody,
     setPattern,
     setExtrude,
