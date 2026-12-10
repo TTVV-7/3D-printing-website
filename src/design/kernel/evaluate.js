@@ -19,6 +19,8 @@ import { DEG } from "./vec.js";
 import { cornerSolids, edgeSolid, labelEdge } from "./edges.js";
 import { paintLayers } from "./paint.js";
 import { readAsset } from "../model/assets.js";
+import { revolveRegions } from "./revolve.js";
+import { patternCopies } from "./pattern.js";
 
 // A face id is the feature's place in the history and a count: room for
 // 65535 faces a feature.
@@ -293,6 +295,36 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
           return sideIds.get(key);
         });
         apply(state, f, placed(solid, sk.frame), f.mode ?? "new");
+        return;
+      }
+      case "revolve": {
+        const sk = state.sketches.get(f.sketch);
+        if (!sk) throw new Error("Its sketch is gone.");
+        const { regions, missing } = pickRegions(sk.found, f.regions);
+        if (!regions.length) throw new Error("The sketch has no closed shape to turn.");
+        if (missing.length) state.issues.push({ feature: f.id, level: "warning", message: "Some regions it used are gone; it uses the rest." });
+        const entities = features.find((g) => g.id === f.sketch)?.entities ?? [];
+        const sideOf = segmentIndex(entities);
+        const ids = new Map();
+        const label = (kind, key) => {
+          const k = kind === "side" ? `side:${key}` : kind;
+          if (!ids.has(k)) ids.set(k, ctx.id(k));
+          return ids.get(k);
+        };
+        const { solid, warning } = revolveRegions(wasm, labelled, { regions, entities, axis: f.axis, angle: f.angle, sideOf, label });
+        if (warning) state.issues.push({ feature: f.id, level: "warning", message: warning });
+        apply(state, f, placed(solid, sk.frame), f.mode ?? "new");
+        return;
+      }
+      case "pattern": {
+        // Copies of a part (in a row, round an axis, or mirrored), joined into it.
+        const target = state.bodies.get(f.target);
+        if (!target) throw new Error("The part it copies is gone.");
+        const copies = patternCopies(f).map((make) => make(target));
+        if (!copies.length) return;
+        const out = wasm.Manifold.union([target, ...copies]);
+        for (const c of copies) c.delete();
+        state.bodies.set(f.target, out);
         return;
       }
       case "box":

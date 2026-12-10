@@ -14,6 +14,8 @@ import { designBytes, fileSlug, readDesignBytes, to3mf, toStl } from "../export/
 import { createStore } from "./store.js";
 import { designPrice, priceText } from "./price.js";
 import { importFile } from "./importer.js";
+import { defaultAxis } from "../kernel/revolve.js";
+import { pickRegions, sketchRegions } from "../kernel/sketch.js";
 import { CONSTRAINT_NAMES, inferConstraints, isDimension, rankOf, solve } from "../kernel/constraints.js";
 
 const SAVE_KEY = "printyours.design.v1";
@@ -435,7 +437,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
       commit(removeFeature(get().doc, f.id));
       return;
     }
-    const used = get().doc.features.some((g) => g.type === "extrude" && g.sketch === f.id);
+    const used = get().doc.features.some((g) => (g.type === "extrude" || g.type === "revolve") && g.sketch === f.id);
     if (extrude && session.fresh && !used) {
       // Its regions come with the next build; wait for it.
       const check = () => {
@@ -657,6 +659,39 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     commit(removeFeature(get().doc, id));
   }
 
+  // --- revolve ---------------------------------------------------------------------
+
+  // Turns a sketch's shapes about an axis: a line they stand beside if there
+  // is one, else a sketch axis they don't cross. On a part's face, it joins
+  // that part, as an extrude does.
+  function startRevolve(sketchId, regions = null) {
+    const s = get();
+    if (s.sketch) finishSketch({ extrude: false });
+    const sk = findFeature(get().doc, sketchId);
+    if (!sk) return;
+    const found = sketchRegions(sk.entities ?? []);
+    const picked = pickRegions(found, regions).regions;
+    if (!picked.length) return toast("Draw a closed shape in the sketch first, then turn it with Revolve.");
+    const axis = defaultAxis(sk.entities, picked);
+    if (!axis) return toast("Draw a line beside the shape to turn it about, then Revolve.");
+    const onBody = bodyOfRef(get().built, sk.at?.ref);
+    const [doc, f] = addFeature(get().doc, { type: "revolve", sketch: sketchId, regions, axis, angle: 360, mode: onBody ? "join" : "new", target: onBody ?? null });
+    commit(doc);
+    set({ extrude: null, selection: { kind: "feature", id: f.id }, tool: "select" });
+    track("Design revolve");
+  }
+
+  function setRevolve(id, patch) {
+    const s = get();
+    let f = findFeature(s.doc, id);
+    if (!f || f.type !== "revolve") return;
+    let next = { ...f, ...patch };
+    let doc = s.doc;
+    if (next.mode === "new") [doc, next] = withBody(doc, next);
+    if (next.mode !== "new" && !next.target) next.target = liveBodies(s.built).find((b) => b.id !== f.body)?.id ?? null;
+    commit(updateFeature(doc, id, next), { merge: `feature:${id}:${Object.keys(patch).join(",")}` });
+  }
+
   // --- presets and shapes -----------------------------------------------------------
 
   function beginPlace(placing) {
@@ -832,6 +867,47 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     const [doc, f] = addFeature(s.doc, { type: "transform", body: bodyId, move: [Math.round(width + 5), 0, 0], rotate: [0, 0, 0], copy: true });
     commit(doc);
     select({ kind: "body", id: f.copy });
+  }
+
+  // Copies of a part joined into it: a row, a circle round an axis, or a
+  // mirror image. Starts from sizes that fit the part; the panel changes them.
+  function patternBody(bodyId, kind = "linear") {
+    const s = get();
+    const b = s.built?.bodies.find((x) => x.id === bodyId);
+    if (!b || b.empty) return toast("That part has nothing to copy yet.");
+    const { min, max } = b.bbox;
+    const round = (v) => Math.round(v * 100) / 100;
+    const base = { type: "pattern", target: bodyId, kind, axis: kind === "circular" ? "z" : "x", count: kind === "circular" ? 6 : 3 };
+    const extra = kind === "mirror" ? { at: round(max[0]) } : kind === "circular" ? { angle: 360, centre: [0, 0, round(min[2])] } : { spacing: round(max[0] - min[0] + 5) };
+    const [doc, f] = addFeature(s.doc, { ...base, ...extra });
+    commit(doc);
+    set({ selection: { kind: "feature", id: f.id }, tool: "select" });
+    track("Design pattern", { kind });
+  }
+
+  function setPattern(id, patch) {
+    const s = get();
+    const f = findFeature(s.doc, id);
+    if (!f || f.type !== "pattern") return;
+    let next = { ...f, ...patch };
+    // Round an axis means round the bed's upright axis, unless told otherwise.
+    if (patch.kind === "circular" && f.kind !== "circular" && !patch.axis) next.axis = "z";
+    // A kind it hasn't had yet gets the sizes it needs, from the part.
+    const b = s.built?.bodies.find((x) => x.id === f.target);
+    if (b && !b.empty) {
+      const { min, max } = b.bbox;
+      const k = { x: 0, y: 1, z: 2 }[next.axis] ?? 0;
+      const round = (v) => Math.round(v * 100) / 100;
+      if (next.kind === "linear" && next.spacing === undefined) next.spacing = round(max[k] - min[k] + 5);
+      if (next.kind === "circular" && !next.centre) next = { ...next, centre: [0, 0, round(min[2])], angle: next.angle ?? 360 };
+      if (next.kind === "mirror" && next.at === undefined) next.at = round(max[k]);
+      if (next.kind === "mirror" && patch.axis && patch.at === undefined) next.at = round(max[k]);
+    }
+    // "Pattern 2" becomes "Mirror 1" and back, unless it was named by hand.
+    if (patch.kind && (patch.kind === "mirror") !== (f.kind === "mirror") && /^(Pattern|Mirror) \d+$/.test(f.name ?? "")) {
+      next.name = newFeatureName({ ...s.doc, features: s.doc.features.filter((g) => g.id !== id) }, next);
+    }
+    commit(updateFeature(s.doc, id, next), { merge: `feature:${id}:${Object.keys(patch).join(",")}` });
   }
 
   // A move worked out from where a body is (its box), made once the bodies
@@ -1085,6 +1161,10 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     removeConstraint,
     deleteEntities,
     startExtrude,
+    startRevolve,
+    setRevolve,
+    patternBody,
+    setPattern,
     setExtrude,
     toggleRegion,
     finishExtrude,
