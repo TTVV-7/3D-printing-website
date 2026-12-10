@@ -2,7 +2,7 @@
 
 import {
   ArrowUpFromLine, Bolt, Box, CircleDashed, CircleDot, Combine, Copy, Cylinder, Disc, Globe, Hexagon, KeyRound, Magnet, Move3d, Nut,
-  Package, PackageOpen, PawPrint, PenLine, Radius, SprayCan, Tag, Trash2, Type,
+  LayoutGrid, Package, PackageOpen, PawPrint, PenLine, Radius, SprayCan, Tag, Trash2, Type,
 } from "lucide-react";
 
 export const TEMPLATE_ICONS = {
@@ -25,6 +25,7 @@ export const PRESET_ICONS = {
   magnet: Magnet,
   jar: Package,
   cap: PackageOpen,
+  gridfinity: LayoutGrid,
 };
 
 export function featureIcon(f) {
