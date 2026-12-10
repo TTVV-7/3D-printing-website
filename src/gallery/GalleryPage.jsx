@@ -56,9 +56,12 @@ function List({ start }) {
           <p className="eyebrow text-flame">Gallery</p>
           <h1 className="mt-3 text-4xl font-bold sm:text-5xl">Made in the editor.</h1>
           <p className="mt-3 max-w-2xl text-white/70">Parts and gifts people designed on this site and chose to share. Open any one in the editor to change it and make it yours, or have it printed in Vancouver.</p>
-          <a href="/design/" className="btn-primary mt-6 inline-flex h-11 px-5">
-            <PenTool size={16} /> Design your own
-          </a>
+          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+            <a href="/design/" className="btn-primary inline-flex h-11 px-5">
+              <PenTool size={16} /> Design your own
+            </a>
+            <p className="text-sm text-white/60">Made something in the editor? Post it here with File › Post to the gallery. It's free.</p>
+          </div>
         </div>
       </section>
       <section className="min-h-[50vh] bg-paper py-10 sm:py-14">
