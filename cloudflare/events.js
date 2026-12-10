@@ -32,6 +32,14 @@ export const EVENTS = [
   "Get this printed",
   "Video played",
   "Subscribe clicked",
+  // The part editor at /design (src/design): the steps that show how far
+  // people get with it, not every click.
+  "Design sketch started",
+  "Design preset placed",
+  "Design template",
+  "Design import",
+  "Design exported",
+  "Design quote opened",
 ];
 const clip = (v, n) => (typeof v === "string" ? v.slice(0, n) : null);
 const ID = /^[\w-]{8,40}$/;
