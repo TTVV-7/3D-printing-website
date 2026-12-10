@@ -4,8 +4,8 @@
 // kernel worker rebuilds the bodies whenever the design changes.
 
 import {
-  addConstraints, addEntities, addFeature, colourAllowed, paintAllowed, paintFace as paintFaceIn, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBodies, madeBody, modeOf, newFeatureName, partBodies, readDoc,
-  removeConstraints, removeEntities, removeFeature, renameFeature, setBody, summary, takeId, updateEntity, updateFeature, withBody, withParts, BED, DEFAULT_COLOUR, MAX_COLOURS,
+  addConstraints, addEntities, addFeature, colourAllowed, coloursOf, paintAllowed, paintFace as paintFaceIn, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBodies, madeBody, modeOf, newFeatureName, partBodies, readDoc,
+  removeConstraints, removeEntities, removeFeature, renameFeature, setBands, setBody, summary, takeId, updateEntity, updateFeature, withBody, withParts, BED, DEFAULT_COLOUR, MAX_COLOURS,
 } from "../model/doc.js";
 import { TEMPLATES, addTemplate } from "../model/templates.js";
 import { PRESETS, presetMode, presetParams } from "../kernel/presets.js";
@@ -801,6 +801,63 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     commit(setBody(s.doc, bodyId, { colour: key }));
   }
 
+  // --- colour by layer ---------------------------------------------------------
+  // A body prints in its own colour from the bottom, then each band's colour
+  // from its height up (mm above the body's lowest point).
+
+  function bodyHeight(bodyId) {
+    const b = liveBodies(get().built).find((x) => x.id === bodyId);
+    return b ? b.bbox.max[2] - b.bbox.min[2] : 0;
+  }
+
+  function addBand(bodyId) {
+    const s = get();
+    const info = s.doc.bodies[bodyId];
+    const height = bodyHeight(bodyId);
+    if (!info || height <= 0) return;
+    const bands = info.bands ?? [];
+    if (bands.length >= MAX_COLOURS - 1) return toast(`A part can change colour ${MAX_COLOURS - 1} times at most (four colours in all).`);
+    // Halfway up the top band, rounded to a millimetre.
+    const from = bands.length ? bands[bands.length - 1].at : 0;
+    const at = Math.max(0.2, Math.round(((from + height) / 2) * 10) / 10);
+    if (at >= height) return toast("There's no room left above the last colour change.");
+    // A colour this part doesn't use yet, one already in the design first.
+    const live = liveBodies(s.built).map((b) => b.id);
+    const own = new Set(coloursOf(info));
+    const inDesign = new Set(live.flatMap((b) => coloursOf(s.doc.bodies[b])));
+    const order = [...filaments.filter((f) => inDesign.has(f.key)), ...filaments.filter((f) => !inDesign.has(f.key))];
+    const pick = order.find((f) => !own.has(f.key) && colourAllowed(s.doc, bodyId, f.key, live.includes(bodyId) ? live : [...live, bodyId], bands.length));
+    if (!pick) return toast(`A print can use ${MAX_COLOURS} colours at most. Use fewer colours on other parts first.`);
+    commit(setBands(s.doc, bodyId, [...bands, { at, colour: pick.key }]));
+    track("Design colour by layer", { bands: bands.length + 1 });
+  }
+
+  function setBand(bodyId, index, patch) {
+    const s = get();
+    const info = s.doc.bodies[bodyId];
+    const bands = info?.bands ?? [];
+    if (!bands[index]) return;
+    if (patch.colour) {
+      const live = liveBodies(s.built).map((b) => b.id);
+      if (!colourAllowed(s.doc, bodyId, patch.colour, live.includes(bodyId) ? live : [...live, bodyId], index)) {
+        return toast(`A print can use ${MAX_COLOURS} colours at most (the printer holds four spools). Use a colour already in the design, or change another part first.`);
+      }
+    }
+    if (patch.at !== undefined) {
+      const height = bodyHeight(bodyId);
+      const at = Number(patch.at);
+      if (!Number.isFinite(at) || at <= 0 || (height > 0 && at >= height)) return toast(`Pick a height between 0 and ${Math.round(height * 10) / 10} mm.`);
+    }
+    const next = bands.map((b, i) => (i === index ? { ...b, ...patch, at: patch.at !== undefined ? Number(patch.at) : b.at } : b));
+    commit(setBands(s.doc, bodyId, next), patch.at !== undefined ? { merge: `band:${bodyId}:${index}` } : undefined);
+  }
+
+  function removeBand(bodyId, index) {
+    const s = get();
+    const bands = s.doc.bodies[bodyId]?.bands ?? [];
+    commit(setBands(s.doc, bodyId, bands.filter((_, i) => i !== index)));
+  }
+
   // A flat face in a colour of its own (key), or back to the part's (null).
   function paintFace(bodyId, face, key) {
     const s = get();
@@ -1055,14 +1112,20 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
   }
 
   // The meshes and colours to send or save: [{ mesh, name, colour }].
-  async function parts() {
+  // `split`: a part coloured by layer comes as one slab per colour (a 3MF).
+  async function parts({ split = false } = {}) {
     const doc = get().doc;
-    const { bodies, issues } = await kernel.meshes(doc);
+    const { bodies, issues } = await kernel.meshes(doc, { split });
+    const nameOf = (mesh) => {
+      const name = doc.bodies[mesh.id]?.name ?? mesh.id;
+      return mesh.band === undefined ? name : `${name} layer ${mesh.band + 1}`;
+    };
     return {
       parts: bodies.map((mesh) => {
         const body = doc.bodies[mesh.body ?? mesh.id];
         const name = body?.name ?? mesh.id;
-        return mesh.body ? { mesh, name: `${name} paint`, colour: filament(mesh.colour) } : { mesh, name, colour: filament(body?.colour) };
+        if (mesh.body) return { mesh, name: `${name} paint`, colour: filament(mesh.colour) };
+        return { mesh, name: nameOf(mesh), colour: filament(mesh.colour ?? body?.colour) };
       }),
       issues,
     };
@@ -1086,7 +1149,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
       if (format === "json") {
         download(designBytes(doc), `${slug}.json`, "application/json");
       } else {
-        const { parts: list } = await parts();
+        const { parts: list } = await parts({ split: format === "3mf" });
         if (!list.length) return toast("There's nothing to save yet: make a part first.");
         if (format === "stl") download(toStl(list.map((p) => p.mesh), doc.name), `${slug}.stl`, "model/stl");
         else download(to3mf(list, doc), `${slug}.3mf`, "model/3mf");
@@ -1104,7 +1167,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     if (s.sketch) finishSketch({ extrude: false });
     set({ quote: { status: "making" } });
     try {
-      const { parts: list, issues } = await parts();
+      const { parts: list, issues } = await parts({ split: true });
       if (!list.length) {
         set({ quote: null });
         return toast("Make a part first, then get a quote for it.");
@@ -1177,6 +1240,9 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     changeFeature,
     changeParams,
     setColour,
+    addBand,
+    setBand,
+    removeBand,
     paintFace,
     importModel,
     renameBody,

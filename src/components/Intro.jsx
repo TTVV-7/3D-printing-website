@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, Sparkles } from "lucide-react";
 import { clsx } from "clsx";
+import { FreeTag } from "./Header.jsx";
 
 const POINTS = ["Free quote in 1 business day", "Local pickup in Vancouver", "No model? I can design it"];
 
@@ -62,7 +63,7 @@ export function Intro() {
             Get a free quote <ArrowRight size={18} />
           </a>
           <a href="/design/" className="btn-outline-light">
-            <Sparkles size={18} className="text-flame" /> Design your own
+            <Sparkles size={18} className="text-flame" /> Design your own <FreeTag />
           </a>
         </div>
 

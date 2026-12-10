@@ -2,7 +2,7 @@
 // page's thread so the view keeps turning while a thread or a boolean builds.
 // client.js talks to it:
 //   { type: 'build', seq, doc, upTo }  ->  { type: 'built', seq, result }
-//   { type: 'export', seq, doc }       ->  { type: 'exported', seq, bodies }
+//   { type: 'export', seq, doc, split }       ->  { type: 'exported', seq, bodies }
 // and it says { type: 'ready' } once the wasm is up, or { type: 'fatal' }.
 // Lettering's typefaces are fetched the first time a design uses them.
 
@@ -51,7 +51,7 @@ self.onmessage = async (event) => {
       self.postMessage({ type: "built", seq: msg.seq, result }, transfer);
     } else if (msg.type === "export") {
       const state = evaluator.build(msg.doc);
-      const bodies = meshesOf(state, { doc: msg.doc, faceInfo: evaluator.faceInfo, wasm: evaluator.wasm });
+      const bodies = meshesOf(state, { doc: msg.doc, faceInfo: evaluator.faceInfo, wasm: evaluator.wasm, split: !!msg.split });
       const transfer = bodies.flatMap((b) => [b.vertices.buffer, b.triangles.buffer]);
       self.postMessage({ type: "exported", seq: msg.seq, bodies, issues: state.issues }, transfer);
     }

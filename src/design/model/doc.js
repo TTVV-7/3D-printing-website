@@ -6,7 +6,9 @@
 //     format: "printyours-design", version: 1,
 //     name, clearance (mm a side for holes, nuts and pockets),
 //     features: [ ... ]   in order (kernel/evaluate.js says what each does)
-//     bodies: { b1: { name, colour, paint? } }   colour: a filament key (site.config.js);
+//     bodies: { b1: { name, colour, bands?, paint? } }   colour: a filament key (site.config.js);
+//       bands: [{ at, colour }]  colour by layer: from `at` mm above the
+//       body's lowest point up, it prints in that colour (sorted by at)
 //       paint: [{ feature, key, colour }] flat faces in a colour of their own
 //     seq: { f, b, e }    the last ids handed out
 //   }
@@ -217,17 +219,45 @@ export function coloursUsed(doc, live = Object.keys(doc.bodies)) {
   return [...new Set(live.flatMap((b) => coloursOf(doc.bodies[b])))];
 }
 
-// A body's colours: its own and its painted faces'.
-export function coloursOf(body, { skipBody = false, skipFace = null } = {}) {
+// A body's colours: its own, its layer bands' and its painted faces'.
+// `skipBand`: leave out that band (an index).
+export function coloursOf(body, { skipBody = false, skipFace = null, skipBand = null } = {}) {
   const out = skipBody ? [] : [body?.colour ?? DEFAULT_COLOUR];
+  (body?.bands ?? []).forEach((b, i) => {
+    if (i !== skipBand) out.push(b.colour);
+  });
   for (const p of body?.paint ?? []) if (!(skipFace && p.feature === skipFace.feature && p.key === skipFace.key)) out.push(p.colour);
   return out;
 }
+export const bodyColours = (body) => coloursOf(body);
 
-// Can body `bodyId` take colour `key` without going past the AMS's four?
-export function colourAllowed(doc, bodyId, key, live = Object.keys(doc.bodies)) {
-  const others = new Set(live.flatMap((b) => coloursOf(doc.bodies[b], { skipBody: b === bodyId })));
+// Can body `bodyId` take colour `key` without going past the printer's four?
+// `band`: which of its layer bands gets it (left out: the body's own colour;
+// one past the last: a new band).
+export function colourAllowed(doc, bodyId, key, live = Object.keys(doc.bodies), band = null) {
+  const skip = band === null ? { skipBody: true } : { skipBand: band };
+  const others = new Set(live.flatMap((b) => coloursOf(doc.bodies[b], b === bodyId ? skip : {})));
   return others.has(key) || others.size < MAX_COLOURS;
+}
+
+// A body's layer bands, tidied: numbers above 0, sorted, one per height,
+// at most three (four colours in all).
+export function cleanBands(bands) {
+  if (!Array.isArray(bands)) return [];
+  const out = [];
+  for (const b of [...bands].filter((b) => b && Number.isFinite(b.at) && b.at > 0 && typeof b.colour === "string").sort((x, y) => x.at - y.at)) {
+    const at = Math.round(b.at * 100) / 100;
+    if (out.length && Math.abs(out[out.length - 1].at - at) < 0.01) continue;
+    out.push({ at, colour: b.colour });
+  }
+  return out.slice(0, MAX_COLOURS - 1);
+}
+
+export function setBands(doc, bodyId, bands) {
+  const clean = cleanBands(bands);
+  if (!doc.bodies[bodyId]) return doc;
+  const { bands: _, ...rest } = doc.bodies[bodyId];
+  return { ...doc, bodies: { ...doc.bodies, [bodyId]: clean.length ? { ...rest, bands: clean } : rest } };
 }
 
 // May a face of a body take this colour, with the four-colour limit?
@@ -323,10 +353,21 @@ export function readDoc(json) {
     uid: typeof d.uid === "string" && UID.test(d.uid) ? d.uid : newUid(),
     name: String(d.name ?? "Untitled part").slice(0, 80),
     clearance: Number.isFinite(d.clearance) ? Math.min(1, Math.max(0, d.clearance)) : 0.2,
-    bodies: d.bodies && typeof d.bodies === "object" ? d.bodies : {},
+    bodies: d.bodies && typeof d.bodies === "object" ? readBodies(d.bodies) : {},
     assets: d.assets && typeof d.assets === "object" && !Array.isArray(d.assets) ? d.assets : {},
     seq: { f: 0, b: 0, e: 0, ...(d.seq ?? {}) },
   };
+}
+
+function readBodies(bodies) {
+  const out = {};
+  for (const [id, b] of Object.entries(bodies)) {
+    if (!b || typeof b !== "object") continue;
+    const { bands, ...rest } = b;
+    const clean = cleanBands(bands);
+    out[id] = clean.length ? { ...rest, bands: clean } : rest;
+  }
+  return out;
 }
 
 // What a design is, in words, for the quote's details box: its bodies and
@@ -341,6 +382,11 @@ export function summary(doc, built, filaments = []) {
     const size = max.map((v, i) => Math.round((v - min[i]) * 10) / 10);
     const colours = [...new Set(bodies.flatMap((b) => coloursOf(doc.bodies[b.id]).map(name)))];
     lines.push(`Designed in the Print Yours editor: ${bodies.length === 1 ? "1 part" : `${bodies.length} parts`}, ${size.join(" × ")} mm overall, in ${colours.join(", ")}.`);
+    for (const b of bodies) {
+      const info = doc.bodies[b.id];
+      if (!info?.bands?.length) continue;
+      lines.push(`Colour by layer on ${info.name}: ${name(info.colour ?? DEFAULT_COLOUR)} from the bottom, ${info.bands.map((x) => `${name(x.colour)} from ${x.at} mm`).join(", ")}.`);
+    }
   }
   const presets = doc.features.filter((f) => f.type === "preset" && PRESETS[f.preset]);
   if (presets.length) {

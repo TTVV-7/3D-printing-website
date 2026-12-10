@@ -89,11 +89,12 @@ export function createKernel({ onStatus = () => {} } = {}) {
       });
     },
     // Each body's closed mesh, for STL and 3MF: [{ id, vertices, triangles, volume, bbox }].
-    async meshes(doc) {
+    // `split`: bodies coloured by layer come as one slab per band (for a 3MF).
+    async meshes(doc, { split = false } = {}) {
       if (!worker || status === "failed") throw new Error("The geometry engine isn't running.");
       while (status === "loading") await new Promise((r) => setTimeout(r, 100));
       if (status !== "ready") throw new Error("The geometry engine isn't running.");
-      return send({ type: "export", doc });
+      return send({ type: "export", doc, split });
     },
     dispose() {
       worker?.terminate();

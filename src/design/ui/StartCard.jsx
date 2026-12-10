@@ -41,15 +41,15 @@ export function StartCard() {
         <button type="button" onClick={() => setClosed(true)} className="absolute right-3 top-3 rounded-lg p-1.5 text-ink/40 transition hover:bg-ink/[0.06] hover:text-ink" aria-label="Close">
           <X size={16} />
         </button>
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-flame">Design your own</p>
-        <h1 className="mt-1.5 text-xl font-bold sm:text-2xl">Design a part, then have it printed</h1>
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-flame">Free parametric CAD · no account</p>
+        <h1 className="mt-1.5 text-xl font-bold sm:text-2xl">Design a part, then print it</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink/60">
-          Draw a shape and pull it up into a solid, put lettering on it in any of 48 typefaces, or start from a preset: dowels, bolts, nuts, threaded holes, inserts, magnet pockets and screw-top jars, all sized to print.
+          Sketch with constraints and exact sizes, pull it into a solid, and change any step later: the part rebuilds. Export STL or 3MF for your own printer, or have it printed in Vancouver.
         </p>
         <div className="mt-4 grid gap-2">
           <Choice primary icon={PenLine} title="Sketch on the bed" text="Rectangles, circles, lines and arcs with exact sizes." onClick={() => editor.startSketchOn({ base: "XY" })} />
           <div className="grid gap-2 sm:grid-cols-2">
-            <Choice icon={Library} title="Browse presets" text="Threads, dowels, holes, jars." onClick={() => editor.set({ library: true })} />
+            <Choice icon={Library} title="Browse presets" text="Threads, holes, jars, Gridfinity bins." onClick={() => editor.set({ library: true })} />
             <Choice
               icon={Box}
               title="Start with a box"

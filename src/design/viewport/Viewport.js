@@ -26,6 +26,30 @@ import { clickDraft, constrained, draftEntity, draftLabel, newDraft, typedFields
 import { createViewCube } from "./viewCube.js";
 import { CONSTRAINT_NAMES, analyse, constraintSpot, dimensionText, geometryOf, isDimension, parseRef } from "../kernel/constraints.js";
 
+// Colour by layer: a body's material paints each fragment by its height,
+// in the body's own frame (so a body being dragged keeps its bands). Painted
+// faces keep their paint: the `bandMask` attribute is 0 on them.
+const MAX_BANDS = 3;
+function bandedMaterial() {
+  const uniforms = {
+    uBandCount: { value: 0 },
+    uBandAt: { value: new Array(MAX_BANDS).fill(0) },
+    uBandColour: { value: Array.from({ length: MAX_BANDS }, () => new Color()) },
+  };
+  const m = new MeshStandardMaterial({ roughness: 0.6, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  m.userData.bands = uniforms;
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float bandMask;\nvarying float vBandZ;\nvarying float vBandMask;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvBandZ = position.z;\nvBandMask = bandMask;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying float vBandZ;\nvarying float vBandMask;\nuniform int uBandCount;\nuniform float uBandAt[${MAX_BANDS}];\nuniform vec3 uBandColour[${MAX_BANDS}];`)
+      .replace("#include <color_fragment>", `#include <color_fragment>\nfor (int i = 0; i < ${MAX_BANDS}; i++) { if (i < uBandCount && vBandMask > 0.5 && vBandZ >= uBandAt[i]) diffuseColor.rgb = uBandColour[i]; }`);
+  };
+  return m;
+}
+
 const C = {
   ink: 0x0c1a2e,
   ink700: 0x1d3a5c,
@@ -456,9 +480,10 @@ export class Viewport {
         const g = new BufferGeometry();
         g.setAttribute("position", new BufferAttribute(b.positions, 3));
         g.setAttribute("normal", new BufferAttribute(b.normals, 3));
+        g.setAttribute("bandMask", new BufferAttribute(new Float32Array(b.positions.length / 3).fill(1), 1));
         g.computeBoundingSphere();
         g.computeBoundingBox();
-        const mesh = new Mesh(g, new MeshStandardMaterial({ roughness: 0.6, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+        const mesh = new Mesh(g, bandedMaterial());
         mesh.userData.body = id;
         const eg = new BufferGeometry();
         eg.setAttribute("position", new BufferAttribute(b.edges, 3));
@@ -471,6 +496,13 @@ export class Viewport {
       }
       const colour = this.editor.filament(s.doc.bodies[id]?.colour);
       this.paintBody(entry, colour?.hex ?? "#f5f5f4", s.doc.bodies[id]?.paint);
+      const bands = (s.doc.bodies[id]?.bands ?? []).slice(0, MAX_BANDS);
+      const u = entry.mesh.material.userData.bands;
+      u.uBandCount.value = bands.length;
+      bands.forEach((band, i) => {
+        u.uBandAt.value[i] = b.bbox.min[2] + band.at;
+        u.uBandColour.value[i].set(this.editor.filament(band.colour)?.hex ?? "#f5f5f4");
+      });
       const isSel = selected.has(id);
       entry.mesh.material.emissive.set(isSel ? 0x3a1405 : 0x000000);
       entry.edges.material = isSel ? this.edgeSelMat : this.edgeMat;
@@ -493,6 +525,7 @@ export class Viewport {
     const mat = entry.mesh.material;
     const g = entry.mesh.geometry;
     if (!list.length) {
+      g.setAttribute("bandMask", new BufferAttribute(new Float32Array(entry.data.triFace.length * 3).fill(1), 1));
       if (g.getAttribute("color")) g.deleteAttribute("color");
       mat.vertexColors = false;
       mat.color.set(hex);
@@ -507,10 +540,13 @@ export class Viewport {
     const base = new Color(hex);
     const tri = entry.data.triFace;
     const out = new Float32Array(tri.length * 9);
+    const mask = new Float32Array(tri.length * 3);
     for (let t = 0; t < tri.length; t++) {
       const c = byFace.get(tri[t]) ?? base;
       for (let k = 0; k < 3; k++) out.set([c.r, c.g, c.b], 9 * t + 3 * k);
+      mask.fill(byFace.has(tri[t]) ? 0 : 1, 3 * t, 3 * t + 3);
     }
+    g.setAttribute("bandMask", new BufferAttribute(mask, 1));
     g.setAttribute("color", new BufferAttribute(out, 3));
     mat.vertexColors = true;
     mat.color.set(0xffffff);

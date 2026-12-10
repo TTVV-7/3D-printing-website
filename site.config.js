@@ -77,13 +77,13 @@ export const pricing = {
       title: "Print from your file",
       price: "from $10",
       unit: "per order",
-      body: "You have an STL, 3MF or a MakerWorld / Printables link. I check it, pick settings and print it.",
-      includes: ["Most small parts land between $10 and $40", "Priced by material and print time", "Free reprint if it's not right"],
+      body: "You have an STL, 3MF or a MakerWorld / Printables link. I check it, pick settings and print it, in one colour or up to four.",
+      includes: ["Most small parts land between $10 and $40", "Multi-colour at no extra cost", "Free reprint if it's not right"],
     },
     {
       key: "design",
       title: "Custom design",
-      price: "$50",
+      price: "$30",
       unit: "per design",
       body: "No model? Send photos, measurements or the broken part and I'll model it in CAD. One flat price, simple or complex. Printing is priced separately.",
       includes: ["One test print and one round of fit tweaks", "You keep the file", "Extra revisions $65/hr"],
@@ -236,6 +236,9 @@ export const reviews = {
   // Also served at printyours.ca/review, a short link for receipts, cards and QR codes.
   googleReviewUrl: "https://g.page/r/Cfy-tqRciC8XEBM/review",
   items: [
+    // Copied from Google reviews (Dec 8 2026; "…" marks a cut). Add new ones at the top.
+    { name: "Michael P.", rating: 5, text: "Quick, helpful, flexible, good detail quality, and very good rates. Would recommend for hobbyists.", source: "Google" },
+    { name: "Alwin M.", rating: 5, text: "Had three custom media keycaps 3D-printed from my own STL files for my FiiO KB1K. The seller was friendly, accommodating, and reasonably priced. The finished keycaps turned out great, especially with the RGB lighting! … Would definitely recommend him for custom 3D-printing projects!", source: "Google" },
     // { name: "Sarah K.", rating: 5, text: "Printed a replacement dishwasher clip in two days. Fits perfectly.", source: "Facebook Marketplace" },
   ],
 };

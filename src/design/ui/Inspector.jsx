@@ -5,7 +5,7 @@
 import { useMemo } from "react";
 import { clsx } from "clsx";
 import {
-  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Copy, Crosshair, Eye, EyeOff, FlipVertical2, Move3d, PenLine, Rotate3d, Cone, Trash2, X, Grid2x2, FlipHorizontal2,
+  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Copy, Crosshair, Eye, EyeOff, FlipVertical2, Layers, Move3d, PenLine, Rotate3d, Cone, Trash2, X, Grid2x2, FlipHorizontal2,
 } from "lucide-react";
 import { PRESETS, presetParams } from "../kernel/presets.js";
 import { BASE_PLANES } from "../kernel/frame.js";
@@ -707,11 +707,44 @@ function ColourPicker({ id, quiet = false }) {
   const doc = useEditorState((s) => s.doc);
   const bodies = useBodies();
   const live = bodies.map((b) => b.id);
-  const used = new Set(coloursUsed(doc, live));
+  const used = new Set(coloursUsed(doc, live.includes(id) ? live : [...live, id]));
   return (
     <div className="space-y-1.5">
       <Swatches filaments={editor.filaments} value={doc.bodies[id]?.colour} onChange={(key) => editor.setColour(id, key)} allowed={(key) => colourAllowed(doc, id, key, live.includes(id) ? live : [...live, id])} />
       {!quiet && <p className="text-[11px] text-ink/45">{used.size} of {MAX_COLOURS} colours used. Up to four colours print for the same price.</p>}
+    </div>
+  );
+}
+
+// Colour by layer, like a colour change in a slicer: from a height up, the
+// part prints in another colour. Heights are from the part's bottom.
+function LayerColours({ id, body }) {
+  const editor = useEditor();
+  const doc = useEditorState((s) => s.doc);
+  const bodies = useBodies();
+  const live = bodies.map((b) => b.id);
+  const info = doc.bodies[id];
+  const bands = info?.bands ?? [];
+  if (!body) return null;
+  const height = body.bbox.max[2] - body.bbox.min[2];
+  const scope = live.includes(id) ? live : [...live, id];
+  return (
+    <div className="space-y-2">
+      {bands.map((band, i) => (
+        <div key={i} className="space-y-1.5 rounded-lg border border-ink/10 bg-ink/[0.02] p-2">
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <NumberField compact label="Change colour at" hint="(height from the bottom)" value={band.at} min={0.2} max={Math.max(0.2, Math.floor((height - 0.2) * 10) / 10)} step={1} digits={1} onChange={(v) => editor.setBand(id, i, { at: v })} />
+            </div>
+            <Button small kind="danger" title="Remove this colour change" onClick={() => editor.removeBand(id, i)}><X size={14} /></Button>
+          </div>
+          <Swatches filaments={editor.filaments} value={band.colour} onChange={(key) => editor.setBand(id, i, { colour: key })} allowed={(key) => colourAllowed(doc, id, key, scope, i)} />
+        </div>
+      ))}
+      {bands.length < MAX_COLOURS - 1 && height > 0.4 && (
+        <Button small onClick={() => editor.addBand(id)}><Layers size={14} /> {bands.length ? "Add another colour change" : "Change colour at a height"}</Button>
+      )}
+      {bands.length > 0 && <p className="text-[11px] text-ink/45">Like a colour change in the slicer: everything from that height up prints in the new colour. The part is {fmt(height)} mm tall.</p>}
     </div>
   );
 }
@@ -779,6 +812,7 @@ function BodyPanel({ id, face }) {
       <Section>
         <TextField label="Part" value={info.name} onChange={(name) => editor.renameBody(id, name)} />
         <ColourPicker id={id} />
+        <LayerColours id={id} body={b} />
         {b ? (
           <p className="font-mono text-xs text-ink/60">{sizeText(b.bbox)} · {fmt(b.volume / 1000, 1)} cm³</p>
         ) : (

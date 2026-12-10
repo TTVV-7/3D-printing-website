@@ -125,3 +125,20 @@ test("transformMatrix turns about a pivot", () => {
   near(x, 10, 1e-9);
   near(y, 10, 1e-9);
 });
+
+test("colour by layer cuts a body into slabs at its bands' heights for the 3MF", async () => {
+  const { meshesOf } = await import("./evaluate.js");
+  const ev = createEvaluator(wasm);
+  const design = { clearance: 0.2, features: [{ id: "f1", type: "box", size: [20, 20, 30], at: XY, mode: "new", body: "b1" }] };
+  const state = ev.build(design);
+  const doc = { bodies: { b1: { name: "Box", colour: "white", bands: [{ at: 10, colour: "red" }, { at: 25, colour: "black" }] } } };
+  const slabs = meshesOf(state, { doc, split: true });
+  assert.deepEqual(slabs.map((m) => m.colour), ["white", "red", "black"]);
+  near(slabs[0].bbox.max[2], 10, 1e-4);
+  near(slabs[1].bbox.min[2], 10, 1e-4);
+  near(slabs[1].bbox.max[2], 25, 1e-4);
+  near(slabs.reduce((v, m) => v + m.volume, 0), 20 * 20 * 30, 0.5);
+  // Without the design (an STL) the body stays whole.
+  assert.equal(meshesOf(state).length, 1);
+  ev.dispose();
+});

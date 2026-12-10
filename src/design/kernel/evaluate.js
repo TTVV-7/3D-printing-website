@@ -737,7 +737,10 @@ export function buildResult(evaluator, state) {
 // Plain meshes of a build's bodies, for STL and 3MF. With `doc` and
 // `faceInfo`, a body's painted faces come out as meshes of their own:
 // { id: "b1~paint~0", body: "b1", colour } after the body they're cut from.
-export function meshesOf(state, { doc = null, faceInfo = null, wasm = null } = {}) {
+// With `split`, a body coloured by layer is cut into slabs at its bands'
+// heights, each its own object in its band's colour (a slicer prints them as
+// one): { id: "b1", band: k, colour } (for a 3MF; an STL keeps it whole).
+export function meshesOf(state, { doc = null, faceInfo = null, wasm = null, split = false } = {}) {
   const bodies = [];
   const push = (id, solid, extra = {}) => {
     const mesh = solid.getMesh();
@@ -752,15 +755,30 @@ export function meshesOf(state, { doc = null, faceInfo = null, wasm = null } = {
     const { min, max } = solid.boundingBox();
     bodies.push({ id, ...extra, vertices, triangles: Uint32Array.from(triVerts), volume: solid.volume(), bbox: { min: [...min], max: [...max] } });
   };
+  // The body (or what's left of it after its painted faces) in its colour,
+  // or in slabs by its layer bands.
+  const pushBody = (id, solid) => {
+    const bands = split ? doc?.bodies?.[id]?.bands ?? [] : [];
+    if (!bands.length) return push(id, solid);
+    const bottom = state.bodies.get(id).boundingBox().min[2];
+    const cuts = bands.map((b) => bottom + b.at);
+    for (let k = 0; k <= cuts.length; k++) {
+      const above = k > 0 ? solid.trimByPlane([0, 0, 1], cuts[k - 1]) : solid;
+      const slab = k < cuts.length ? above.trimByPlane([0, 0, -1], -cuts[k]) : above;
+      if (above !== solid && above !== slab) above.delete();
+      if (!slab.isEmpty()) push(id, slab, { band: k, colour: k === 0 ? doc.bodies[id].colour : bands[k - 1].colour });
+      if (slab !== solid) slab.delete();
+    }
+  };
   for (const [id, solid] of state.bodies) {
     if (solid.isEmpty()) continue;
     const paint = doc?.bodies?.[id]?.paint;
     if (!Array.isArray(paint) || !paint.length || !faceInfo || !wasm) {
-      push(id, solid);
+      pushBody(id, solid);
       continue;
     }
     const { rest, layers } = paintLayers(wasm, solid, paint, faceInfo);
-    if (!rest.isEmpty()) push(id, rest);
+    if (!rest.isEmpty()) pushBody(id, rest);
     layers.forEach((l, i) => {
       push(`${id}~paint~${i}`, l.solid, { body: id, colour: l.colour });
       l.solid.delete();
@@ -769,3 +787,4 @@ export function meshesOf(state, { doc = null, faceInfo = null, wasm = null } = {
   }
   return bodies;
 }
+

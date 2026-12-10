@@ -113,3 +113,17 @@ test("summary says the size, colours and presets", () => {
   assert.match(text, /1 part, 20 × 10 × 10 mm overall, in Orange/);
   assert.match(text, /M8 threaded hole, 12 mm deep \(0.2 mm clearance\) \(× 2\)/);
 });
+
+test("colour by layer counts each band's colour toward the four", async () => {
+  const { setBands, bodyColours } = await import("./doc.js");
+  let doc = emptyDoc();
+  doc = { ...doc, bodies: { b1: { name: "A", colour: "white" }, b2: { name: "B", colour: "black" } } };
+  doc = setBands(doc, "b1", [{ at: 20, colour: "blue" }, { at: 5, colour: "red" }, { at: 20, colour: "green" }]);
+  assert.deepEqual(doc.bodies.b1.bands, [{ at: 5, colour: "red" }, { at: 20, colour: "blue" }]);
+  assert.deepEqual(bodyColours(doc.bodies.b1), ["white", "red", "blue"]);
+  assert.deepEqual(coloursUsed(doc).sort(), ["black", "blue", "red", "white"]);
+  assert.equal(colourAllowed(doc, "b2", "green"), true); // black -> green, still four
+  assert.equal(colourAllowed(doc, "b1", "green", undefined, 0), true); // red -> green
+  assert.equal(colourAllowed(doc, "b1", "green", undefined, 2), false); // a fifth
+  assert.equal(setBands(doc, "b1", []).bodies.b1.bands, undefined);
+});

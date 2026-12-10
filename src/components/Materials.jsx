@@ -1,4 +1,5 @@
 import { Layers, Ruler, Clock, MapPin, ChevronDown } from "lucide-react";
+import { personalise } from "../../site.config.js";
 
 // ---------------------------------------------------------------------------
 // CONFIRM BEFORE LAUNCH: these are customer-facing claims. Build volume
@@ -41,11 +42,20 @@ export function Materials() {
         <div className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-16">
           <div>
             <p className="eyebrow">Materials & specs</p>
-            <h2 className="mt-3 text-3xl font-bold sm:text-4xl">The right plastic for the job.</h2>
+            <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Up to {personalise.maxColours} colours, one print.</h2>
             <p className="mt-4 text-ink/65">
-              Not sure what you need? Tell me what the part has to do and I'll recommend one
-              in your quote.
+              Multi-colour parts come off the printer finished, with no painting or gluing. Pick the
+              colours in your quote, or tell me what the part has to do and I'll recommend a material.
             </p>
+
+            <ul className="mt-6 flex flex-wrap gap-2" aria-label="Filament colours in stock">
+              {personalise.filaments.map((f) => (
+                <li key={f.key} className="flex items-center gap-2 rounded-full bg-white/70 py-1 pl-1 pr-3 text-sm">
+                  <span className="h-6 w-6 rounded-full ring-1 ring-ink/15" style={{ background: f.hex }} aria-hidden="true" />
+                  {f.name}
+                </li>
+              ))}
+            </ul>
 
             <dl className="mt-6 flex flex-wrap gap-2 lg:mt-8 lg:grid lg:grid-cols-2 lg:gap-3">
               {SPECS.map(({ icon: Icon, label, value }) => (
