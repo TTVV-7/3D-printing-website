@@ -869,6 +869,47 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     select({ kind: "body", id: f.copy });
   }
 
+  // Copies of a part joined into it: a row, a circle round an axis, or a
+  // mirror image. Starts from sizes that fit the part; the panel changes them.
+  function patternBody(bodyId, kind = "linear") {
+    const s = get();
+    const b = s.built?.bodies.find((x) => x.id === bodyId);
+    if (!b || b.empty) return toast("That part has nothing to copy yet.");
+    const { min, max } = b.bbox;
+    const round = (v) => Math.round(v * 100) / 100;
+    const base = { type: "pattern", target: bodyId, kind, axis: kind === "circular" ? "z" : "x", count: kind === "circular" ? 6 : 3 };
+    const extra = kind === "mirror" ? { at: round(max[0]) } : kind === "circular" ? { angle: 360, centre: [0, 0, round(min[2])] } : { spacing: round(max[0] - min[0] + 5) };
+    const [doc, f] = addFeature(s.doc, { ...base, ...extra });
+    commit(doc);
+    set({ selection: { kind: "feature", id: f.id }, tool: "select" });
+    track("Design pattern", { kind });
+  }
+
+  function setPattern(id, patch) {
+    const s = get();
+    const f = findFeature(s.doc, id);
+    if (!f || f.type !== "pattern") return;
+    let next = { ...f, ...patch };
+    // Round an axis means round the bed's upright axis, unless told otherwise.
+    if (patch.kind === "circular" && f.kind !== "circular" && !patch.axis) next.axis = "z";
+    // A kind it hasn't had yet gets the sizes it needs, from the part.
+    const b = s.built?.bodies.find((x) => x.id === f.target);
+    if (b && !b.empty) {
+      const { min, max } = b.bbox;
+      const k = { x: 0, y: 1, z: 2 }[next.axis] ?? 0;
+      const round = (v) => Math.round(v * 100) / 100;
+      if (next.kind === "linear" && next.spacing === undefined) next.spacing = round(max[k] - min[k] + 5);
+      if (next.kind === "circular" && !next.centre) next = { ...next, centre: [0, 0, round(min[2])], angle: next.angle ?? 360 };
+      if (next.kind === "mirror" && next.at === undefined) next.at = round(max[k]);
+      if (next.kind === "mirror" && patch.axis && patch.at === undefined) next.at = round(max[k]);
+    }
+    // "Pattern 2" becomes "Mirror 1" and back, unless it was named by hand.
+    if (patch.kind && (patch.kind === "mirror") !== (f.kind === "mirror") && /^(Pattern|Mirror) \d+$/.test(f.name ?? "")) {
+      next.name = newFeatureName({ ...s.doc, features: s.doc.features.filter((g) => g.id !== id) }, next);
+    }
+    commit(updateFeature(s.doc, id, next), { merge: `feature:${id}:${Object.keys(patch).join(",")}` });
+  }
+
   // A move worked out from where a body is (its box), made once the bodies
   // built are the design's: two clicks or nudges before a rebuild would
   // otherwise both count from the old place. The latest one asked wins.
@@ -1122,6 +1163,8 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     startExtrude,
     startRevolve,
     setRevolve,
+    patternBody,
+    setPattern,
     setExtrude,
     toggleRegion,
     finishExtrude,

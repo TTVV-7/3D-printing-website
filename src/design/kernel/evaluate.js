@@ -20,6 +20,7 @@ import { cornerSolids, edgeSolid, labelEdge } from "./edges.js";
 import { paintLayers } from "./paint.js";
 import { readAsset } from "../model/assets.js";
 import { revolveRegions } from "./revolve.js";
+import { patternCopies } from "./pattern.js";
 
 // A face id is the feature's place in the history and a count: room for
 // 65535 faces a feature.
@@ -313,6 +314,17 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
         const { solid, warning } = revolveRegions(wasm, labelled, { regions, entities, axis: f.axis, angle: f.angle, sideOf, label });
         if (warning) state.issues.push({ feature: f.id, level: "warning", message: warning });
         apply(state, f, placed(solid, sk.frame), f.mode ?? "new");
+        return;
+      }
+      case "pattern": {
+        // Copies of a part (in a row, round an axis, or mirrored), joined into it.
+        const target = state.bodies.get(f.target);
+        if (!target) throw new Error("The part it copies is gone.");
+        const copies = patternCopies(f).map((make) => make(target));
+        if (!copies.length) return;
+        const out = wasm.Manifold.union([target, ...copies]);
+        for (const c of copies) c.delete();
+        state.bodies.set(f.target, out);
         return;
       }
       case "box":

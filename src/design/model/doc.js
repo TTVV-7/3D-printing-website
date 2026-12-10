@@ -40,7 +40,7 @@ export function takeId(doc, kind) {
   return [{ ...doc, seq: { ...doc.seq, [kind]: n } }, `${kind}${n}`];
 }
 
-const KIND_NAMES = { sketch: "Sketch", extrude: "Extrude", revolve: "Revolve", box: "Box", cylinder: "Cylinder", sphere: "Sphere", transform: "Move", boolean: "Combine", remove: "Remove" };
+const KIND_NAMES = { sketch: "Sketch", extrude: "Extrude", revolve: "Revolve", pattern: "Pattern", box: "Box", cylinder: "Cylinder", sphere: "Sphere", transform: "Move", boolean: "Combine", remove: "Remove" };
 
 // A name for a new feature: "Extrude 3", or the preset's ("Bolt 2").
 export function newFeatureName(doc, feature) {
@@ -50,7 +50,7 @@ export function newFeatureName(doc, feature) {
     if (!used.has(name)) return name;
     for (let i = 2; ; i++) if (!used.has(`${name} ${i}`)) return `${name} ${i}`;
   }
-  const base = feature.type === "preset" ? PRESETS[feature.preset]?.name ?? "Preset" : feature.type === "transform" && feature.copy ? "Copy" : feature.type === "edge" ? (feature.style === "chamfer" ? "Chamfer" : "Fillet") : KIND_NAMES[feature.type] ?? "Feature";
+  const base = feature.type === "pattern" && feature.kind === "mirror" ? "Mirror" : feature.type === "preset" ? PRESETS[feature.preset]?.name ?? "Preset" : feature.type === "transform" && feature.copy ? "Copy" : feature.type === "edge" ? (feature.style === "chamfer" ? "Chamfer" : "Fillet") : KIND_NAMES[feature.type] ?? "Feature";
   const taken = new Set(doc.features.map((f) => f.name));
   for (let i = 1; ; i++) if (!taken.has(`${base} ${i}`)) return `${base} ${i}`;
 }

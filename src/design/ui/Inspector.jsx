@@ -5,7 +5,7 @@
 import { useMemo } from "react";
 import { clsx } from "clsx";
 import {
-  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Copy, Crosshair, Eye, EyeOff, FlipVertical2, Move3d, PenLine, Rotate3d, Cone, Trash2, X,
+  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Copy, Crosshair, Eye, EyeOff, FlipVertical2, Move3d, PenLine, Rotate3d, Cone, Trash2, X, Grid2x2, FlipHorizontal2,
 } from "lucide-react";
 import { PRESETS, presetParams } from "../kernel/presets.js";
 import { BASE_PLANES } from "../kernel/frame.js";
@@ -416,6 +416,40 @@ function RevolvePanel({ f }) {
   );
 }
 
+// --- patterns and mirrors ------------------------------------------------------------------
+
+function PatternPanel({ f }) {
+  const editor = useEditor();
+  const set = (patch) => editor.setPattern(f.id, patch);
+  const kind = f.kind ?? "linear";
+  const centre = f.centre ?? [0, 0, 0];
+  return (
+    <FeatureHeader f={f}>
+      <Segmented label="Copies" value={kind} onChange={(k) => set({ kind: k })} options={[["linear", "In a row"], ["circular", "Round an axis"], ["mirror", "Mirror"]]} />
+      <Segmented
+        label={kind === "mirror" ? "Across the plane square to" : kind === "circular" ? "Round the axis" : "Along"}
+        value={f.axis ?? "x"}
+        onChange={(axis) => set({ axis })}
+        options={[["x", "X"], ["y", "Y"], ["z", "Z"]]}
+      />
+      {kind !== "mirror" && <NumberField label="How many, with the first" value={f.count ?? 3} unit="" min={2} max={100} step={1} digits={0} onChange={(v) => set({ count: Math.max(2, Math.min(100, Math.round(v) || 2)) })} />}
+      {kind === "linear" && <NumberField label="Spacing" value={f.spacing ?? 10} step={1} onChange={(v) => set({ spacing: v || 0 })} />}
+      {kind === "circular" && (
+        <>
+          <NumberField label="Over" value={f.angle ?? 360} unit="°" min={-360} max={360} step={15} onChange={(v) => set({ angle: v || 360 })} />
+          <div className="grid grid-cols-3 gap-1.5">
+            {["X", "Y", "Z"].map((a, i) => (
+              <NumberField key={a} label={`Centre ${a}`} value={centre[i]} compact onChange={(v) => set({ centre: centre.map((c, j) => (j === i ? v || 0 : c)) })} />
+            ))}
+          </div>
+        </>
+      )}
+      {kind === "mirror" && <NumberField label={`Plane at ${String(f.axis ?? "x").toUpperCase()} =`} value={f.at ?? 0} step={1} onChange={(v) => set({ at: v || 0 })} />}
+      <p className="text-xs text-ink/55">{kind === "mirror" ? "The mirror image is joined to the part. Put the plane on a face to make it symmetric." : "The copies are joined into the part. Copies that overlap or touch become one piece."}</p>
+    </FeatureHeader>
+  );
+}
+
 // --- presets and shapes ----------------------------------------------------------------
 
 function PresetPanel({ f }) {
@@ -643,6 +677,8 @@ function FeaturePanel({ id, live }) {
       return <ExtrudePanel f={f} live={live} />;
     case "revolve":
       return <RevolvePanel f={f} />;
+    case "pattern":
+      return <PatternPanel f={f} />;
     case "preset":
       return <PresetPanel f={f} />;
     case "box":
@@ -751,6 +787,8 @@ function BodyPanel({ id, face }) {
         <div className="flex flex-wrap gap-1.5">
           <Button small onClick={() => editor.setTool("move")}><Move3d size={14} /> Move</Button>
           <Button small onClick={() => editor.copyBody(id)}><Copy size={14} /> Copy</Button>
+          <Button small onClick={() => editor.patternBody(id, "linear")}><Grid2x2 size={14} /> Pattern</Button>
+          <Button small onClick={() => editor.patternBody(id, "mirror")}><FlipHorizontal2 size={14} /> Mirror</Button>
           <Button small onClick={() => editor.toggleHidden(id)}>{hidden[id] ? <Eye size={14} /> : <EyeOff size={14} />} {hidden[id] ? "Show" : "Hide"}</Button>
           <Button small kind="danger" onClick={() => editor.removeBody(id)}><Trash2 size={14} /> Delete</Button>
         </div>
