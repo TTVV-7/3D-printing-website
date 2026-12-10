@@ -9,11 +9,13 @@ const ACCOUNTS = import.meta.env.VITE_ACCOUNTS === "1";
 
 const NAV = [
   { href: "/design/", label: "Design your own" },
+  { href: "/gallery/", label: "Gallery" },
   { href: "#services", label: "Pricing" },
   { href: "#work", label: "Work" },
-  { href: "#materials", label: "Materials" },
+  // wide: left out of the bar between md and lg, where it would wrap; still in the phone menu.
+  { href: "#materials", label: "Materials", wide: true },
   { href: "/models/", label: "Shop" },
-  hasReviews && { href: "#reviews", label: "Reviews" },
+  hasReviews && { href: "#reviews", label: "Reviews", wide: true },
 ].filter(Boolean);
 
 // On other pages (home="/") the section links point back at the home page.
@@ -42,13 +44,17 @@ export function Header({ home = "" }) {
           <Logo />
         </a>
 
-        <nav className="hidden md:flex items-center gap-7 text-sm text-white/75" aria-label="Main">
+        <nav className="hidden md:flex items-center gap-5 xl:gap-7 text-sm text-white/75" aria-label="Main">
           {NAV.map((n) => (
             <a
               key={n.href}
               href={link(home, n.href)}
               // The Design your own button takes over on wide screens.
-              className={clsx("hover:text-white transition-colors", n.href === "/design/" && "lg:hidden")}
+              className={clsx(
+                "whitespace-nowrap hover:text-white transition-colors",
+                n.href === "/design/" && "lg:hidden",
+                n.wide && "hidden lg:inline",
+              )}
             >
               {n.label}
             </a>
@@ -56,7 +62,7 @@ export function Header({ home = "" }) {
         </nav>
 
         <div className="flex items-center gap-2">
-          <a href="/design/" className="btn-outline-light h-10 px-5 text-sm hidden lg:inline-flex">
+          <a href="/design/" className="btn-outline-light h-10 whitespace-nowrap px-5 text-sm hidden lg:inline-flex">
             <Sparkles size={15} className="text-flame" /> Design your own
           </a>
           {ACCOUNTS && (
@@ -64,9 +70,10 @@ export function Header({ home = "" }) {
               <UserRound size={19} />
             </a>
           )}
-          <a href={link(home, "#quote")} className="btn-primary h-9 px-4 text-sm sm:h-10 sm:px-5">
-            <span className="sm:hidden">Quote</span>
-            <span className="hidden sm:inline">Get a free quote</span>
+          <a href={link(home, "#quote")} className="btn-primary h-9 whitespace-nowrap px-4 text-sm sm:h-10 sm:px-5">
+            {/* Short on phones and beside the tablet nav bar, where the full label won't fit. */}
+            <span className="sm:hidden md:inline lg:hidden">Quote</span>
+            <span className="hidden sm:inline md:hidden lg:inline">Get a free quote</span>
           </a>
           <button
             type="button"
