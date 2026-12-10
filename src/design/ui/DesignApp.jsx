@@ -18,6 +18,7 @@ import { QuoteDrawer } from "./QuoteDrawer.jsx";
 import { DimensionInput } from "./DimensionInput.jsx";
 import { KernelProblem, PhoneHint, StatusBar, Toast } from "./Status.jsx";
 import { useShortcuts } from "./shortcuts.js";
+import { AssistantPanel } from "./AssistantPanel.jsx";
 
 function ViewportView() {
   const editor = useEditor();
@@ -183,6 +184,7 @@ function Shell() {
           <PhoneHint />
           <StatusBar />
           <KernelProblem />
+          <AssistantPanel />
         </main>
         <aside aria-label="Inspector" className="hidden w-72 flex-shrink-0 overflow-y-auto border-l border-ink/10 bg-white md:block lg:w-80">
           <Inspector />
