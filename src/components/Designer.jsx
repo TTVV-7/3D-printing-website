@@ -9,10 +9,10 @@ import { site } from "../../site.config.js";
 const EDITOR = "/design/";
 
 const FEATURES = [
-  { icon: PenLine, title: "Sketch and extrude", body: "Draw on the bed or on any face, pull it up into a solid, cut holes and pockets." },
+  { icon: PenLine, title: "Parametric, step by step", body: "Sketch on the bed or any face and extrude. Every step stays in the history: change one size and the part rebuilds." },
   { icon: Type, title: "Names in 48 typefaces", body: "Raised, engraved, or inlaid flush in a second colour, on any flat face." },
   { icon: Library, title: "Presets sized to print", body: "Dowels, bolts and nuts, threaded holes, inserts, magnet pockets and screw-top jars." },
-  { icon: Layers, title: "Up to four colours", body: "Every part in its own colour, for the same price as one." },
+  { icon: Layers, title: "Up to four colours", body: "By part or by layer height, for the same price as one colour." },
 ];
 
 // Photos of the real prints; each opens the editor on its template.
@@ -37,6 +37,7 @@ const COMPARE = [
   ["Account needed", "No", "Yes"],
   ["Runs in", "Any browser, phone included", "An installed app"],
   ["Sketch, extrude, holes and pockets", true, true],
+  ["Parametric history: edit any step and the part rebuilds", true, true],
   ["Fillets, lofts, sweeps and sketch constraints", false, true],
   ["STEP export for engineering work", false, true],
   ["Printed and delivered for you", "Fixed-price quote, printed in Vancouver", false],
@@ -71,8 +72,8 @@ export function Designer() {
             <p className="eyebrow">Design your own</p>
             <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Design it in the browser. I'll print it.</h2>
             <p className="mt-4 text-white/65 sm:text-lg">
-              A 3D modeller right here on the site, free to use. Sketch a part, put a name on it, add a
-              thread or a dowel, then send it for a fixed price.
+              A free parametric 3D modeller right here on the site. Sketch a part, put a name on it, add a
+              thread or a dowel, change any step later, then send it for a fixed price.
             </p>
           </div>
           <a href={EDITOR} className="btn-primary self-start whitespace-nowrap lg:self-auto">
@@ -164,7 +165,7 @@ export function Designer() {
         <details className="group mt-10 rounded-2xl bg-white/[0.03] ring-1 ring-white/10">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 sm:px-6 [&::-webkit-details-marker]:hidden">
             <span>
-              <span className="block font-display text-lg font-semibold">A free alternative to Shapr3D for printable parts</span>
+              <span className="block font-display text-lg font-semibold">Free parametric CAD in your browser: a Shapr3D alternative for printable parts</span>
               <span className="block text-sm text-white/55">What it does, and what a full CAD app still does better</span>
             </span>
             <ChevronDown size={20} className="shrink-0 text-white/50 transition group-open:rotate-180" />
