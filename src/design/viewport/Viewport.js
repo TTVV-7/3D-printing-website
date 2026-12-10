@@ -54,6 +54,11 @@ const frameOfAt = (at) => {
   return frameFrom(at?.o ?? [0, 0, 0], at?.n ?? [0, 0, 1], at?.x ?? null);
 };
 const v3 = (a) => new Vector3(a[0], a[1], a[2]);
+// Picking where to sketch: a flat face of a part under the pointer wins over
+// the bed's planes, even where a plane passes in front of it (they cross the
+// middle of the bed, so through a part standing there). A plane is picked
+// where no flat face is.
+const facePicked = (body) => Boolean(body?.face?.planar);
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 function lineMaterial(color, width = 2, extra = {}) {
@@ -1234,8 +1239,9 @@ export class Viewport {
     if (s.tool === "plane") {
       const plane = this.pickPlane();
       const body = this.pickBody();
-      for (const m of this.planesGroup.children) m.material.opacity = m.userData.base === plane?.base && !(body && body.distance < plane.distance) ? 0.32 : 0.16;
-      this.setHover(body && body.face?.planar && (!plane || body.distance < plane.distance) ? body : null);
+      const onFace = facePicked(body);
+      for (const m of this.planesGroup.children) m.material.opacity = !onFace && m.userData.base === plane?.base ? 0.32 : 0.16;
+      this.setHover(onFace ? body : null);
       this.requestRender();
       return;
     }
@@ -1357,7 +1363,7 @@ export class Viewport {
     if (s.tool === "plane") {
       const plane = this.pickPlane();
       const body = this.pickBody();
-      if (body && body.face?.planar && (!plane || body.distance < plane.distance)) {
+      if (facePicked(body)) {
         const face = body.face;
         const o = face.centroid;
         const frame = frameFrom(o, face.n);

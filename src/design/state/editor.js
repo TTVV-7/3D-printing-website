@@ -358,8 +358,15 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
   // --- sketches -------------------------------------------------------------------
 
   function beginSketch(tool = null) {
+    const sel = get().selection;
     settle();
     set({ tool: "plane", sketchTool: tool ?? get().sketchTool, selection: null, library: false });
+    // A flat face picked already: sketch on it, without asking for it again.
+    const face = sel?.kind === "body" ? sel.face : null;
+    if (face?.planar) {
+      const frame = frameFrom(face.centroid, face.n);
+      startSketchOn({ o: frame.o, n: frame.n, x: frame.x, ...(face.feature ? { ref: { feature: face.feature, key: face.key } } : {}) }, { target: sel.id });
+    }
   }
 
   // Starts a sketch on a plane (`at`: { base } or { o, n, x, ref }); `target`
