@@ -47,11 +47,11 @@ self.onmessage = async (event) => {
       const result = buildResult(evaluator, state);
       result.ms = Math.round(performance.now() - t0);
       const transfer = [];
-      for (const b of result.bodies) if (!b.empty) transfer.push(b.positions.buffer, b.normals.buffer, b.triFace.buffer, b.edges.buffer);
+      for (const b of result.bodies) if (!b.empty) transfer.push(b.positions.buffer, b.normals.buffer, b.triFace.buffer, b.edges.buffer, b.edgeFaces.buffer);
       self.postMessage({ type: "built", seq: msg.seq, result }, transfer);
     } else if (msg.type === "export") {
       const state = evaluator.build(msg.doc);
-      const bodies = meshesOf(state, msg.split ? msg.doc : null);
+      const bodies = meshesOf(state, { doc: msg.doc, faceInfo: evaluator.faceInfo, wasm: evaluator.wasm, split: !!msg.split });
       const transfer = bodies.flatMap((b) => [b.vertices.buffer, b.triangles.buffer]);
       self.postMessage({ type: "exported", seq: msg.seq, bodies, issues: state.issues }, transfer);
     }

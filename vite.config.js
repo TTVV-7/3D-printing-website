@@ -265,7 +265,7 @@ function seo() {
       this.emitFile({
         type: "asset",
         fileName: "robots.txt",
-        source: `User-agent: *\nAllow: /\nAllow: /api/model-file\nDisallow: /api/\nDisallow: /account/\n\nSitemap: ${url}/sitemap.xml\n`,
+        source: `User-agent: *\nAllow: /\nAllow: /api/model-file\nDisallow: /api/\nDisallow: /account/\n\nSitemap: ${url}/sitemap.xml\nSitemap: ${url}/gallery/sitemap.xml\n`,
       });
       this.emitFile({
         type: "asset",
@@ -276,6 +276,7 @@ function seo() {
           `  <url><loc>${url}/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>\n` +
           `  <url><loc>${url}/stickers/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
           `  <url><loc>${url}/design/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
+          `  <url><loc>${url}/gallery/</loc><lastmod>${lastmod}</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>\n` +
           // /bike/ is parked (still served, not listed).
           `  <url><loc>${url}/models/</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n` +
           models
@@ -315,6 +316,7 @@ export default defineConfig({
         models: fileURLToPath(new URL("./models/index.html", import.meta.url)),
         account: fileURLToPath(new URL("./account/index.html", import.meta.url)),
         design: fileURLToPath(new URL("./design/index.html", import.meta.url)),
+        gallery: fileURLToPath(new URL("./gallery/index.html", import.meta.url)),
       },
     },
   },

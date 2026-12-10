@@ -11,6 +11,7 @@
 import { METRIC, METRIC_SIZES, isoThread, printableThread, threadSolid } from "./threads.js";
 import { common, cut, cylinder, lathe, prism, regularPolygon, unite } from "./solids.js";
 import { LETTERING } from "./lettering.js";
+import { GRIDFINITY } from "./gridfinity.js";
 
 // How far a cutter reaches above the face it's cut into, so the cut is clean.
 const EPS = 0.05;
@@ -302,6 +303,8 @@ export const PRESETS = {
       return cut(unite(body, common(thread, clip)), cavity);
     },
   },
+
+  gridfinity: GRIDFINITY,
 
   cap: {
     name: "Jar lid",

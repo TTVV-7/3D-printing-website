@@ -132,7 +132,7 @@ test("colour by layer cuts a body into slabs at its bands' heights for the 3MF",
   const design = { clearance: 0.2, features: [{ id: "f1", type: "box", size: [20, 20, 30], at: XY, mode: "new", body: "b1" }] };
   const state = ev.build(design);
   const doc = { bodies: { b1: { name: "Box", colour: "white", bands: [{ at: 10, colour: "red" }, { at: 25, colour: "black" }] } } };
-  const slabs = meshesOf(state, doc);
+  const slabs = meshesOf(state, { doc, split: true });
   assert.deepEqual(slabs.map((m) => m.colour), ["white", "red", "black"]);
   near(slabs[0].bbox.max[2], 10, 1e-4);
   near(slabs[1].bbox.min[2], 10, 1e-4);

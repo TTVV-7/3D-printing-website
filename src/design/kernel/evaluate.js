@@ -16,6 +16,9 @@ import { pickRegions, sketchRegions, entityPolyline } from "./sketch.js";
 import { PRESETS, presetMode, presetParams } from "./presets.js";
 import { box, cylinder, faceGeometry, labelled, relabelled, sphere } from "./solids.js";
 import { DEG } from "./vec.js";
+import { edgeSolid, labelEdge } from "./edges.js";
+import { paintLayers } from "./paint.js";
+import { readAsset } from "../model/assets.js";
 
 // A face id is the feature's place in the history and a count: room for
 // 65535 faces a feature.
@@ -201,6 +204,30 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
     return out;
   }
 
+  // Imported meshes, decoded once each.
+  let assets = {};
+  const decoded = new Map();
+  function assetMesh(id) {
+    const a = assets[id];
+    if (!a) throw new Error("The imported model is missing from this design.");
+    const key = `${id}:${a.tris}:${a.v.length}:${a.v.slice(0, 48)}`;
+    let m = decoded.get(key);
+    if (!m) {
+      m = readAsset(a);
+      // Inside out (a mirrored export): turn it the right way.
+      const { positions: p, triangles: tv } = m;
+      let vol = 0;
+      for (let t = 0; t < tv.length; t += 3) {
+        const a0 = 3 * tv[t], b0 = 3 * tv[t + 1], c0 = 3 * tv[t + 2];
+        vol += p[a0] * (p[b0 + 1] * p[c0 + 2] - p[b0 + 2] * p[c0 + 1]) - p[a0 + 1] * (p[b0] * p[c0 + 2] - p[b0 + 2] * p[c0]) + p[a0 + 2] * (p[b0] * p[c0 + 1] - p[b0 + 1] * p[c0]);
+      }
+      if (vol < 0) for (let t = 0; t < tv.length; t += 3) [tv[t + 1], tv[t + 2]] = [tv[t + 2], tv[t + 1]];
+      decoded.set(key, m);
+      if (decoded.size > 8) decoded.delete(decoded.keys().next().value);
+    }
+    return m;
+  }
+
   // A typeface for lettering, or a plain reason it isn't there.
   function fontFor(key) {
     const font = fonts?.get(key);
@@ -277,6 +304,38 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
         if (f.type === "box") solid = box(ctx, (f.size ?? [20, 20, 20]).map((v) => Math.max(0.01, Number(v) || 0.01)));
         else if (f.type === "cylinder") solid = cylinder(ctx, Math.max(0.01, f.diameter / 2), 0, Math.max(0.01, f.height));
         else solid = sphere(ctx, Math.max(0.01, f.diameter / 2));
+        apply(state, f, placed(solid, frame), f.mode ?? "new");
+        return;
+      }
+      case "mesh": {
+        const { positions, triangles, faces } = assetMesh(f.asset);
+        const ids = new Map();
+        const faceID = new Uint32Array(faces.length);
+        for (let t = 0; t < faces.length; t++) {
+          let id = ids.get(faces[t]);
+          if (id === undefined) ids.set(faces[t], (id = ctx.id(`face:${faces[t]}`)));
+          faceID[t] = id;
+        }
+        const mesh = new wasm.Mesh({ numProp: 3, vertProperties: positions, triVerts: triangles, faceID });
+        let solid;
+        try {
+          solid = new wasm.Manifold(mesh);
+        } catch {
+          // Open seams a hair apart: close them, then try again.
+          try {
+            solid = new wasm.Manifold(mesh.merge(0.01));
+          } catch {
+            throw new Error("The imported model isn't a closed solid (it has holes or loose faces), so it can't be joined or cut. Repair it in your CAD program or a mesh fixer and import it again.");
+          }
+        }
+        const k = Number(f.scale) > 0 ? Number(f.scale) : 1;
+        if (k !== 1) {
+          const scaled = solid.scale([k, k, k]);
+          solid.delete();
+          solid = scaled;
+        }
+        const { frame, warning } = placement(f.at, state, find);
+        if (warning) state.issues.push({ feature: f.id, level: "warning", message: warning });
         apply(state, f, placed(solid, frame), f.mode ?? "new");
         return;
       }
@@ -368,6 +427,37 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
       case "remove":
         state.bodies.delete(f.body);
         return;
+      case "edge": {
+        // Fillets or chamfers on edges of a body (edges.js), one after another.
+        const target = state.bodies.get(f.target);
+        if (!target) throw new Error("The body it works on is gone.");
+        const size = Number(f.size) || 0;
+        let body = target;
+        let done = 0;
+        const problems = [];
+        (f.edges ?? []).forEach((e, i) => {
+          const fa = e?.a && find(e.a), fb = e?.b && find(e.b);
+          if (!fa || !fb || fa.body !== f.target || fb.body !== f.target) {
+            problems.push("An edge it rounded is gone.");
+            return;
+          }
+          try {
+            const { solid, convex } = edgeSolid(ctx, body, fa, fb, e.at, { style: f.style, size });
+            const piece = labelEdge(ctx, solid, `${f.style === "chamfer" ? "chamfer" : "fillet"}:${i}`);
+            const next = convex ? body.subtract(piece) : body.add(piece);
+            piece.delete();
+            if (body !== target) body.delete();
+            body = next;
+            done++;
+          } catch (err) {
+            problems.push(err.message);
+          }
+        });
+        if (!done && problems.length) throw new Error(problems[0]);
+        if (problems.length) state.issues.push({ feature: f.id, level: "warning", message: problems[0] });
+        state.bodies.set(f.target, body);
+        return;
+      }
       default:
         throw new Error(`Unknown feature "${f.type}".`);
     }
@@ -378,6 +468,7 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
   // { bodies: Map id -> Manifold, sketches: Map id -> { frame, found }, issues }.
   // The Manifolds belong to the evaluator: don't delete them.
   function build(doc, { upTo = null, extra = null } = {}) {
+    assets = doc.assets ?? {};
     const all = doc.features ?? [];
     const features = upTo === null ? all : all.slice(0, upTo);
     const clearance = Number.isFinite(doc.clearance) ? doc.clearance : 0.2;
@@ -451,6 +542,7 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
 
   return {
     build,
+    wasm,
     faceInfo: (id) => faceInfo.get(id) ?? null,
     featureOfId,
     // Frees a preview's own solids (build's `temporary`).
@@ -522,6 +614,8 @@ export function displayMesh(solid, faceInfo, crease = 35) {
   // Edges: where two faces meet at an angle, and any open edge.
   const seen = new Map();
   const edges = [];
+  // The two faces each edge segment is between, for picking an edge to round.
+  const edgeFaces = [];
   const cos1 = Math.cos(Math.PI / 180);
   for (let t = 0; t < nTri; t++) {
     for (let k = 0; k < 3; k++) {
@@ -537,6 +631,7 @@ export function displayMesh(solid, faceInfo, crease = 35) {
       const d = fn[3 * other] * fn[3 * t] + fn[3 * other + 1] * fn[3 * t + 1] + fn[3 * other + 2] * fn[3 * t + 2];
       if (d > cos1) continue;
       edges.push(p[a * numProp], p[a * numProp + 1], p[a * numProp + 2], p[b * numProp], p[b * numProp + 1], p[b * numProp + 2]);
+      edgeFaces.push(faceID[other], faceID[t]);
     }
   }
 
@@ -551,6 +646,7 @@ export function displayMesh(solid, faceInfo, crease = 35) {
     normals,
     triFace: Uint32Array.from(faceID),
     edges: new Float32Array(edges),
+    edgeFaces: Uint32Array.from(edgeFaces),
     faces,
     volume: solid.volume(),
     area: solid.surfaceArea(),
@@ -584,40 +680,57 @@ export function buildResult(evaluator, state) {
 
 // Each body's closed mesh, for STL and 3MF: [{ id, vertices, triangles,
 // volume, bbox }], vertices [x, y, z, ...] shared by the triangles.
-export function meshesOf(state, doc = null) {
+// Plain meshes of a build's bodies, for STL and 3MF. With `doc` and
+// `faceInfo`, a body's painted faces come out as meshes of their own:
+// { id: "b1~paint~0", body: "b1", colour } after the body they're cut from.
+// With `split`, a body coloured by layer is cut into slabs at its bands'
+// heights, each its own object in its band's colour (a slicer prints them as
+// one): { id: "b1", band: k, colour } (for a 3MF; an STL keeps it whole).
+export function meshesOf(state, { doc = null, faceInfo = null, wasm = null, split = false } = {}) {
   const bodies = [];
-  for (const [id, solid] of state.bodies) {
-    if (solid.isEmpty()) continue;
-    const bands = doc?.bodies?.[id]?.bands ?? [];
-    if (!bands.length) {
-      bodies.push({ id, ...plainMesh(solid) });
-      continue;
+  const push = (id, solid, extra = {}) => {
+    const mesh = solid.getMesh();
+    const { numProp, vertProperties: p, triVerts } = mesh;
+    const count = p.length / numProp;
+    const vertices = new Float32Array(count * 3);
+    for (let v = 0; v < count; v++) {
+      vertices[3 * v] = p[v * numProp];
+      vertices[3 * v + 1] = p[v * numProp + 1];
+      vertices[3 * v + 2] = p[v * numProp + 2];
     }
-    // Colour by layer: the body cut into slabs at its bands' heights, each
-    // its own object in its band's colour (a slicer prints them as one).
-    const bottom = solid.boundingBox().min[2];
+    const { min, max } = solid.boundingBox();
+    bodies.push({ id, ...extra, vertices, triangles: Uint32Array.from(triVerts), volume: solid.volume(), bbox: { min: [...min], max: [...max] } });
+  };
+  // The body (or what's left of it after its painted faces) in its colour,
+  // or in slabs by its layer bands.
+  const pushBody = (id, solid) => {
+    const bands = split ? doc?.bodies?.[id]?.bands ?? [] : [];
+    if (!bands.length) return push(id, solid);
+    const bottom = state.bodies.get(id).boundingBox().min[2];
     const cuts = bands.map((b) => bottom + b.at);
     for (let k = 0; k <= cuts.length; k++) {
       const above = k > 0 ? solid.trimByPlane([0, 0, 1], cuts[k - 1]) : solid;
       const slab = k < cuts.length ? above.trimByPlane([0, 0, -1], -cuts[k]) : above;
       if (above !== solid && above !== slab) above.delete();
-      if (!slab.isEmpty()) bodies.push({ id, band: k, colour: k === 0 ? doc.bodies[id].colour : bands[k - 1].colour, ...plainMesh(slab) });
+      if (!slab.isEmpty()) push(id, slab, { band: k, colour: k === 0 ? doc.bodies[id].colour : bands[k - 1].colour });
       if (slab !== solid) slab.delete();
     }
+  };
+  for (const [id, solid] of state.bodies) {
+    if (solid.isEmpty()) continue;
+    const paint = doc?.bodies?.[id]?.paint;
+    if (!Array.isArray(paint) || !paint.length || !faceInfo || !wasm) {
+      pushBody(id, solid);
+      continue;
+    }
+    const { rest, layers } = paintLayers(wasm, solid, paint, faceInfo);
+    if (!rest.isEmpty()) pushBody(id, rest);
+    layers.forEach((l, i) => {
+      push(`${id}~paint~${i}`, l.solid, { body: id, colour: l.colour });
+      l.solid.delete();
+    });
+    if (rest !== solid) rest.delete();
   }
   return bodies;
 }
 
-function plainMesh(solid) {
-  const mesh = solid.getMesh();
-  const { numProp, vertProperties: p, triVerts } = mesh;
-  const count = p.length / numProp;
-  const vertices = new Float32Array(count * 3);
-  for (let v = 0; v < count; v++) {
-    vertices[3 * v] = p[v * numProp];
-    vertices[3 * v + 1] = p[v * numProp + 1];
-    vertices[3 * v + 2] = p[v * numProp + 2];
-  }
-  const { min, max } = solid.boundingBox();
-  return { vertices, triangles: Uint32Array.from(triVerts), volume: solid.volume(), bbox: { min: [...min], max: [...max] } };
-}

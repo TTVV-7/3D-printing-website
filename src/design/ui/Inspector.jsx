@@ -10,12 +10,16 @@ import {
 import { PRESETS, presetParams } from "../kernel/presets.js";
 import { BASE_PLANES } from "../kernel/frame.js";
 import { acrossFlats, lineAngle, lineLength, radiusForFlats, sketchRegions, withAngle, withLength, withSize, ENTITY_NAMES } from "../kernel/sketch.js";
-import { colourAllowed, coloursUsed, dependents, findFeature, madeBodies, MAX_COLOURS } from "../model/doc.js";
+import { colourAllowed, coloursUsed, dependents, findFeature, madeBodies, MAX_COLOURS, paintAllowed } from "../model/doc.js";
+import { PAINT_DEPTH } from "../kernel/paint.js";
+import { CONSTRAINT_NAMES, analyse, constraintsFor, dimensionText, isDimension, parseRef } from "../kernel/constraints.js";
 import { extentOf, liveBodies } from "../state/editor.js";
 import { Button, LiveTextField, NumberField, Section, Segmented, SelectField, Swatches, TextField, Toggle } from "./fields.jsx";
 import { FontField } from "./FontPicker.jsx";
 import { featureIcon } from "./icons.js";
 import { useEditor, useEditorState } from "./context.js";
+import { usePrice } from "./Status.jsx";
+import { MATERIALS, priceText } from "../state/price.js";
 
 const fmt = (v, d = 1) => (Number.isFinite(v) ? `${Math.round(v * 10 ** d) / 10 ** d}` : "–");
 const sizeText = (bbox) => bbox.max.map((v, i) => fmt(v - bbox.min[i])).join(" × ") + " mm";
@@ -170,6 +174,106 @@ function EntityFields({ sketchId, e }) {
   return null;
 }
 
+// How much of the sketch its constraints hold: Shapr3D's blue (free) and black (held).
+function Freedom({ f }) {
+  const { dof } = useMemo(() => analyse(f.entities ?? [], f.constraints ?? []), [f.entities, f.constraints]);
+  if (!f.entities.length) return null;
+  return (
+    <p className={clsx("flex items-center gap-1.5 text-xs font-medium", dof ? "text-[#2f6fb0]" : "text-ink")}>
+      <span className={clsx("h-2 w-2 rounded-full", dof ? "bg-[#2f6fb0]" : "bg-ink")} />
+      {dof ? `${dof} way${dof === 1 ? "" : "s"} it can still move (blue). Add constraints and dimensions to hold it.` : "Fully defined: every curve is held."}
+    </p>
+  );
+}
+
+const pickedName = (ref, f) => {
+  if (ref === "o") return "the origin";
+  const { id, part } = parseRef(ref);
+  const i = f.entities.findIndex((e) => e.id === id);
+  const e = f.entities[i];
+  if (!e) return "?";
+  const name = `${ENTITY_NAMES[e.kind]} ${i + 1}`;
+  if (!part) return name;
+  if (part === "a") return `start of ${name}`;
+  if (part === "b") return `end of ${name}`;
+  if (part === "c") return `centre of ${name}`;
+  if (part[0] === "k") return `corner ${Number(part.slice(1)) + 1} of ${name}`;
+  if (part[0] === "s") return `side ${Number(part.slice(1)) + 1} of ${name}`;
+  return name;
+};
+
+// The constraints that fit what's picked, a button each.
+function ConstrainButtons({ f, refs }) {
+  const editor = useEditor();
+  const offers = useMemo(() => constraintsFor(refs, f.entities), [refs, f.entities]);
+  return (
+    <Section title="Constrain">
+      <p className="text-xs text-ink/55">Picked: {refs.map((r) => pickedName(r, f)).join(", ")}.{refs.length === 1 && " Shift-click (on a phone, tap) another to relate the two."}</p>
+      {offers.length ? (
+        <div className="flex flex-wrap gap-1.5">
+          {offers.map((c, i) => (
+            <Button key={`${c.type}-${i}`} kind="plain" small onClick={() => editor.addConstraint(c)}>
+              {isDimension(c) ? `${CONSTRAINT_NAMES[c.type]} ${dimensionText(c)}` : CONSTRAINT_NAMES[c.type]}
+            </Button>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-ink/50">Nothing to constrain between those: try two points, two lines, a point and a line, or circles.</p>
+      )}
+    </Section>
+  );
+}
+
+// The constraints on a curve, each to pick or take off.
+function ConstraintList({ f, entity }) {
+  const editor = useEditor();
+  const list = (f.constraints ?? []).filter((c) => c.refs.some((r) => parseRef(r).id === entity));
+  if (!list.length) return null;
+  return (
+    <div>
+      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink/45">Constraints</p>
+      <ul className="space-y-1">
+        {list.map((c) => (
+          <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg bg-ink/[0.04] px-2 py-1 text-xs">
+            <button type="button" className="flex-1 text-left" onClick={() => editor.select({ kind: "constraint", sketch: f.id, id: c.id })}>
+              {CONSTRAINT_NAMES[c.type]}{isDimension(c) ? ` ${dimensionText(c)}` : ""}
+            </button>
+            <button type="button" aria-label="Remove the constraint" className="rounded p-1 text-ink/45 hover:bg-ink/10 hover:text-ink" onClick={() => editor.removeConstraint(c.id)}>
+              <X size={13} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// A constraint picked: a dimension's value to change, or a constraint to remove.
+function ConstraintPanel({ f, sel }) {
+  const editor = useEditor();
+  const c = f.constraints?.find((k) => k.id === sel.id);
+  if (!c) return null;
+  const dim = isDimension(c);
+  return (
+    <Section title={CONSTRAINT_NAMES[c.type]} aside={<Button kind="ghost" small title="Remove (Del)" onClick={() => editor.removeConstraint(c.id)}><Trash2 size={15} /></Button>}>
+      {dim ? (
+        <NumberField
+          key={c.id}
+          label={c.type === "radius" ? (c.diameter ? "Diameter" : "Radius") : c.type === "angle" ? "Angle" : "Distance"}
+          unit={c.type === "angle" ? "°" : "mm"}
+          value={c.value}
+          min={c.type === "angle" ? 0 : 0.01}
+          max={c.type === "angle" ? 180 : Infinity}
+          autoFocus={Boolean(sel.fresh)}
+          onChange={(v) => editor.setConstraintValue(c.id, v)}
+        />
+      ) : (
+        <p className="text-xs text-ink/55">Holds {c.refs.map((r) => pickedName(r, f)).join(" and ")}. Remove it to let them go.</p>
+      )}
+    </Section>
+  );
+}
+
 function SketchPanel() {
   const editor = useEditor();
   const doc = useEditorState((s) => s.doc);
@@ -182,6 +286,7 @@ function SketchPanel() {
   const regions = useMemo(() => (f ? sketchRegions(f.entities ?? []) : null), [f]);
   if (!f) return null;
   const picked = selection?.kind === "entities" ? f.entities.filter((e) => selection.ids.includes(e.id)) : [];
+  const refs = selection?.kind === "entities" ? selection.refs ?? selection.ids : [];
   const plane = f.at?.base ? BASE_PLANES[f.at.base].name : "a face";
   return (
     <>
@@ -190,14 +295,17 @@ function SketchPanel() {
           On {plane}. {f.entities.length ? `${f.entities.length} curve${f.entities.length === 1 ? "" : "s"}, ${regions.regions.length} closed region${regions.regions.length === 1 ? "" : "s"}.` : "Nothing drawn yet."}
           {regions.regions.length > 0 && " Finish to pull the regions up into a solid."}
         </p>
+        <Freedom f={f} />
         <div className="grid grid-cols-2 gap-2">
           <SelectField label="Snap to grid" value={String(grid)} options={[["0", "Off"], ["0.1", "0.1 mm"], ["0.5", "0.5 mm"], ["1", "1 mm"], ["2", "2 mm"], ["5", "5 mm"], ["10", "10 mm"]]} onChange={(v) => editor.set({ grid: Number(v) })} />
           {tool === "polygon" && <NumberField label="Sides" unit="" digits={0} value={sides} min={3} max={64} onChange={(v) => editor.set({ polygonSides: Math.round(v) })} />}
         </div>
       </Section>
+      {refs.length > 0 && <ConstrainButtons f={f} refs={refs} />}
       {picked.length === 1 && (
         <Section title={ENTITY_NAMES[picked[0].kind]} aside={<Button kind="ghost" small title="Delete (Del)" onClick={() => editor.deleteEntities([picked[0].id])}><Trash2 size={15} /></Button>}>
           <EntityFields sketchId={f.id} e={picked[0]} />
+          <ConstraintList f={f} entity={picked[0].id} />
         </Section>
       )}
       {picked.length > 1 && (
@@ -205,7 +313,12 @@ function SketchPanel() {
           <Button kind="danger" small onClick={() => editor.deleteEntities(picked.map((e) => e.id))}><Trash2 size={14} /> Delete them</Button>
         </Section>
       )}
-      {!picked.length && tool === "pointer" && f.entities.length > 0 && <Section><p className="text-xs text-ink/50">Click a curve to change its size or move it.</p></Section>}
+      {selection?.kind === "constraint" && <ConstraintPanel f={f} sel={selection} />}
+      {!picked.length && !refs.length && selection?.kind !== "constraint" && tool === "pointer" && f.entities.length > 0 && (
+        <Section>
+          <p className="text-xs text-ink/50">Drag a point or a curve to change it. Click one to size it; shift-click two (on a phone, tap two) to join them, line them up or dimension the space between.</p>
+        </Section>
+      )}
     </>
   );
 }
@@ -341,6 +454,27 @@ function MadeColours({ f }) {
   );
 }
 
+// An imported part: its scale (inches to millimetres), and what it is.
+function MeshPanel({ f }) {
+  const editor = useEditor();
+  const doc = useEditorState((s) => s.doc);
+  const bodies = useBodies();
+  const asset = doc.assets?.[f.asset];
+  const b = bodies.find((x) => x.id === f.body);
+  const scale = Number(f.scale) > 0 ? Number(f.scale) : 1;
+  return (
+    <FeatureHeader f={f}>
+      <p className="text-xs text-ink/60">Imported from {asset?.name ?? "a file"}{asset ? `, ${asset.tris.toLocaleString()} triangles` : ""}. Sketch on its flat faces, round its edges, cut into it or join to it like any part.</p>
+      {b && <p className="font-mono text-xs text-ink/60">{sizeText(b.bbox)}</p>}
+      <NumberField label="Scale" unit="×" value={scale} min={0.01} max={1000} step={0.1} onChange={(v) => editor.changeFeature(f.id, { scale: v })} />
+      <div className="flex flex-wrap gap-1.5">
+        <Button small onClick={() => editor.changeFeature(f.id, { scale: 25.4 })}>It's in inches</Button>
+        <Button small onClick={() => editor.changeFeature(f.id, { scale: 1 })}>Original size</Button>
+      </div>
+    </FeatureHeader>
+  );
+}
+
 function ShapePanel({ f }) {
   const editor = useEditor();
   const set = (patch) => editor.changeFeature(f.id, patch);
@@ -415,6 +549,51 @@ function RemovePanel({ f }) {
   );
 }
 
+// A fillet or chamfer: its kind, its size, and how many edges it rounds.
+function EdgeStyleFields({ style, size, onChange }) {
+  return (
+    <>
+      <Segmented value={style} onChange={(v) => onChange({ style: v })} options={[["fillet", "Fillet"], ["chamfer", "Chamfer"]]} />
+      <NumberField label={style === "fillet" ? "Radius" : "Distance"} value={size} min={0.1} max={50} step={0.5} onChange={(v) => onChange({ size: v })} />
+    </>
+  );
+}
+
+function EdgePanel({ f }) {
+  const editor = useEditor();
+  const tool = useEditorState((s) => s.tool);
+  const edging = useEditorState((s) => s.edging);
+  const doc = useEditorState((s) => s.doc);
+  const adding = tool === "fillet" && edging === f.id;
+  const n = f.edges.length;
+  return (
+    <FeatureHeader f={f}>
+      <EdgeStyleFields style={f.style} size={f.size} onChange={(patch) => editor.setEdgeStyle(f.id, patch)} />
+      <p className="text-xs text-ink/55">
+        {n} {n === 1 ? "edge" : "edges"} on {doc.bodies[f.target]?.name ?? "a part"}.{" "}
+        {adding ? "Click more edges to add them, or one already done to take it off." : ""}
+      </p>
+      {adding ? (
+        <Button kind="primary" onClick={() => editor.setTool("select")}>Done</Button>
+      ) : (
+        <Button onClick={() => editor.addEdgesTo(f.id)}>Add or take off edges</Button>
+      )}
+    </FeatureHeader>
+  );
+}
+
+function FilletPanel() {
+  const editor = useEditor();
+  const edgeStyle = useEditorState((s) => s.edgeStyle);
+  return (
+    <Section title={edgeStyle.style === "fillet" ? "Round edges" : "Bevel edges"}>
+      <EdgeStyleFields style={edgeStyle.style} size={edgeStyle.size} onChange={(patch) => editor.set({ edgeStyle: { ...edgeStyle, ...patch } })} />
+      <p className="text-xs text-ink/55">Click an edge of a part, where two faces meet. Click more to round them the same way.</p>
+      <Button onClick={() => editor.setTool("select")}>Done</Button>
+    </Section>
+  );
+}
+
 function FeaturePanel({ id, live }) {
   const doc = useEditorState((s) => s.doc);
   const f = findFeature(doc, id);
@@ -436,6 +615,10 @@ function FeaturePanel({ id, live }) {
       return <BooleanPanel f={f} />;
     case "remove":
       return <RemovePanel f={f} />;
+    case "edge":
+      return <EdgePanel f={f} />;
+    case "mesh":
+      return <MeshPanel f={f} />;
     default:
       return <FeatureHeader f={f} />;
   }
@@ -516,6 +699,28 @@ function CombineButtons({ target, tools }) {
   );
 }
 
+// The face picked, in a colour of its own: a thin layer of it prints in that colour.
+function FacePaint({ id, face }) {
+  const editor = useEditor();
+  const doc = useEditorState((s) => s.doc);
+  const bodies = useBodies();
+  const live = bodies.map((b) => b.id);
+  const info = doc.bodies[id];
+  const painted = (info?.paint ?? []).find((p) => p.feature === face.feature && p.key === face.key);
+  if (!face.planar || !face.feature) return <p className="text-[11px] text-ink/45">Only flat faces can be painted a colour of their own for now.</p>;
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs font-medium text-ink/60">This face's colour</p>
+      <Swatches label="This face's colour" filaments={editor.filaments} value={painted?.colour ?? info?.colour} onChange={(key) => editor.paintFace(id, face, key)} allowed={(key) => paintAllowed(doc, id, face, key, live.includes(id) ? live : [...live, id])} />
+      {painted ? (
+        <button type="button" className="text-[11px] font-medium text-ink/60 underline decoration-flame underline-offset-2" onClick={() => editor.paintFace(id, face, null)}>Back to the part's colour</button>
+      ) : (
+        <p className="text-[11px] text-ink/45">The top {PAINT_DEPTH} mm of the face prints in the colour you pick.</p>
+      )}
+    </div>
+  );
+}
+
 function BodyPanel({ id, face }) {
   const editor = useEditor();
   const doc = useEditorState((s) => s.doc);
@@ -549,6 +754,7 @@ function BodyPanel({ id, face }) {
             {faceFeature && faceFeature.id !== maker?.id && <p>This face comes from <button type="button" className="font-medium text-ink underline decoration-flame underline-offset-2" onClick={() => editor.select({ kind: "feature", id: faceFeature.id })}>{faceFeature.name}</button>.</p>}
           </div>
         )}
+        {face && <FacePaint id={id} face={face} />}
         {face?.planar && (
           <div className="flex flex-wrap gap-1.5">
             <Button small kind="dark" onClick={() => editor.startSketchOn({ o: face.centroid, n: face.n, ...(face.feature ? { ref: { feature: face.feature, key: face.key } } : {}) }, { target: id })}><PenLine size={14} /> Sketch on this face</Button>
@@ -625,6 +831,22 @@ function PlacingPanel({ placing }) {
   );
 }
 
+function PriceSection() {
+  const editor = useEditor();
+  const price = usePrice();
+  const material = useEditorState((s) => s.material);
+  if (!price) return null;
+  const hours = price.hours < 1 ? `${Math.max(10, Math.round((price.hours * 60) / 5) * 5)} min` : `${Math.round(price.hours * 2) / 2} h`;
+  return (
+    <Section title="Price">
+      <p className="font-display text-2xl font-semibold">≈ {priceText(price)}</p>
+      <p className="text-xs text-ink/60">About {Math.max(1, Math.round(price.grams))} g of {material}, {hours} of printing.{price.atMinimum ? " That's the smallest order, so it's the minimum price." : ""}</p>
+      <Segmented value={material} onChange={(m) => editor.set({ material: m })} options={MATERIALS.map((m) => [m, m])} />
+      <p className="text-[11px] text-ink/45">A ballpark from its size. Up to four colours cost the same. I confirm the price when I check your design.</p>
+    </Section>
+  );
+}
+
 function DesignPanel() {
   const editor = useEditor();
   const doc = useEditorState((s) => s.doc);
@@ -648,6 +870,7 @@ function DesignPanel() {
           <p className="text-xs text-ink/50">Nothing made yet.</p>
         )}
       </Section>
+      <PriceSection />
       <Section title="Keys">
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-ink/60">
           {[["S", "Sketch"], ["L R C A G", "Line, rectangle, circle, arc, polygon"], ["E", "Extrude"], ["T", "Text"], ["P", "Presets"], ["M", "Move"], ["F / H", "Fit the view / home"], ["Esc", "Back out"], ["Del", "Delete"], ["Ctrl Z", "Undo"]].map(([k, v]) => (
@@ -671,6 +894,7 @@ export function useInspectorTopic() {
   if (placing) return "placing";
   if (tool === "move") return "move";
   if (selection) return selection.kind;
+  if (tool === "fillet") return "fillet";
   return null;
 }
 
@@ -686,6 +910,8 @@ export function Inspector() {
       return <FeaturePanel id={extrude.id} live />;
     case "placing":
       return <PlacingPanel placing={placing} />;
+    case "fillet":
+      return <FilletPanel />;
     case "move":
       return <MovePanel id={selection?.kind === "body" ? selection.id : null} />;
     case "feature":

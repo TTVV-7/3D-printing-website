@@ -2,7 +2,7 @@
 
 import {
   ArrowUpFromLine, Bolt, Box, CircleDashed, CircleDot, Combine, Copy, Cylinder, Disc, Globe, Hexagon, KeyRound, Magnet, Move3d, Nut,
-  Package, PackageOpen, PawPrint, PenLine, SprayCan, Tag, Trash2, Type,
+  FileUp, LayoutGrid, Package, PackageOpen, PawPrint, PenLine, Radius, SprayCan, Tag, Trash2, Type,
 } from "lucide-react";
 
 export const TEMPLATE_ICONS = {
@@ -25,12 +25,17 @@ export const PRESET_ICONS = {
   magnet: Magnet,
   jar: Package,
   cap: PackageOpen,
+  gridfinity: LayoutGrid,
 };
 
 export function featureIcon(f) {
   switch (f?.type) {
     case "sketch":
       return PenLine;
+    case "edge":
+      return Radius;
+    case "mesh":
+      return FileUp;
     case "extrude":
       return ArrowUpFromLine;
     case "box":
