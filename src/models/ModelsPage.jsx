@@ -212,6 +212,27 @@ export function ModelsPage() {
               <ShoppingBag size={16} /> Shop on Etsy
             </a>
           )}
+          {site.worldDriveBuildUrl && (
+            // Construction equipment and site layouts live in World Drive Build,
+            // which does them far better than a gallery of models here. Up in
+            // the hero so it's seen without scrolling past every model.
+            <a
+              href={site.worldDriveBuildUrl}
+              target="_blank"
+              rel="noopener"
+              onClick={() => track("World Drive Build")}
+              className="group mt-8 flex max-w-2xl items-center justify-between gap-4 rounded-2xl bg-white/[0.06] p-5 ring-1 ring-inset ring-white/15 transition hover:bg-white/10 hover:ring-white/30 sm:p-6"
+            >
+              <span>
+                <span className="block text-xs font-medium uppercase tracking-wider text-flame">World Drive Build</span>
+                <span className="mt-1 block font-display text-lg font-semibold">Planning a construction site?</span>
+                <span className="mt-1 block text-sm text-white/65">
+                  Lay it out in 3D on a real map, with excavators, trailers, fencing and more, at worlddrive.app/build.
+                </span>
+              </span>
+              <ArrowUpRight size={22} className="flex-none text-flame transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </a>
+          )}
         </div>
       </section>
 
@@ -304,27 +325,6 @@ export function ModelsPage() {
             </a>
             .
           </p>
-
-          {site.worldDriveBuildUrl && (
-            // Construction equipment and site layouts live in World Drive Build,
-            // which does them far better than a gallery of models here.
-            <a
-              href={site.worldDriveBuildUrl}
-              target="_blank"
-              rel="noopener"
-              onClick={() => track("World Drive Build")}
-              className="group mt-10 flex max-w-2xl items-center justify-between gap-4 rounded-2xl bg-ink p-5 text-white transition hover:bg-ink/90 sm:p-6"
-            >
-              <span>
-                <span className="block text-xs font-medium uppercase tracking-wider text-flame">World Drive Build</span>
-                <span className="mt-1 block font-display text-lg font-semibold">Planning a construction site?</span>
-                <span className="mt-1 block text-sm text-white/65">
-                  Lay it out in 3D on a real map, with excavators, trailers, fencing and more, at worlddrive.app/build.
-                </span>
-              </span>
-              <ArrowUpRight size={22} className="flex-none text-flame transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-            </a>
-          )}
         </div>
       </section>
 
