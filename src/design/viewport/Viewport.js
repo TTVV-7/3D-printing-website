@@ -1417,6 +1417,12 @@ export class Viewport {
       return;
     }
     if (body) {
+      // A shell picked: clicking its part's faces opens or closes them.
+      const sel = s.selection?.kind === "feature" ? findFeature(s.doc, s.selection.id) : null;
+      if (sel?.type === "shell" && sel.target === body.body && body.face?.feature && !add) {
+        this.editor.toggleShellFace(sel.id, body.face);
+        return;
+      }
       this.editor.pickBody(body.body, body.face, { add });
       return;
     }

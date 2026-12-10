@@ -40,7 +40,7 @@ export function takeId(doc, kind) {
   return [{ ...doc, seq: { ...doc.seq, [kind]: n } }, `${kind}${n}`];
 }
 
-const KIND_NAMES = { sketch: "Sketch", extrude: "Extrude", revolve: "Revolve", pattern: "Pattern", box: "Box", cylinder: "Cylinder", sphere: "Sphere", transform: "Move", boolean: "Combine", remove: "Remove" };
+const KIND_NAMES = { sketch: "Sketch", extrude: "Extrude", revolve: "Revolve", pattern: "Pattern", shell: "Shell", box: "Box", cylinder: "Cylinder", sphere: "Sphere", transform: "Move", boolean: "Combine", remove: "Remove" };
 
 // A name for a new feature: "Extrude 3", or the preset's ("Bolt 2").
 export function newFeatureName(doc, feature) {

@@ -899,6 +899,41 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     track("Design pattern", { kind });
   }
 
+  // Hollow a part to walls, open on one face: the face picked, else its top.
+  function shellBody(bodyId, face = null) {
+    const s = get();
+    const b = s.built?.bodies.find((x) => x.id === bodyId);
+    if (!b || b.empty) return toast("That part has nothing to hollow yet.");
+    const { min, max } = b.bbox;
+    const span = Math.min(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+    const thickness = Math.max(0.4, Math.min(2, Math.round((span / 5) * 10) / 10));
+    let open = face?.feature && face.planar ? face : null;
+    if (!open) {
+      const tops = (b.faces ?? []).filter((x) => x.feature && x.planar && x.n[2] > 0.99);
+      open = tops.sort((p, q) => q.centroid[2] - p.centroid[2] || q.area - p.area)[0] ?? null;
+    }
+    const [doc, f] = addFeature(s.doc, { type: "shell", target: bodyId, thickness, open: open ? [{ feature: open.feature, key: open.key }] : [] });
+    commit(doc);
+    set({ selection: { kind: "feature", id: f.id }, tool: "select" });
+    track("Design shell");
+  }
+
+  function setShell(id, patch) {
+    const f = findFeature(get().doc, id);
+    if (!f || f.type !== "shell") return;
+    commit(updateFeature(get().doc, id, { ...f, ...patch }), { merge: `feature:${id}:${Object.keys(patch).join(",")}` });
+  }
+
+  // A face of the shelled part clicked: open it, or close it again.
+  function toggleShellFace(id, ref) {
+    const f = findFeature(get().doc, id);
+    if (!f || f.type !== "shell" || !ref?.feature) return;
+    const open = f.open ?? [];
+    const has = open.some((r) => r.feature === ref.feature && r.key === ref.key);
+    const next = has ? open.filter((r) => !(r.feature === ref.feature && r.key === ref.key)) : [...open, { feature: ref.feature, key: ref.key }];
+    commit(updateFeature(get().doc, id, { ...f, open: next }));
+  }
+
   function setPattern(id, patch) {
     const s = get();
     const f = findFeature(s.doc, id);
@@ -1180,6 +1215,9 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     setSketchPlane,
     patternBody,
     setPattern,
+    shellBody,
+    setShell,
+    toggleShellFace,
     setExtrude,
     toggleRegion,
     finishExtrude,

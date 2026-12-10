@@ -5,7 +5,7 @@
 import { useMemo } from "react";
 import { clsx } from "clsx";
 import {
-  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Copy, Crosshair, Eye, EyeOff, FlipVertical2, Move3d, PenLine, Rotate3d, Cone, Trash2, X, Grid2x2, FlipHorizontal2,
+  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Copy, Crosshair, Eye, EyeOff, FlipVertical2, Move3d, PenLine, Rotate3d, Cone, Trash2, X, Grid2x2, FlipHorizontal2, PackageOpen,
 } from "lucide-react";
 import { PRESETS, presetParams } from "../kernel/presets.js";
 import { BASE_PLANES } from "../kernel/frame.js";
@@ -428,6 +428,48 @@ function RevolvePanel({ f }) {
   );
 }
 
+// --- shell ------------------------------------------------------------------------
+
+// What to call an open face in the list: which way it faces.
+function faceLabel(face) {
+  if (!face) return "A face";
+  const [x, y, z] = face.n;
+  if (z > 0.9) return "Top face";
+  if (z < -0.9) return "Bottom face";
+  if (Math.abs(z) < 0.1) return Math.abs(x) > Math.abs(y) ? (x > 0 ? "Right face" : "Left face") : y > 0 ? "Back face" : "Front face";
+  return face.planar ? "Sloped face" : "Curved face";
+}
+
+function ShellPanel({ f }) {
+  const editor = useEditor();
+  const bodies = useBodies();
+  const doc = useEditorState((s) => s.doc);
+  const b = bodies.find((x) => x.id === f.target);
+  const open = f.open ?? [];
+  const faceOf = (r) => b?.faces?.find((x) => x.feature === r.feature && x.key === r.key);
+  return (
+    <FeatureHeader f={f}>
+      <NumberField label="Walls" value={f.thickness ?? 2} step={0.2} min={0.2} onChange={(v) => editor.setShell(f.id, { thickness: Math.max(0.2, v || 2) })} />
+      <div className="space-y-1">
+        <p className="text-xs font-medium text-ink/70">Open faces</p>
+        {open.length ? (
+          <ul className="space-y-1">
+            {open.map((r) => (
+              <li key={`${r.feature}:${r.key}`} className="flex items-center justify-between rounded-md bg-ink/[0.04] px-2 py-1 text-xs">
+                <span>{faceLabel(faceOf(r))} <span className="text-ink/45">of {findFeature(doc, r.feature)?.name ?? "a feature"}</span></span>
+                <button type="button" title="Close this face" className="rounded p-0.5 text-ink/50 hover:bg-ink/10 hover:text-ink" onClick={() => editor.toggleShellFace(f.id, r)}><X size={13} /></button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-ink/55">None: the part is hollow inside, closed all round.</p>
+        )}
+      </div>
+      <p className="text-xs text-ink/55">Click a face of {doc.bodies[f.target]?.name ?? "the part"} to open it, or click its rim to close it again.</p>
+    </FeatureHeader>
+  );
+}
+
 // --- patterns and mirrors ------------------------------------------------------------------
 
 function PatternPanel({ f }) {
@@ -691,6 +733,8 @@ function FeaturePanel({ id, live }) {
       return <RevolvePanel f={f} />;
     case "pattern":
       return <PatternPanel f={f} />;
+    case "shell":
+      return <ShellPanel f={f} />;
     case "preset":
       return <PresetPanel f={f} />;
     case "box":
@@ -801,6 +845,7 @@ function BodyPanel({ id, face }) {
           <Button small onClick={() => editor.copyBody(id)}><Copy size={14} /> Copy</Button>
           <Button small onClick={() => editor.patternBody(id, "linear")}><Grid2x2 size={14} /> Pattern</Button>
           <Button small onClick={() => editor.patternBody(id, "mirror")}><FlipHorizontal2 size={14} /> Mirror</Button>
+          <Button small title="Hollow it out, open on the face picked (or its top)" onClick={() => editor.shellBody(id, face)}><PackageOpen size={14} /> Shell</Button>
           <Button small onClick={() => editor.toggleHidden(id)}>{hidden[id] ? <Eye size={14} /> : <EyeOff size={14} />} {hidden[id] ? "Show" : "Hide"}</Button>
           <Button small kind="danger" onClick={() => editor.removeBody(id)}><Trash2 size={14} /> Delete</Button>
         </div>

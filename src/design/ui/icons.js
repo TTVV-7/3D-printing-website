@@ -42,6 +42,8 @@ export function featureIcon(f) {
       return f.kind === "mirror" ? FlipHorizontal2 : Grid2x2;
     case "revolve":
       return Cone;
+    case "shell":
+      return PackageOpen;
     case "box":
       return Box;
     case "cylinder":

@@ -21,6 +21,7 @@ import { paintLayers } from "./paint.js";
 import { readAsset } from "../model/assets.js";
 import { revolveRegions } from "./revolve.js";
 import { patternCopies } from "./pattern.js";
+import { shellSolid } from "./shell.js";
 
 // A face id is the feature's place in the history and a count: room for
 // 65535 faces a feature.
@@ -459,6 +460,23 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
       case "remove":
         state.bodies.delete(f.body);
         return;
+      case "shell": {
+        // Hollowed to walls `thickness` thick, the faces in `open` left open (shell.js).
+        const target = state.bodies.get(f.target);
+        if (!target) throw new Error("The body it hollows is gone.");
+        const open = new Set();
+        let lost = 0;
+        for (const ref of f.open ?? []) {
+          const face = ref && find(ref);
+          if (face && face.body === f.target) open.add(face.id);
+          else lost++;
+        }
+        if (lost) state.issues.push({ feature: f.id, level: "warning", message: "A face it left open is gone; that side is closed now." });
+        const inside = ctx.id("inside");
+        const out = shellSolid(wasm, target, { thickness: f.thickness, open, label: (s) => labelled(wasm, s, () => inside) });
+        state.bodies.set(f.target, out);
+        return;
+      }
       case "edge": {
         // Fillets or chamfers on edges of a body (edges.js). Each edge is
         // measured on the body as it was before any of them, so edges that
