@@ -14,6 +14,7 @@
 // parts (lettering.js): an inlay or a keyring's letters are bodies too, kept
 // in `parts: { key: bodyId }` so each can have its own colour.
 
+import { constraintsLeft } from "../kernel/constraints.js";
 import { PRESETS, presetMode, presetParams, presetParts } from "../kernel/presets.js";
 import { ENTITY_NAMES } from "../kernel/sketch.js";
 
@@ -234,10 +235,31 @@ export function updateEntity(doc, sketchId, entity) {
   return updateFeature(doc, sketchId, { entities: sk.entities.map((e) => (e.id === entity.id ? entity : e)) });
 }
 
+// Taking curves away takes the constraints on them too.
 export function removeEntities(doc, sketchId, ids) {
   const sk = findFeature(doc, sketchId);
   const drop = new Set(ids);
-  return updateFeature(doc, sketchId, { entities: sk.entities.filter((e) => !drop.has(e.id)) });
+  const entities = sk.entities.filter((e) => !drop.has(e.id));
+  return updateFeature(doc, sketchId, { entities, ...(sk.constraints ? { constraints: constraintsLeft(sk.constraints, entities) } : {}) });
+}
+
+// Constraints (kernel/constraints.js) added to a sketch, each with an id: [doc, made].
+export function addConstraints(doc, sketchId, list) {
+  let next = doc;
+  const made = [];
+  for (const c of list) {
+    let id;
+    [next, id] = takeId(next, "k");
+    made.push({ ...c, id });
+  }
+  const sk = findFeature(next, sketchId);
+  return [updateFeature(next, sketchId, { constraints: [...(sk?.constraints ?? []), ...made] }), made];
+}
+
+export function removeConstraints(doc, sketchId, ids) {
+  const sk = findFeature(doc, sketchId);
+  const drop = new Set(ids);
+  return updateFeature(doc, sketchId, { constraints: (sk.constraints ?? []).filter((c) => !drop.has(c.id)) });
 }
 
 export const entityName = (e, i) => `${ENTITY_NAMES[e.kind] ?? "Curve"} ${i + 1}`;
@@ -257,6 +279,7 @@ export function readDoc(json) {
     if (ids.has(f.id)) throw new Error("This design's history is damaged.");
     ids.add(f.id);
     if (f.type === "sketch" && !Array.isArray(f.entities)) throw new Error("A sketch in this design is damaged.");
+    if (f.type === "sketch" && f.constraints !== undefined && (!Array.isArray(f.constraints) || f.constraints.some((c) => !c || typeof c.type !== "string" || !Array.isArray(c.refs)))) throw new Error("A sketch in this design is damaged.");
   }
   return {
     ...emptyDoc(),

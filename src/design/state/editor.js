@@ -4,14 +4,15 @@
 // kernel worker rebuilds the bodies whenever the design changes.
 
 import {
-  addEntities, addFeature, colourAllowed, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBodies, madeBody, modeOf, partBodies, readDoc,
-  removeEntities, removeFeature, renameFeature, setBody, summary, takeId, updateEntity, updateFeature, withBody, withParts, BED, DEFAULT_COLOUR, MAX_COLOURS,
+  addConstraints, addEntities, addFeature, colourAllowed, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBodies, madeBody, modeOf, partBodies, readDoc,
+  removeConstraints, removeEntities, removeFeature, renameFeature, setBody, summary, takeId, updateEntity, updateFeature, withBody, withParts, BED, DEFAULT_COLOUR, MAX_COLOURS,
 } from "../model/doc.js";
 import { TEMPLATES, addTemplate } from "../model/templates.js";
 import { PRESETS, presetMode, presetParams } from "../kernel/presets.js";
 import { frameFrom } from "../kernel/frame.js";
 import { designBytes, fileSlug, readDesignBytes, to3mf, toStl } from "../export/formats.js";
 import { createStore } from "./store.js";
+import { CONSTRAINT_NAMES, inferConstraints, isDimension, rankOf, solve } from "../kernel/constraints.js";
 
 const SAVE_KEY = "printyours.design.v1";
 // Changes to one thing this close together undo as one (a drag, typing).
@@ -22,7 +23,7 @@ export const SKETCH_TOOLS = ["line", "rect", "circle", "arc", "polygon"];
 export const HINTS = {
   select: "Click a part or a face. Drag to turn the view, right-drag to pan, scroll or pinch to zoom.",
   plane: "Pick a plane or a flat face of a part to sketch on.",
-  pointer: "Click a curve to change its size, or pick a drawing tool.",
+  pointer: "Drag a point or a curve, click one to size it, shift-click two to constrain them.",
   line: "Click to add points. Double-click or press Enter to stop. Type a length after a click.",
   rect: "Click one corner, then the opposite one. Type the width after the first click.",
   circle: "Click the centre, then the edge. Type a diameter after the first click.",
@@ -235,9 +236,11 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     if (sel?.kind === "entities") {
       const sk = findFeature(s.doc, sel.sketch);
       const ids = sel.ids.filter((id) => sk?.entities?.some((e) => e.id === id));
-      if (ids.length !== sel.ids.length) patch.selection = ids.length ? { ...sel, ids } : null;
+      const refs = sel.refs?.filter((r) => ["o", "x", "y"].includes(r) || ids.includes(r.split(":")[0]));
+      if (ids.length !== sel.ids.length) patch.selection = ids.length || refs?.length ? { ...sel, ids, refs } : null;
     }
     if (sel?.kind === "regions" && !findFeature(s.doc, sel.sketch)) patch.selection = null;
+    if (sel?.kind === "constraint" && !findFeature(s.doc, sel.sketch)?.constraints?.some((c) => c.id === sel.id)) patch.selection = null;
     set(patch);
   }
 
@@ -308,6 +311,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     if (s.placing) return set({ placing: null, tool: "select" });
     if (s.sketch) {
       if (s.tool !== "pointer") return set({ tool: "pointer", selection: null });
+      if (s.selection) return select(null);
       return finishSketch({ extrude: false });
     }
     if (s.tool !== "select") return set({ tool: "select" });
@@ -404,19 +408,93 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     }
   }
 
+  // A curve drawn: added with the constraints where it was drawn gives it
+  // (its ends on others joined, level lines kept level).
   function addEntity(entity) {
     const s = get();
     if (!s.sketch) return null;
-    const [doc, made] = addEntities(s.doc, s.sketch.id, [entity]);
+    let [doc, made] = addEntities(s.doc, s.sketch.id, [entity]);
+    const sk = findFeature(doc, s.sketch.id);
+    const inferred = inferConstraints(sk.entities, made[0]);
+    if (inferred.length) [doc] = addConstraints(doc, s.sketch.id, inferred);
     commit(doc);
     return made[0];
   }
 
+  const sketchFor = (s = get()) => {
+    const id = s.sketch?.id ?? s.selection?.sketch;
+    return id ? findFeature(s.doc, id) : null;
+  };
+
+  // A curve changed by hand (the inspector's fields): it's kept as typed and
+  // the rest of the sketch follows its constraints; if they won't let it be,
+  // it goes as near as they allow.
   function changeEntity(entity) {
     const s = get();
-    const sk = s.sketch?.id ?? s.selection?.sketch;
+    const sk = sketchFor(s);
     if (!sk) return;
-    commit(updateEntity(s.doc, sk, entity), { merge: `entity:${entity.id}` });
+    const cons = sk.constraints ?? [];
+    if (!cons.length) return commit(updateEntity(s.doc, sk.id, entity), { merge: `entity:${entity.id}` });
+    const tried = sk.entities.map((e) => (e.id === entity.id ? entity : e));
+    let r = solve(tried, cons, { hold: [entity.id] });
+    if (!r.ok) {
+      r = solve(sk.entities, cons, { drag: { id: entity.id, to: entity } });
+      if (!r.ok) return toast("Its constraints won't let it change that way.");
+      toast("Its constraints hold it: change or remove them to go further.");
+    }
+    commit(updateFeature(s.doc, sk.id, { entities: r.entities }), { merge: `entity:${entity.id}` });
+  }
+
+  // A point or a curve dragged in the sketch (the view calls this as the
+  // pointer moves; one drag undoes as one). `drag` as kernel/constraints.js
+  // solve() takes it.
+  function dragSketch(drag, key) {
+    const s = get();
+    const sk = sketchFor(s);
+    if (!sk) return false;
+    const r = solve(sk.entities, sk.constraints ?? [], { drag });
+    if (!r.ok) return false;
+    commit(updateFeature(s.doc, sk.id, { entities: r.entities }), { merge: `drag:${key}` });
+    return true;
+  }
+
+  // A constraint added (from constraintsFor): the sketch moves to keep it,
+  // unless it can't, or the others already hold it.
+  function addConstraint(c) {
+    const s = get();
+    const sk = sketchFor(s);
+    if (!sk) return;
+    const cons = sk.constraints ?? [];
+    const next = [...cons, c];
+    const r = solve(sk.entities, next, { hold: [] });
+    const name = CONSTRAINT_NAMES[c.type] ?? "That";
+    if (!r.ok) return toast(`${name} can't hold with the sketch's other constraints.`, "error");
+    if (rankOf(r.entities, next) <= rankOf(sk.entities, cons)) return toast(`The other constraints already hold that: no ${name.toLowerCase()} needed.`);
+    const [doc, made] = addConstraints(updateFeature(s.doc, sk.id, { entities: r.entities }), sk.id, [c]);
+    commit(doc);
+    track("Design constraint", { type: c.type });
+    if (isDimension(c)) set({ selection: { kind: "constraint", sketch: sk.id, id: made[0].id, fresh: true } });
+  }
+
+  // A dimension's value typed in: the sketch follows.
+  function setConstraintValue(id, value) {
+    const s = get();
+    const sk = sketchFor(s);
+    const c = sk?.constraints?.find((k) => k.id === id);
+    const v = Number(value);
+    if (!c || !Number.isFinite(v) || v < 0) return;
+    const cons = sk.constraints.map((k) => (k.id === id ? { ...k, value: v } : k));
+    const r = solve(sk.entities, cons);
+    if (!r.ok) return toast("The sketch can't take that size with its other constraints.", "error");
+    commit(updateFeature(s.doc, sk.id, { entities: r.entities, constraints: cons }), { merge: `constraint:${id}` });
+  }
+
+  function removeConstraint(id) {
+    const s = get();
+    const sk = sketchFor(s);
+    if (!sk) return;
+    commit(removeConstraints(s.doc, sk.id, [id]));
+    if (s.selection?.kind === "constraint" && s.selection.id === id) select(null);
   }
 
   function deleteEntities(ids) {
@@ -719,6 +797,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     const sel = s.selection;
     if (!sel) return;
     if (sel.kind === "entities") return deleteEntities(sel.ids);
+    if (sel.kind === "constraint") return removeConstraint(sel.id);
     if (sel.kind === "body") return removeBody(sel.id);
     if (sel.kind === "bodies") {
       commit(withoutBodies(s, sel.ids));
@@ -855,6 +934,10 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     finishSketch,
     addEntity,
     changeEntity,
+    dragSketch,
+    addConstraint,
+    setConstraintValue,
+    removeConstraint,
     deleteEntities,
     startExtrude,
     setExtrude,

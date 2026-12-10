@@ -11,6 +11,7 @@ import { PRESETS, presetParams } from "../kernel/presets.js";
 import { BASE_PLANES } from "../kernel/frame.js";
 import { acrossFlats, lineAngle, lineLength, radiusForFlats, sketchRegions, withAngle, withLength, withSize, ENTITY_NAMES } from "../kernel/sketch.js";
 import { colourAllowed, dependents, findFeature, madeBodies, MAX_COLOURS } from "../model/doc.js";
+import { CONSTRAINT_NAMES, analyse, constraintsFor, dimensionText, isDimension, parseRef } from "../kernel/constraints.js";
 import { extentOf, liveBodies } from "../state/editor.js";
 import { Button, LiveTextField, NumberField, Section, Segmented, SelectField, Swatches, TextField, Toggle } from "./fields.jsx";
 import { FontField } from "./FontPicker.jsx";
@@ -170,6 +171,106 @@ function EntityFields({ sketchId, e }) {
   return null;
 }
 
+// How much of the sketch its constraints hold: Shapr3D's blue (free) and black (held).
+function Freedom({ f }) {
+  const { dof } = useMemo(() => analyse(f.entities ?? [], f.constraints ?? []), [f.entities, f.constraints]);
+  if (!f.entities.length) return null;
+  return (
+    <p className={clsx("flex items-center gap-1.5 text-xs font-medium", dof ? "text-[#2f6fb0]" : "text-ink")}>
+      <span className={clsx("h-2 w-2 rounded-full", dof ? "bg-[#2f6fb0]" : "bg-ink")} />
+      {dof ? `${dof} way${dof === 1 ? "" : "s"} it can still move (blue). Add constraints and dimensions to hold it.` : "Fully defined: every curve is held."}
+    </p>
+  );
+}
+
+const pickedName = (ref, f) => {
+  if (ref === "o") return "the origin";
+  const { id, part } = parseRef(ref);
+  const i = f.entities.findIndex((e) => e.id === id);
+  const e = f.entities[i];
+  if (!e) return "?";
+  const name = `${ENTITY_NAMES[e.kind]} ${i + 1}`;
+  if (!part) return name;
+  if (part === "a") return `start of ${name}`;
+  if (part === "b") return `end of ${name}`;
+  if (part === "c") return `centre of ${name}`;
+  if (part[0] === "k") return `corner ${Number(part.slice(1)) + 1} of ${name}`;
+  if (part[0] === "s") return `side ${Number(part.slice(1)) + 1} of ${name}`;
+  return name;
+};
+
+// The constraints that fit what's picked, a button each.
+function ConstrainButtons({ f, refs }) {
+  const editor = useEditor();
+  const offers = useMemo(() => constraintsFor(refs, f.entities), [refs, f.entities]);
+  return (
+    <Section title="Constrain">
+      <p className="text-xs text-ink/55">Picked: {refs.map((r) => pickedName(r, f)).join(", ")}.{refs.length === 1 && " Shift-click (on a phone, tap) another to relate the two."}</p>
+      {offers.length ? (
+        <div className="flex flex-wrap gap-1.5">
+          {offers.map((c, i) => (
+            <Button key={`${c.type}-${i}`} kind="plain" small onClick={() => editor.addConstraint(c)}>
+              {isDimension(c) ? `${CONSTRAINT_NAMES[c.type]} ${dimensionText(c)}` : CONSTRAINT_NAMES[c.type]}
+            </Button>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-ink/50">Nothing to constrain between those: try two points, two lines, a point and a line, or circles.</p>
+      )}
+    </Section>
+  );
+}
+
+// The constraints on a curve, each to pick or take off.
+function ConstraintList({ f, entity }) {
+  const editor = useEditor();
+  const list = (f.constraints ?? []).filter((c) => c.refs.some((r) => parseRef(r).id === entity));
+  if (!list.length) return null;
+  return (
+    <div>
+      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink/45">Constraints</p>
+      <ul className="space-y-1">
+        {list.map((c) => (
+          <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg bg-ink/[0.04] px-2 py-1 text-xs">
+            <button type="button" className="flex-1 text-left" onClick={() => editor.select({ kind: "constraint", sketch: f.id, id: c.id })}>
+              {CONSTRAINT_NAMES[c.type]}{isDimension(c) ? ` ${dimensionText(c)}` : ""}
+            </button>
+            <button type="button" aria-label="Remove the constraint" className="rounded p-1 text-ink/45 hover:bg-ink/10 hover:text-ink" onClick={() => editor.removeConstraint(c.id)}>
+              <X size={13} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// A constraint picked: a dimension's value to change, or a constraint to remove.
+function ConstraintPanel({ f, sel }) {
+  const editor = useEditor();
+  const c = f.constraints?.find((k) => k.id === sel.id);
+  if (!c) return null;
+  const dim = isDimension(c);
+  return (
+    <Section title={CONSTRAINT_NAMES[c.type]} aside={<Button kind="ghost" small title="Remove (Del)" onClick={() => editor.removeConstraint(c.id)}><Trash2 size={15} /></Button>}>
+      {dim ? (
+        <NumberField
+          key={c.id}
+          label={c.type === "radius" ? (c.diameter ? "Diameter" : "Radius") : c.type === "angle" ? "Angle" : "Distance"}
+          unit={c.type === "angle" ? "°" : "mm"}
+          value={c.value}
+          min={c.type === "angle" ? 0 : 0.01}
+          max={c.type === "angle" ? 180 : Infinity}
+          autoFocus={Boolean(sel.fresh)}
+          onChange={(v) => editor.setConstraintValue(c.id, v)}
+        />
+      ) : (
+        <p className="text-xs text-ink/55">Holds {c.refs.map((r) => pickedName(r, f)).join(" and ")}. Remove it to let them go.</p>
+      )}
+    </Section>
+  );
+}
+
 function SketchPanel() {
   const editor = useEditor();
   const doc = useEditorState((s) => s.doc);
@@ -182,6 +283,7 @@ function SketchPanel() {
   const regions = useMemo(() => (f ? sketchRegions(f.entities ?? []) : null), [f]);
   if (!f) return null;
   const picked = selection?.kind === "entities" ? f.entities.filter((e) => selection.ids.includes(e.id)) : [];
+  const refs = selection?.kind === "entities" ? selection.refs ?? selection.ids : [];
   const plane = f.at?.base ? BASE_PLANES[f.at.base].name : "a face";
   return (
     <>
@@ -190,14 +292,17 @@ function SketchPanel() {
           On {plane}. {f.entities.length ? `${f.entities.length} curve${f.entities.length === 1 ? "" : "s"}, ${regions.regions.length} closed region${regions.regions.length === 1 ? "" : "s"}.` : "Nothing drawn yet."}
           {regions.regions.length > 0 && " Finish to pull the regions up into a solid."}
         </p>
+        <Freedom f={f} />
         <div className="grid grid-cols-2 gap-2">
           <SelectField label="Snap to grid" value={String(grid)} options={[["0", "Off"], ["0.1", "0.1 mm"], ["0.5", "0.5 mm"], ["1", "1 mm"], ["2", "2 mm"], ["5", "5 mm"], ["10", "10 mm"]]} onChange={(v) => editor.set({ grid: Number(v) })} />
           {tool === "polygon" && <NumberField label="Sides" unit="" digits={0} value={sides} min={3} max={64} onChange={(v) => editor.set({ polygonSides: Math.round(v) })} />}
         </div>
       </Section>
+      {refs.length > 0 && <ConstrainButtons f={f} refs={refs} />}
       {picked.length === 1 && (
         <Section title={ENTITY_NAMES[picked[0].kind]} aside={<Button kind="ghost" small title="Delete (Del)" onClick={() => editor.deleteEntities([picked[0].id])}><Trash2 size={15} /></Button>}>
           <EntityFields sketchId={f.id} e={picked[0]} />
+          <ConstraintList f={f} entity={picked[0].id} />
         </Section>
       )}
       {picked.length > 1 && (
@@ -205,7 +310,12 @@ function SketchPanel() {
           <Button kind="danger" small onClick={() => editor.deleteEntities(picked.map((e) => e.id))}><Trash2 size={14} /> Delete them</Button>
         </Section>
       )}
-      {!picked.length && tool === "pointer" && f.entities.length > 0 && <Section><p className="text-xs text-ink/50">Click a curve to change its size or move it.</p></Section>}
+      {selection?.kind === "constraint" && <ConstraintPanel f={f} sel={selection} />}
+      {!picked.length && !refs.length && selection?.kind !== "constraint" && tool === "pointer" && f.entities.length > 0 && (
+        <Section>
+          <p className="text-xs text-ink/50">Drag a point or a curve to change it. Click one to size it; shift-click two (on a phone, tap two) to join them, line them up or dimension the space between.</p>
+        </Section>
+      )}
     </>
   );
 }
