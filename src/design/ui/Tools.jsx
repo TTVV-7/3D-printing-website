@@ -18,12 +18,13 @@ function ToolButton({ icon: Icon, label, keyHint, active, onClick, disabled, lay
       title={keyHint ? `${label} (${keyHint})` : label}
       className={clsx(
         "group relative flex flex-shrink-0 flex-col items-center justify-center rounded-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flame/60 disabled:opacity-35",
-        layout === "rail" ? "h-11 w-11" : "h-14 min-w-[3.6rem] px-1",
+        // "fit": a phone's bar, the buttons sharing its width so none is off the edge.
+        layout === "rail" ? "h-11 w-11" : layout === "fit" ? "h-14 min-w-0 flex-1" : "h-14 min-w-[3.6rem] px-1",
         active ? "bg-ink text-white shadow" : "text-ink/75 hover:bg-ink/[0.07] hover:text-ink",
       )}
     >
       <Icon size={layout === "rail" ? 19 : 20} strokeWidth={1.9} />
-      {layout !== "rail" && <span className="mt-0.5 text-[10px] font-medium leading-none">{label}</span>}
+      {layout !== "rail" && <span className={clsx("mt-0.5 max-w-full truncate text-[10px] font-medium leading-none", layout === "fit" && "tracking-tight")}>{label}</span>}
       {layout === "rail" && (
         <span className="pointer-events-none absolute left-full top-1/2 z-20 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs font-medium text-white opacity-0 shadow transition group-hover:opacity-100">
           {label}{keyHint && <span className="ml-1.5 font-mono text-white/60">{keyHint}</span>}
@@ -88,7 +89,7 @@ export function MainTools({ layout = "rail" }) {
       {items.map((it, i) => (
         <div key={it.label} className="contents">
           {layout === "rail" && (i === 3 || i === 5 || i === 8) && <div className="mx-2 my-0.5 h-px bg-ink/10" />}
-          <ToolButton icon={it.icon} label={it.label} keyHint={it.key} active={it.active} onClick={it.onClick} layout={layout} />
+          <ToolButton icon={it.icon} label={it.label} keyHint={it.key} active={it.active} onClick={it.onClick} layout={layout === "bar" ? "fit" : layout} />
         </div>
       ))}
     </div>
@@ -109,7 +110,7 @@ export function SketchTools({ layout = "bar" }) {
   return (
     <div className={clsx("flex items-center gap-0.5", layout === "bar" ? "rounded-2xl border border-ink/10 bg-white/95 p-1.5 shadow-sm backdrop-blur" : "overflow-x-auto px-1.5 py-1")} role="toolbar" aria-label="Sketch tools">
       {items.map((it) => (
-        <ToolButton key={it.id} icon={it.icon} label={it.label} keyHint={it.key} active={tool === it.id} onClick={() => editor.setTool(it.id)} layout="bar" />
+        <ToolButton key={it.id} icon={it.icon} label={it.label} keyHint={it.key} active={tool === it.id} onClick={() => editor.setTool(it.id)} layout={layout === "scroll" ? "fit" : "bar"} />
       ))}
       <div className="mx-1 h-8 w-px flex-shrink-0 bg-ink/10" />
       <button type="button" onClick={() => editor.finishSketch()} className="flex h-14 flex-shrink-0 flex-col items-center justify-center rounded-xl bg-flame px-3 text-white transition hover:bg-flame-600" title="Finish the sketch (Enter)">

@@ -117,7 +117,7 @@ function profile(wasm, { tA, tB, nA, nB, style, size, convex }) {
 }
 
 // A straight edge between two flat faces.
-function straightEdge(ctx, run, fa, fb, style, size) {
+function straightEdge(ctx, run, fa, fb, style, size, extend = () => 0) {
   const { wasm } = ctx;
   const dir = norm(cross(fa.n, fb.n));
   if (len(cross(fa.n, fb.n)) < 1e-3) throw new Error("Those faces don't meet at an angle.");
@@ -147,14 +147,60 @@ function straightEdge(ctx, run, fa, fb, style, size) {
   const X = tA, Y = norm(cross(dir, X));
   const to2 = (v) => [dot(v, X), dot(v, Y)];
   const section = profile(wasm, { tA: to2(tA), tB: to2(tB), nA: to2(fa.n), nB: to2(fb.n), style, size, convex });
-  const ext = EPS;
-  const raw = section.extrude(t1 - t0 + 2 * ext);
+  // An end that stops at an earlier round (of another fillet) runs on past
+  // it to where the corner was, so the two rounds meet instead of leaving
+  // the earlier one's corner standing.
+  // (Only for an outside edge: past an inside one there'd be nothing to fill.)
+  const more = (t) => (convex ? extend(add(E0, scale(dir, t))) : 0);
+  const ext0 = EPS + more(t0), ext1 = EPS + more(t1);
+  const raw = section.extrude(t1 - t0 + ext0 + ext1);
   section.delete();
-  const origin = add(E0, scale(dir, t0 - ext));
+  const origin = add(E0, scale(dir, t0 - ext0));
   const m = [X[0], X[1], X[2], 0, Y[0], Y[1], Y[2], 0, dir[0], dir[1], dir[2], 0, origin[0], origin[1], origin[2], 1];
   const placed = raw.transform(m);
   raw.delete();
-  return { solid: placed, convex };
+  return { solid: placed, convex, ends: [add(E0, scale(dir, t0)), add(E0, scale(dir, t1))], normals: [fa.n, fb.n] };
+}
+
+// Where three rounded edges of a box-like corner meet (three faces at right
+// angles, every edge outside and filleted the same size), the corner is a
+// ball: what's outside the ball, in the cube the three rounds share at that
+// corner, is taken away too. Without it the rounds cross in a point.
+// `made` is [{ ends, normals, convex }] of one fillet's straight edges.
+// Returns the solids to take away.
+export function cornerSolids(ctx, made, size) {
+  const { wasm } = ctx;
+  const key = (p) => p.map((v) => Math.round(v * 100)).join(",");
+  const at = new Map();
+  for (const m of made) {
+    if (!m.convex || !m.ends) continue;
+    for (const p of m.ends) {
+      const k = key(p);
+      if (!at.has(k)) at.set(k, { p, normals: [] });
+      const here = at.get(k).normals;
+      for (const n of m.normals) if (!here.some((h) => dot(h, n) > 0.999)) here.push(n);
+    }
+  }
+  const out = [];
+  for (const { p, normals } of at.values()) {
+    if (normals.length !== 3) continue;
+    const [n1, n2, n3] = normals;
+    if (Math.abs(dot(n1, n2)) > 0.01 || Math.abs(dot(n1, n3)) > 0.01 || Math.abs(dot(n2, n3)) > 0.01) continue;
+    // Edges meeting here: each pair of faces must have been rounded.
+    const pairs = made.filter((m) => m.convex && m.ends?.some((e) => key(e) === key(p)));
+    if (pairs.length < 3) continue;
+    const corners = [];
+    for (const s1 of [EPS, -size]) for (const s2 of [EPS, -size]) for (const s3 of [EPS, -size]) {
+      corners.push(add(p, add(scale(n1, s1), add(scale(n2, s2), scale(n3, s3)))));
+    }
+    const cube = wasm.Manifold.hull(corners);
+    const centre = add(p, scale(add(n1, add(n2, n3)), -size));
+    const ball = wasm.Manifold.sphere(size, segmentsFor(size) * 2).translate(centre);
+    out.push(cube.subtract(ball));
+    cube.delete();
+    ball.delete();
+  }
+  return out;
 }
 
 // A round rim: a flat face meeting a curved one along a circle.
@@ -214,14 +260,55 @@ function rimEdge(ctx, run, flat, style, size) {
 // is): { solid (with face id `faceId` all over), convex } — take it away
 // when convex, add it when not. fa and fb are the faces (evaluate.js
 // findFace), `near` a point by the edge.
-export function edgeSolid(ctx, body, fa, fb, near, { style = "fillet", size = 1 } = {}) {
+// How far a face reaches from a straight edge's line, square to it: the
+// widest a round or bevel on that edge can be. (The face's farthest point,
+// so a face that's narrow only near the edge still passes.)
+function faceWidth(mesh, id, run) {
+  const { numProp, vertProperties: p, triVerts: tv, faceID } = mesh;
+  const o = run[0].a;
+  const dir = norm(sub(run[0].b, o));
+  let most = 0;
+  for (let t = 0; t < tv.length / 3; t++) {
+    if (faceID[t] !== id) continue;
+    for (let k = 0; k < 3; k++) {
+      const v = tv[3 * t + k] * numProp;
+      const d = sub([p[v], p[v + 1], p[v + 2]], o);
+      most = Math.max(most, len(sub(d, scale(dir, dot(d, dir)))));
+    }
+  }
+  return most;
+}
+
+export function edgeSolid(ctx, body, fa, fb, near, { style = "fillet", size = 1, reachOf = () => 0 } = {}) {
   if (!(size > 0)) throw new Error("Its size is zero.");
   const mesh = body.getMesh();
   const segs = edgesBetween(mesh, fa.id, fb.id);
   if (!segs.length) throw new Error("Those faces don't meet any more.");
   const run = nearestRun(segs, near);
+  // How far past an end to go: the most that any face meeting there asks
+  // (reachOf(face id): an earlier round's size, else 0).
+  const extend = (end) => {
+    const { numProp, vertProperties: p, triVerts: tv, faceID } = mesh;
+    let most = 0;
+    for (let t = 0; t < tv.length / 3; t++) {
+      for (let k = 0; k < 3; k++) {
+        const v = tv[3 * t + k] * numProp;
+        if (Math.abs(p[v] - end[0]) < 1e-3 && Math.abs(p[v + 1] - end[1]) < 1e-3 && Math.abs(p[v + 2] - end[2]) < 1e-3) {
+          most = Math.max(most, reachOf(faceID[t]));
+          break;
+        }
+      }
+    }
+    return most;
+  };
   let made;
-  if (fa.planar && fb.planar) made = straightEdge(ctx, run, fa, fb, style, size);
+  if (fa.planar && fb.planar) {
+    // A round or bevel wider than a face beside the edge runs off it, and
+    // the shape that comes out is nonsense: say so instead.
+    const narrowest = Math.min(faceWidth(mesh, fa.id, run), faceWidth(mesh, fb.id, run));
+    if (size > narrowest + EPS) throw new Error(`It's bigger than a face beside the edge (${Math.round(narrowest * 10) / 10} mm across): make it ${Math.floor(narrowest * 10) / 10} mm or less.`);
+    made = straightEdge(ctx, run, fa, fb, style, size, extend);
+  }
   else if (fa.planar && !fb.planar) made = rimEdge(ctx, run, fa, style, size);
   else if (fb.planar && !fa.planar) made = rimEdge(ctx, run.map((s) => ({ ...s, ca: s.cb, cb: s.ca, na: s.nb, nb: s.na })), fb, style, size);
   else throw new Error("Only straight edges and round rims can be rounded.");
