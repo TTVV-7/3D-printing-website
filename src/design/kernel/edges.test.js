@@ -87,3 +87,16 @@ test("a second fillet that meets an earlier one runs on to the old corner", () =
   near(two.bodies.get("b1").volume(), one, 0.05);
   ev.dispose();
 });
+
+test("a fillet wider than a face beside the edge isn't made, and says why", () => {
+  const ev = createEvaluator(wasm);
+  // The box's front face is 10 mm tall: a 12 mm round on its top edge would run off it.
+  const s = ev.build(boxDoc([{ id: "f2", type: "edge", target: "b1", style: "fillet", size: 12, edges: [topFront] }]));
+  assert.equal(s.issues.length, 1);
+  assert.match(s.issues[0].message, /bigger than a face beside the edge \(10 mm across\)/);
+  near(s.bodies.get("b1").volume(), 40 * 30 * 10, 1e-6);
+  // 10 mm still fits.
+  const ok = ev.build(boxDoc([{ id: "f2", type: "edge", target: "b1", style: "fillet", size: 10, edges: [topFront] }]));
+  assert.deepEqual(ok.issues, []);
+  ev.dispose();
+});

@@ -682,7 +682,7 @@ function FacePaint({ id, face }) {
       {painted ? (
         <button type="button" className="text-[11px] font-medium text-ink/60 underline decoration-flame underline-offset-2" onClick={() => editor.paintFace(id, face, null)}>Back to the part's colour</button>
       ) : (
-        <p className="text-[11px] text-ink/45">The top {PAINT_DEPTH} mm of the face prints in the colour you pick.</p>
+        <p className="text-[11px] text-ink/45">The outer {PAINT_DEPTH} mm of the face prints in the colour you pick.</p>
       )}
     </div>
   );
