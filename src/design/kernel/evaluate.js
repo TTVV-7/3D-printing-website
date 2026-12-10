@@ -15,13 +15,14 @@ import { BASE_PLANES, frameFrom, frameMatrix, frameOnPlane, shiftFrame } from ".
 import { pickRegions, sketchRegions, entityPolyline } from "./sketch.js";
 import { PRESETS, presetMode, presetParams } from "./presets.js";
 import { box, cylinder, faceGeometry, labelled, relabelled, sphere } from "./solids.js";
-import { DEG } from "./vec.js";
+import { DEG, polygonArea } from "./vec.js";
 import { cornerSolids, edgeSolid, labelEdge } from "./edges.js";
 import { paintLayers } from "./paint.js";
 import { readAsset } from "../model/assets.js";
 import { revolveRegions } from "./revolve.js";
 import { patternCopies } from "./pattern.js";
 import { shellSolid } from "./shell.js";
+import { loftSolid } from "./loft.js";
 
 // A face id is the feature's place in the history and a count: room for
 // 65535 faces a feature.
@@ -315,6 +316,21 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
         const { solid, warning } = revolveRegions(wasm, labelled, { regions, entities, axis: f.axis, angle: f.angle, sideOf, label });
         if (warning) state.issues.push({ feature: f.id, level: "warning", message: warning });
         apply(state, f, placed(solid, sk.frame), f.mode ?? "new");
+        return;
+      }
+      case "loft": {
+        // Through one closed profile from each sketch, in order (loft.js).
+        const sections = (f.sections ?? []).map((sec) => {
+          const sk = state.sketches.get(sec?.sketch);
+          if (!sk) throw new Error("A sketch it lofts through is gone.");
+          const { regions } = pickRegions(sk.found, sec.region ? [sec.region] : null);
+          const all = regions.length ? regions : pickRegions(sk.found, null).regions;
+          if (!all.length) throw new Error("A sketch it lofts through has no closed shape.");
+          const r = all.reduce((best, x) => (Math.abs(polygonArea(x.outer)) > Math.abs(polygonArea(best.outer)) ? x : best));
+          return { frame: sk.frame, outline: r.outer };
+        });
+        const solid = loftSolid(wasm, sections, { start: ctx.id("start"), end: ctx.id("end"), side: ctx.id("side") });
+        apply(state, f, solid, f.mode ?? "new");
         return;
       }
       case "pattern": {

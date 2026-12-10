@@ -40,7 +40,7 @@ export function takeId(doc, kind) {
   return [{ ...doc, seq: { ...doc.seq, [kind]: n } }, `${kind}${n}`];
 }
 
-const KIND_NAMES = { sketch: "Sketch", extrude: "Extrude", revolve: "Revolve", pattern: "Pattern", shell: "Shell", box: "Box", cylinder: "Cylinder", sphere: "Sphere", transform: "Move", boolean: "Combine", remove: "Remove" };
+const KIND_NAMES = { sketch: "Sketch", extrude: "Extrude", revolve: "Revolve", pattern: "Pattern", shell: "Shell", loft: "Loft", box: "Box", cylinder: "Cylinder", sphere: "Sphere", transform: "Move", boolean: "Combine", remove: "Remove" };
 
 // A name for a new feature: "Extrude 3", or the preset's ("Bolt 2").
 export function newFeatureName(doc, feature) {
@@ -59,7 +59,7 @@ export function newFeatureName(doc, feature) {
 // or a preset ("Bolt 1"), "Bracket copy" from a copy.
 function bodyName(f, bodyId, source) {
   if (f.type === "transform") return `${source?.name ?? "Part"} copy`.slice(0, 60);
-  if (f.type === "extrude" || f.type === "revolve") return `Part ${bodyId.slice(1)}`;
+  if (f.type === "extrude" || f.type === "revolve" || f.type === "loft") return `Part ${bodyId.slice(1)}`;
   return f.name;
 }
 
@@ -130,7 +130,7 @@ export function findFeature(doc, id) {
 export function modeOf(f) {
   if (!f) return null;
   if (f.type === "preset") return f.mode ?? presetMode(f.preset, presetParams(f.preset, f.params));
-  if (["extrude", "revolve", "box", "cylinder", "sphere", "mesh"].includes(f.type)) return f.mode ?? "new";
+  if (["extrude", "revolve", "loft", "box", "cylinder", "sphere", "mesh"].includes(f.type)) return f.mode ?? "new";
   return null;
 }
 
@@ -352,4 +352,17 @@ export function summary(doc, built, filaments = []) {
     lines.push(`Presets: ${[...counts].map(([t, n]) => (n > 1 ? `${t} (× ${n})` : t)).join("; ")}.`);
   }
   return lines.join("\n");
+}
+
+// The sketches a feature makes a solid from: an extrude's or a revolve's one,
+// a loft's several.
+export function sketchesOf(f) {
+  if (f?.type === "extrude" || f?.type === "revolve") return f.sketch ? [f.sketch] : [];
+  if (f?.type === "loft") return (f.sections ?? []).map((s) => s?.sketch).filter(Boolean);
+  return [];
+}
+
+// Whether a sketch has been made into a solid yet.
+export function sketchUsed(doc, id) {
+  return doc.features.some((g) => sketchesOf(g).includes(id));
 }

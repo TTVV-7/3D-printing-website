@@ -2,7 +2,7 @@
 
 import {
   ArrowUpFromLine, Bolt, Box, CircleDashed, CircleDot, Combine, Copy, Cylinder, Disc, Globe, Hexagon, KeyRound, Magnet, Move3d, Nut,
-  FileUp, FlipHorizontal2, LayoutGrid, Grid2x2, Package, PackageOpen, PawPrint, PenLine, Radius, SprayCan, Tag, Cone, Trash2, Type, Drill,
+  FileUp, FlipHorizontal2, LayoutGrid, Grid2x2, Package, PackageOpen, PawPrint, PenLine, Radius, SprayCan, Tag, Cone, Trash2, Type, Drill, Layers,
 } from "lucide-react";
 
 export const TEMPLATE_ICONS = {
@@ -45,6 +45,8 @@ export function featureIcon(f) {
       return Cone;
     case "shell":
       return PackageOpen;
+    case "loft":
+      return Layers;
     case "box":
       return Box;
     case "cylinder":

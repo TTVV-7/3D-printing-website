@@ -5,12 +5,12 @@
 import { useMemo } from "react";
 import { clsx } from "clsx";
 import {
-  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Copy, Crosshair, Eye, EyeOff, FlipVertical2, Move3d, PenLine, Rotate3d, Cone, Trash2, X, Grid2x2, FlipHorizontal2, PackageOpen,
+  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Check, Copy, Crosshair, Eye, EyeOff, FlipVertical2, Move3d, PenLine, Rotate3d, Cone, Trash2, X, Grid2x2, FlipHorizontal2, PackageOpen, Layers, Plus,
 } from "lucide-react";
 import { PRESETS, presetParams } from "../kernel/presets.js";
 import { BASE_PLANES } from "../kernel/frame.js";
 import { acrossFlats, lineAngle, lineLength, radiusForFlats, sketchRegions, withAngle, withLength, withSize, ENTITY_NAMES } from "../kernel/sketch.js";
-import { colourAllowed, coloursUsed, dependents, findFeature, madeBodies, MAX_COLOURS, paintAllowed } from "../model/doc.js";
+import { colourAllowed, coloursUsed, dependents, findFeature, madeBodies, MAX_COLOURS, paintAllowed, sketchUsed } from "../model/doc.js";
 import { PAINT_DEPTH } from "../kernel/paint.js";
 import { CONSTRAINT_NAMES, analyse, constraintsFor, dimensionText, isDimension, parseRef } from "../kernel/constraints.js";
 import { extentOf, liveBodies } from "../state/editor.js";
@@ -338,7 +338,7 @@ function PlaneFields({ f }) {
 function SketchFeaturePanel({ f }) {
   const editor = useEditor();
   const doc = useEditorState((s) => s.doc);
-  const used = doc.features.some((g) => (g.type === "extrude" || g.type === "revolve") && g.sketch === f.id);
+  const used = sketchUsed(doc, f.id);
   return (
     <FeatureHeader f={f}>
       <p className="text-xs text-ink/55">{f.entities?.length ?? 0} curves on {f.at?.base ? BASE_PLANES[f.at.base].name : "a face"}{f.at?.offset ? `, ${f.at.offset} mm off it` : ""}{f.at?.tilt ? `, tilted ${f.at.tilt}°` : ""}.</p>
@@ -347,6 +347,7 @@ function SketchFeaturePanel({ f }) {
         <Button small onClick={() => editor.editSketch(f.id)}><PenLine size={14} /> Edit sketch</Button>
         {!used && <Button small kind="primary" onClick={() => editor.startExtrude(f.id)}><ArrowUpFromLine size={14} /> Extrude</Button>}
         {!used && <Button small onClick={() => editor.startRevolve(f.id)}><Cone size={14} /> Revolve</Button>}
+        {!used && <Button small title="Blend this profile into another sketch's" onClick={() => editor.startLoft(f.id)}><Layers size={14} /> Loft</Button>}
       </div>
     </FeatureHeader>
   );
@@ -424,6 +425,44 @@ function RevolvePanel({ f }) {
       />
       {mode !== "new" && <BodyPicker label={mode === "cut" ? "Cut from" : mode === "join" ? "Join to" : "Overlap with"} value={f.target} exclude={f.body ? [f.body] : []} onChange={(target) => set({ target })} />}
       <p className="text-xs text-ink/55">The sketch's shapes turn about the line, as on a lathe. A shape that crosses the line is cut off at it.</p>
+    </FeatureHeader>
+  );
+}
+
+// --- loft -------------------------------------------------------------------------
+
+function LoftPanel({ f }) {
+  const editor = useEditor();
+  const doc = useEditorState((s) => s.doc);
+  const bodies = useBodies();
+  const mode = f.mode ?? "new";
+  const sections = f.sections ?? [];
+  const set = (patch) => editor.setLoft(f.id, patch);
+  const sketches = doc.features.filter((g) => g.type === "sketch" && sketchRegions(g.entities ?? []).regions.length > 0);
+  const options = sketches.map((g) => [g.id, g.name]);
+  const spare = sketches.find((g) => !sections.some((x) => x.sketch === g.id));
+  const others = bodies.filter((b) => b.id !== f.body);
+  return (
+    <FeatureHeader f={f}>
+      <div className="space-y-1.5">
+        {sections.map((sec, i) => (
+          <div key={i} className="flex items-end gap-1.5">
+            <div className="flex-1">
+              <SelectField label={i === 0 ? "From" : i === sections.length - 1 ? "To" : "Through"} value={sec.sketch} options={options} onChange={(sketch) => set({ sections: sections.map((x, k) => (k === i ? { sketch } : x)) })} />
+            </div>
+            {sections.length > 2 && <Button title="Leave this profile out" onClick={() => set({ sections: sections.filter((_, k) => k !== i) })}><X size={15} /></Button>}
+          </div>
+        ))}
+        {spare && <Button small onClick={() => set({ sections: [...sections, { sketch: spare.id }] })}><Plus size={14} /> Another profile</Button>}
+      </div>
+      <Segmented
+        label="Makes"
+        value={mode}
+        onChange={(m) => set({ mode: m })}
+        options={[["new", "New part"], ["join", "Join", !others.length], ["cut", "Cut", !others.length], ["intersect", "Keep overlap", !others.length]]}
+      />
+      {mode !== "new" && <BodyPicker label={mode === "cut" ? "Cut from" : mode === "join" ? "Join to" : "Overlap with"} value={f.target} exclude={f.body ? [f.body] : []} onChange={(target) => set({ target })} />}
+      <p className="text-xs text-ink/55">Blends each sketch's largest closed shape into the next. Give a sketch an offset to set the profiles apart.</p>
     </FeatureHeader>
   );
 }
@@ -735,6 +774,8 @@ function FeaturePanel({ id, live }) {
       return <PatternPanel f={f} />;
     case "shell":
       return <ShellPanel f={f} />;
+    case "loft":
+      return <LoftPanel f={f} />;
     case "preset":
       return <PresetPanel f={f} />;
     case "box":

@@ -5,7 +5,7 @@
 
 import {
   addConstraints, addEntities, addFeature, colourAllowed, paintAllowed, paintFace as paintFaceIn, deleteBody, dependents, emptyDoc, findFeature, lastMoveOf, madeBodies, madeBody, modeOf, newFeatureName, partBodies, readDoc,
-  removeConstraints, removeEntities, removeFeature, renameFeature, setBody, summary, takeId, updateEntity, updateFeature, withBody, withParts, BED, DEFAULT_COLOUR, MAX_COLOURS,
+  removeConstraints, removeEntities, removeFeature, renameFeature, setBody, summary, takeId, updateEntity, updateFeature, withBody, withParts, sketchUsed, BED, DEFAULT_COLOUR, MAX_COLOURS,
 } from "../model/doc.js";
 import { TEMPLATES, addTemplate } from "../model/templates.js";
 import { PRESETS, presetMode, presetParams } from "../kernel/presets.js";
@@ -437,7 +437,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
       commit(removeFeature(get().doc, f.id));
       return;
     }
-    const used = get().doc.features.some((g) => (g.type === "extrude" || g.type === "revolve") && g.sketch === f.id);
+    const used = sketchUsed(get().doc, f.id);
     if (extrude && session.fresh && !used) {
       // Its regions come with the next build; wait for it.
       const check = () => {
@@ -704,6 +704,34 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
       else delete at[k];
     }
     commit(updateFeature(get().doc, id, { ...f, at }), { merge: `feature:${id}:plane:${Object.keys(patch).join(",")}` });
+  }
+
+  // A loft from this sketch's profile to the next loose sketch's (or the one before).
+  function startLoft(sketchId) {
+    const doc = get().doc;
+    const closed = (g) => g.type === "sketch" && sketchRegions(g.entities ?? []).regions.length > 0;
+    const sketches = doc.features.filter(closed);
+    const at = sketches.findIndex((g) => g.id === sketchId);
+    if (at < 0) return toast("Draw a closed shape in the sketch first.");
+    const free = (g) => g.id !== sketchId && !sketchUsed(doc, g.id);
+    const other = sketches.slice(at + 1).find(free) ?? [...sketches.slice(0, at)].reverse().find(free);
+    if (!other) return toast("Sketch a second profile on another plane (give it an offset), then Loft between them.");
+    const order = doc.features.indexOf(other) > doc.features.indexOf(sketches[at]) ? [sketchId, other.id] : [other.id, sketchId];
+    const [next, f] = addFeature(doc, { type: "loft", sections: order.map((sketch) => ({ sketch })), mode: "new" });
+    commit(next);
+    set({ extrude: null, selection: { kind: "feature", id: f.id }, tool: "select" });
+    track("Design loft");
+  }
+
+  function setLoft(id, patch) {
+    const s = get();
+    const f = findFeature(s.doc, id);
+    if (!f || f.type !== "loft") return;
+    let next = { ...f, ...patch };
+    let doc = s.doc;
+    if (next.mode === "new") [doc, next] = withBody(doc, next);
+    if (next.mode !== "new" && !next.target) next.target = liveBodies(s.built).find((b) => b.id !== f.body)?.id ?? null;
+    commit(updateFeature(doc, id, next), { merge: `feature:${id}:${Object.keys(patch).join(",")}` });
   }
 
   // --- presets and shapes -----------------------------------------------------------
@@ -1213,6 +1241,8 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     startRevolve,
     setRevolve,
     setSketchPlane,
+    startLoft,
+    setLoft,
     patternBody,
     setPattern,
     shellBody,

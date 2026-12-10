@@ -20,7 +20,7 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { BASE_PLANES, frameFrom, frameMatrix, rayToFrame, shiftFrame, toWorld } from "../kernel/frame.js";
 import { entityPolyline, moveEntity, pickRegions, regionAt, snapShapes } from "../kernel/sketch.js";
 import { SNAP_NAMES, SNAP_PX, SNAP_PX_TOUCH, candidatesFor, footOf, inferAxis, nearestSnap } from "../kernel/snaps.js";
-import { BED, findFeature } from "../model/doc.js";
+import { BED, findFeature, sketchesOf } from "../model/doc.js";
 import { SKETCH_TOOLS, liveBodies } from "../state/editor.js";
 import { clickDraft, constrained, draftEntity, draftLabel, newDraft, typedFields } from "./drawing.js";
 import { createViewCube } from "./viewCube.js";
@@ -660,7 +660,7 @@ export class Viewport {
   // used by an extrude yet.
   shownSketches(s) {
     const features = s.doc.features;
-    const used = new Set(features.filter((f) => f.type === "extrude" || f.type === "revolve").map((f) => f.sketch));
+    const used = new Set(features.flatMap(sketchesOf));
     const extruding = s.extrude ? findFeature(s.doc, s.extrude.id)?.sketch : null;
     const picked = s.selection?.kind === "regions" ? s.selection.sketch : null;
     const shown = [];

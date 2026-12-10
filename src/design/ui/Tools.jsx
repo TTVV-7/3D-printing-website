@@ -5,7 +5,7 @@ import { clsx } from "clsx";
 import {
   ArrowUpFromLine, Box, Check, Circle, Combine, Cylinder, Globe, Hexagon, Library, MousePointer2, Move3d, PenLine, Radius, Slash, Spline, Square, Cone, Type, Drill,
 } from "lucide-react";
-import { findFeature } from "../model/doc.js";
+import { findFeature, sketchUsed } from "../model/doc.js";
 import { useEditor, useEditorState } from "./context.js";
 
 function ToolButton({ icon: Icon, label, keyHint, active, onClick, disabled, layout }) {
@@ -44,7 +44,7 @@ export function extrudeNow(editor) {
     const f = findFeature(s.doc, s.selection.id);
     if (f?.type === "sketch") return editor.startExtrude(f.id);
   }
-  const loose = [...s.doc.features].reverse().find((f) => f.type === "sketch" && !s.doc.features.some((g) => (g.type === "extrude" || g.type === "revolve") && g.sketch === f.id));
+  const loose = [...s.doc.features].reverse().find((f) => f.type === "sketch" && !sketchUsed(s.doc, f.id));
   if (loose && s.built?.sketches?.find((k) => k.id === loose.id)?.regions.length) return editor.startExtrude(loose.id);
   editor.toast("Draw a closed shape in a sketch first, then pull it up with Extrude.");
 }
@@ -59,7 +59,7 @@ export function revolveNow(editor) {
     if (f?.type === "sketch") return editor.startRevolve(f.id);
     if (f?.type === "extrude") return editor.startRevolve(f.sketch, f.regions);
   }
-  const loose = [...s.doc.features].reverse().find((f) => f.type === "sketch" && !s.doc.features.some((g) => (g.type === "extrude" || g.type === "revolve") && g.sketch === f.id));
+  const loose = [...s.doc.features].reverse().find((f) => f.type === "sketch" && !sketchUsed(s.doc, f.id));
   if (loose) return editor.startRevolve(loose.id);
   editor.toast("Sketch a profile and a line beside it, then Revolve turns the profile about the line.");
 }
