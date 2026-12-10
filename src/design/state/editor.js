@@ -121,6 +121,35 @@ export function besideSpot(ext, w, d, gap = 10) {
   return spots.find(([x, y]) => Math.abs(x) + w / 2 <= hx && Math.abs(y) + d / 2 <= hy) ?? spots[0];
 }
 
+// Lettering's size and width for the room around `frame.o` on a flat face:
+// { size, width } where the face is smaller than the defaults want, else {}.
+export function fitToFace(built, face, frame, params = {}) {
+  const body = built?.bodies.find((b) => b.faces?.some((f) => f.id === face.id));
+  if (!body?.triFace) return {};
+  const P = body.positions;
+  const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+  for (let t = 0; t < body.triFace.length; t++) {
+    if (body.triFace[t] !== face.id) continue;
+    for (let k = 0; k < 3; k++) {
+      const d = [0, 1, 2].map((i) => P[9 * t + 3 * k + i] - frame.o[i]);
+      const u = d[0] * frame.x[0] + d[1] * frame.x[1] + d[2] * frame.x[2];
+      const v = d[0] * frame.y[0] + d[1] * frame.y[1] + d[2] * frame.y[2];
+      lo[0] = Math.min(lo[0], u); hi[0] = Math.max(hi[0], u);
+      lo[1] = Math.min(lo[1], v); hi[1] = Math.max(hi[1], v);
+    }
+  }
+  if (!Number.isFinite(lo[0])) return {};
+  const MARGIN = 1;
+  const across = 2 * Math.min(hi[0], -lo[0]) - 2 * MARGIN;
+  const up = 2 * Math.min(hi[1], -lo[1]) - 2 * MARGIN;
+  const out = {};
+  const size = PRESETS.text.defaults.size;
+  // A capital's height is about 0.7 of a line's, ascenders and descenders and all.
+  if (params.size === undefined && up * 0.7 < size) out.size = Math.max(3, Math.floor(up * 0.7 * 2) / 2);
+  if (params.width === undefined && across > 0) out.width = Math.max(5, Math.floor(across));
+  return out;
+}
+
 export function createEditor({ kernel, filaments, storage = globalThis.localStorage ?? null, track = () => {} }) {
   const saved = loadSaved(storage);
   const store = createStore({
@@ -664,7 +693,9 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     } else {
       const def = PRESETS[placing.preset];
       // Off the bed's own params (text standing alone) when there's no part to go on.
-      const params = { ...(placing.params ?? {}), ...(!hit.body && def?.onBed ? def.onBed : {}) };
+      let params = { ...(placing.params ?? {}), ...(!hit.body && def?.onBed ? def.onBed : {}) };
+      // Text on a face: sized to the room there, so it doesn't hang off the edge.
+      if (placing.preset === "text" && hit.face && hit.body) params = { ...fitToFace(s.built, hit.face, frame, params), ...params };
       const mode = presetMode(placing.preset, presetParams(placing.preset, params));
       feature = { type: "preset", preset: placing.preset, params, at, ...(mode === "new" ? {} : { target: hit.body }) };
     }
