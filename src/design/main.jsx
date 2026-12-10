@@ -7,6 +7,7 @@ import { personalise } from "../../site.config.js";
 import { createKernel } from "./kernel/client.js";
 import { createEditor } from "./state/editor.js";
 import { openFromAccount, signedIn, syncToAccount } from "./state/account.js";
+import { openFromGallery } from "./state/gallery.js";
 import { DesignApp } from "./ui/DesignApp.jsx";
 import "../index.css";
 import "./design.css";
@@ -25,16 +26,20 @@ if (/[?&]debug\b/.test(location.search)) window.__dz = { editor, kernel };
 // /design/?start=keyring (pettag, stencil), from the home page, opens on that
 // template; the design from last time is one Undo away. Taken off the address
 // so a reload keeps whatever has been made since.
-// /design/?open=<id>, from the account page, opens a saved design the same way.
+// /design/?open=<id>, from the account page, opens a saved design the same way,
+// and /design/?remix=<slug> a copy of a post in the gallery (&quote=1 then
+// opens the quote form for it).
 const query = new URLSearchParams(location.search);
 const start = query.get("start");
 const open = query.get("open");
-if (start || open) {
-  query.delete("start");
-  query.delete("open");
+const remix = query.get("remix");
+const quote = query.has("quote");
+if (start || open || remix) {
+  for (const k of ["start", "open", "remix", "quote"]) query.delete(k);
   const rest = query.toString().replace(/=(?=&|$)/g, "");
   history.replaceState(history.state, "", `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}`);
   if (start) editor.useTemplate(start, { fresh: true });
+  if (remix && import.meta.env.VITE_ACCOUNTS === "1") openFromGallery(editor, remix, { quote });
 }
 // Signed in (accounts are in the Cloudflare build only), designs are saved to
 // the account as well. Signed out, nothing changes: the editor never asks.

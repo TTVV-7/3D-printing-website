@@ -311,7 +311,7 @@ async function me(request, env) {
   if (!user) return json({ user: null });
   const [orders, designs] = await Promise.all([
     env.DB.prepare("SELECT * FROM orders WHERE email = ? ORDER BY created_at DESC LIMIT 100").bind(user.email).all(),
-    env.DB.prepare("SELECT id, kind, title, preview, data, created_at FROM designs WHERE user_id = ? ORDER BY created_at DESC LIMIT 60").bind(user.id).all(),
+    env.DB.prepare("SELECT id, kind, title, preview, CASE WHEN kind = 'part' THEN NULL ELSE data END AS data, created_at FROM designs WHERE user_id = ? ORDER BY created_at DESC LIMIT 60").bind(user.id).all(),
   ]);
   return json({
     user,
@@ -325,7 +325,8 @@ async function me(request, env) {
 // A part from the editor is its whole history (sketches, features, text),
 // so it may be bigger than a sticker, and its preview is a small picture
 // made in the browser rather than an uploaded file.
-const PART_LIMIT = 300000;
+// A part with an import in it can be big; D1 takes rows up to 2 MB.
+const PART_LIMIT = 1800000;
 const thumbnail = (u) => (typeof u === "string" && u.length <= 60000 && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : null);
 
 async function designs(request, env) {

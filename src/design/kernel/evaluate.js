@@ -18,6 +18,7 @@ import { box, cylinder, faceGeometry, labelled, relabelled, sphere } from "./sol
 import { DEG } from "./vec.js";
 import { edgeSolid, labelEdge } from "./edges.js";
 import { paintLayers } from "./paint.js";
+import { readAsset } from "../model/assets.js";
 
 // A face id is the feature's place in the history and a count: room for
 // 65535 faces a feature.
@@ -203,6 +204,30 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
     return out;
   }
 
+  // Imported meshes, decoded once each.
+  let assets = {};
+  const decoded = new Map();
+  function assetMesh(id) {
+    const a = assets[id];
+    if (!a) throw new Error("The imported model is missing from this design.");
+    const key = `${id}:${a.tris}:${a.v.length}:${a.v.slice(0, 48)}`;
+    let m = decoded.get(key);
+    if (!m) {
+      m = readAsset(a);
+      // Inside out (a mirrored export): turn it the right way.
+      const { positions: p, triangles: tv } = m;
+      let vol = 0;
+      for (let t = 0; t < tv.length; t += 3) {
+        const a0 = 3 * tv[t], b0 = 3 * tv[t + 1], c0 = 3 * tv[t + 2];
+        vol += p[a0] * (p[b0 + 1] * p[c0 + 2] - p[b0 + 2] * p[c0 + 1]) - p[a0 + 1] * (p[b0] * p[c0 + 2] - p[b0 + 2] * p[c0]) + p[a0 + 2] * (p[b0] * p[c0 + 1] - p[b0 + 1] * p[c0]);
+      }
+      if (vol < 0) for (let t = 0; t < tv.length; t += 3) [tv[t + 1], tv[t + 2]] = [tv[t + 2], tv[t + 1]];
+      decoded.set(key, m);
+      if (decoded.size > 8) decoded.delete(decoded.keys().next().value);
+    }
+    return m;
+  }
+
   // A typeface for lettering, or a plain reason it isn't there.
   function fontFor(key) {
     const font = fonts?.get(key);
@@ -279,6 +304,38 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
         if (f.type === "box") solid = box(ctx, (f.size ?? [20, 20, 20]).map((v) => Math.max(0.01, Number(v) || 0.01)));
         else if (f.type === "cylinder") solid = cylinder(ctx, Math.max(0.01, f.diameter / 2), 0, Math.max(0.01, f.height));
         else solid = sphere(ctx, Math.max(0.01, f.diameter / 2));
+        apply(state, f, placed(solid, frame), f.mode ?? "new");
+        return;
+      }
+      case "mesh": {
+        const { positions, triangles, faces } = assetMesh(f.asset);
+        const ids = new Map();
+        const faceID = new Uint32Array(faces.length);
+        for (let t = 0; t < faces.length; t++) {
+          let id = ids.get(faces[t]);
+          if (id === undefined) ids.set(faces[t], (id = ctx.id(`face:${faces[t]}`)));
+          faceID[t] = id;
+        }
+        const mesh = new wasm.Mesh({ numProp: 3, vertProperties: positions, triVerts: triangles, faceID });
+        let solid;
+        try {
+          solid = new wasm.Manifold(mesh);
+        } catch {
+          // Open seams a hair apart: close them, then try again.
+          try {
+            solid = new wasm.Manifold(mesh.merge(0.01));
+          } catch {
+            throw new Error("The imported model isn't a closed solid (it has holes or loose faces), so it can't be joined or cut. Repair it in your CAD program or a mesh fixer and import it again.");
+          }
+        }
+        const k = Number(f.scale) > 0 ? Number(f.scale) : 1;
+        if (k !== 1) {
+          const scaled = solid.scale([k, k, k]);
+          solid.delete();
+          solid = scaled;
+        }
+        const { frame, warning } = placement(f.at, state, find);
+        if (warning) state.issues.push({ feature: f.id, level: "warning", message: warning });
         apply(state, f, placed(solid, frame), f.mode ?? "new");
         return;
       }
@@ -411,6 +468,7 @@ export function createEvaluator(wasm, { fonts = null } = {}) {
   // { bodies: Map id -> Manifold, sketches: Map id -> { frame, found }, issues }.
   // The Manifolds belong to the evaluator: don't delete them.
   function build(doc, { upTo = null, extra = null } = {}) {
+    assets = doc.assets ?? {};
     const all = doc.features ?? [];
     const features = upTo === null ? all : all.slice(0, upTo);
     const clearance = Number.isFinite(doc.clearance) ? doc.clearance : 0.2;

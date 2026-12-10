@@ -13,6 +13,7 @@ import { frameFrom } from "../kernel/frame.js";
 import { designBytes, fileSlug, readDesignBytes, to3mf, toStl } from "../export/formats.js";
 import { createStore } from "./store.js";
 import { designPrice, priceText } from "./price.js";
+import { importFile } from "./importer.js";
 import { CONSTRAINT_NAMES, inferConstraints, isDimension, rankOf, solve } from "../kernel/constraints.js";
 
 const SAVE_KEY = "printyours.design.v1";
@@ -146,6 +147,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     sheet: null,
     library: false,
     quote: null,
+    posting: false,
     toast: null,
     grid: 1,
     polygonSides: 6,
@@ -156,6 +158,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     edging: null,
     edgeStyle: { style: "fillet", size: 2 },
     material: "PLA",
+    importing: null,
     view: 0,
   });
   const get = store.get;
@@ -911,6 +914,29 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     }
   }
 
+  // A part made elsewhere (STL, 3MF, STEP), as a part of the design.
+  async function importModel(file) {
+    if (get().importing) return;
+    set({ importing: file.name });
+    try {
+      const { asset, size, name } = await importFile(file);
+      const s = get();
+      const [withId, assetId] = takeId(s.doc, "a");
+      const doc = { ...withId, assets: { ...(withId.assets ?? {}), [assetId]: asset } };
+      const [next, f] = addFeature(doc, { type: "mesh", asset: assetId, scale: 1, at: { base: "XY" }, mode: "new" });
+      commit(next);
+      set({ selection: { kind: "feature", id: f.id }, tool: "select", sketch: null, extrude: null, placing: null });
+      const across = Math.max(...size);
+      const mm = size.map((v) => Math.round(v * 10) / 10).join(" × ");
+      toast(across < 12 ? `Imported ${name}, only ${mm} mm. If it was drawn in inches, press "It's in inches" in the panel.` : `Imported ${name}, ${mm} mm.`);
+      track("Design import", { kind: file.name.split(".").pop().toLowerCase() });
+    } catch (err) {
+      toast(err.message || "That file couldn't be imported.", "error");
+    } finally {
+      set({ importing: null });
+    }
+  }
+
   // The meshes and colours to send or save: [{ mesh, name, colour }].
   async function parts() {
     const doc = get().doc;
@@ -1031,6 +1057,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     changeParams,
     setColour,
     paintFace,
+    importModel,
     renameBody,
     removeBody,
     moveBody,

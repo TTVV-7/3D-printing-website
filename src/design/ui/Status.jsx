@@ -53,6 +53,8 @@ function Price() {
 function Working() {
   const kernel = useEditorState((s) => s.kernel);
   const building = useEditorState((s) => s.building);
+  const importing = useEditorState((s) => s.importing);
+  if (importing) return <span className="flex items-center gap-1.5 text-ink/55"><Loader2 size={13} className="animate-spin" /> Importing {importing}…</span>;
   if (kernel === "loading") return <span className="flex items-center gap-1.5 text-ink/55"><Loader2 size={13} className="animate-spin" /> Starting the modeller…</span>;
   if (building) return <span className="flex items-center gap-1.5 text-ink/55"><Loader2 size={13} className="animate-spin" /> Updating…</span>;
   return null;

@@ -454,6 +454,27 @@ function MadeColours({ f }) {
   );
 }
 
+// An imported part: its scale (inches to millimetres), and what it is.
+function MeshPanel({ f }) {
+  const editor = useEditor();
+  const doc = useEditorState((s) => s.doc);
+  const bodies = useBodies();
+  const asset = doc.assets?.[f.asset];
+  const b = bodies.find((x) => x.id === f.body);
+  const scale = Number(f.scale) > 0 ? Number(f.scale) : 1;
+  return (
+    <FeatureHeader f={f}>
+      <p className="text-xs text-ink/60">Imported from {asset?.name ?? "a file"}{asset ? `, ${asset.tris.toLocaleString()} triangles` : ""}. Sketch on its flat faces, round its edges, cut into it or join to it like any part.</p>
+      {b && <p className="font-mono text-xs text-ink/60">{sizeText(b.bbox)}</p>}
+      <NumberField label="Scale" unit="×" value={scale} min={0.01} max={1000} step={0.1} onChange={(v) => editor.changeFeature(f.id, { scale: v })} />
+      <div className="flex flex-wrap gap-1.5">
+        <Button small onClick={() => editor.changeFeature(f.id, { scale: 25.4 })}>It's in inches</Button>
+        <Button small onClick={() => editor.changeFeature(f.id, { scale: 1 })}>Original size</Button>
+      </div>
+    </FeatureHeader>
+  );
+}
+
 function ShapePanel({ f }) {
   const editor = useEditor();
   const set = (patch) => editor.changeFeature(f.id, patch);
@@ -596,6 +617,8 @@ function FeaturePanel({ id, live }) {
       return <RemovePanel f={f} />;
     case "edge":
       return <EdgePanel f={f} />;
+    case "mesh":
+      return <MeshPanel f={f} />;
     default:
       return <FeatureHeader f={f} />;
   }

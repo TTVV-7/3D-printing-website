@@ -44,6 +44,12 @@ const KIND_NAMES = { sketch: "Sketch", extrude: "Extrude", box: "Box", cylinder:
 
 // A name for a new feature: "Extrude 3", or the preset's ("Bolt 2").
 export function newFeatureName(doc, feature) {
+  if (feature.type === "mesh") {
+    const name = String(doc.assets?.[feature.asset]?.name ?? "Import").slice(0, 50);
+    const used = new Set(doc.features.map((f) => f.name));
+    if (!used.has(name)) return name;
+    for (let i = 2; ; i++) if (!used.has(`${name} ${i}`)) return `${name} ${i}`;
+  }
   const base = feature.type === "preset" ? PRESETS[feature.preset]?.name ?? "Preset" : feature.type === "transform" && feature.copy ? "Copy" : feature.type === "edge" ? (feature.style === "chamfer" ? "Chamfer" : "Fillet") : KIND_NAMES[feature.type] ?? "Feature";
   const taken = new Set(doc.features.map((f) => f.name));
   for (let i = 1; ; i++) if (!taken.has(`${base} ${i}`)) return `${base} ${i}`;
@@ -124,7 +130,7 @@ export function findFeature(doc, id) {
 export function modeOf(f) {
   if (!f) return null;
   if (f.type === "preset") return f.mode ?? presetMode(f.preset, presetParams(f.preset, f.params));
-  if (["extrude", "box", "cylinder", "sphere"].includes(f.type)) return f.mode ?? "new";
+  if (["extrude", "box", "cylinder", "sphere", "mesh"].includes(f.type)) return f.mode ?? "new";
   return null;
 }
 
@@ -159,6 +165,12 @@ export function removeFeature(doc, id) {
   const gone = findFeature(doc, id);
   if (!gone) return doc;
   const features = doc.features.filter((f) => f.id !== id);
+  // An import no step uses any more goes with it.
+  if (gone.type === "mesh" && doc.assets?.[gone.asset] && !features.some((f) => f.asset === gone.asset)) {
+    const assets = { ...doc.assets };
+    delete assets[gone.asset];
+    doc = { ...doc, assets };
+  }
   const made = [...madeBodies(gone), ...Object.values(gone.parts ?? {})].filter((b) => !features.some((f) => madeBodies(f).includes(b) || Object.values(f.parts ?? {}).includes(b)));
   if (!made.length) return { ...doc, features };
   const bodies = { ...doc.bodies };
@@ -312,6 +324,7 @@ export function readDoc(json) {
     name: String(d.name ?? "Untitled part").slice(0, 80),
     clearance: Number.isFinite(d.clearance) ? Math.min(1, Math.max(0, d.clearance)) : 0.2,
     bodies: d.bodies && typeof d.bodies === "object" ? d.bodies : {},
+    assets: d.assets && typeof d.assets === "object" && !Array.isArray(d.assets) ? d.assets : {},
     seq: { f: 0, b: 0, e: 0, ...(d.seq ?? {}) },
   };
 }
