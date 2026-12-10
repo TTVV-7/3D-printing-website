@@ -9,7 +9,7 @@ import { PRESETS } from "../kernel/presets.js";
 import { BED, MAX_COLOURS, TEMPLATE_KEYS, TOOLS, presetCatalog, systemPrompt } from "./tools.js";
 import { describeDesign, runTool, TOOL_NAMES } from "./run.js";
 import { createAssistant } from "./session.js";
-import { checkMessages, costOf } from "../../../cloudflare/design-assistant.js";
+import designAssistant, { checkMessages, costOf } from "../../../cloudflare/design-assistant.js";
 
 const wasm = await Module();
 wasm.setup();
@@ -176,4 +176,12 @@ test("the Worker checks the chat and prices calls", () => {
   assert.ok(checkMessages([{ role: "user", content: [{ type: "text", text: "a bracket" }] }]).messages);
   near(costOf("claude-haiku-5-5", { input_tokens: 2000, cache_read_input_tokens: 10000, cache_creation_input_tokens: 0, output_tokens: 700 }), 0.00065, 1e-6);
   near(costOf("claude-sonnet-5-5", { input_tokens: 1e6 }), 2, 1e-9);
+  // Cloudflare's model names price the same as Anthropic's.
+  near(costOf("anthropic/claude-haiku-5.5", { output_tokens: 1e6 }), 0.5, 1e-9);
+});
+
+test("the Worker says it's off without the Cloudflare AI binding", async () => {
+  const req = () => new Request("https://x/api/design-assistant", { method: "POST", body: "{}" });
+  assert.equal((await designAssistant(req(), { AI_LIMITS: {} })).status, 503);
+  assert.equal((await designAssistant(req(), { AI: {}, AI_LIMITS: {} })).status, 503);
 });
