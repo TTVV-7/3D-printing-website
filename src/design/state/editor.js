@@ -930,7 +930,10 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
       const s = get();
       const [withId, assetId] = takeId(s.doc, "a");
       const doc = { ...withId, assets: { ...(withId.assets ?? {}), [assetId]: asset } };
-      const [next, f] = addFeature(doc, { type: "mesh", asset: assetId, scale: 1, at: { base: "XY" }, mode: "new" });
+      // Beside what's there already (as a template goes), not inside it.
+      const ext = extentOf(liveBodies(s.built));
+      const at = ext ? { base: "XY", o: [...besideSpot(ext, size[0], size[1]).map((v) => Math.round(v)), 0] } : { base: "XY" };
+      const [next, f] = addFeature(doc, { type: "mesh", asset: assetId, scale: 1, at, mode: "new" });
       commit(next);
       set({ selection: { kind: "feature", id: f.id }, tool: "select", sketch: null, extrude: null, placing: null });
       const across = Math.max(...size);
