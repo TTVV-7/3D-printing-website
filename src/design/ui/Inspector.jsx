@@ -10,7 +10,7 @@ import {
 import { PRESETS, presetParams } from "../kernel/presets.js";
 import { BASE_PLANES } from "../kernel/frame.js";
 import { acrossFlats, lineAngle, lineLength, radiusForFlats, sketchRegions, withAngle, withLength, withSize, ENTITY_NAMES } from "../kernel/sketch.js";
-import { colourAllowed, coloursUsed, dependents, findFeature, madeBodies, MAX_COLOURS, paintAllowed } from "../model/doc.js";
+import { BED, colourAllowed, coloursUsed, dependents, findFeature, madeBodies, MAX_COLOURS, paintAllowed } from "../model/doc.js";
 import { PAINT_DEPTH } from "../kernel/paint.js";
 import { CONSTRAINT_NAMES, analyse, constraintsFor, dimensionText, isDimension, parseRef } from "../kernel/constraints.js";
 import { extentOf, liveBodies } from "../state/editor.js";
@@ -941,7 +941,7 @@ function DesignPanel() {
             <p className="font-mono">{ext.size.map((v) => fmt(v)).join(" × ")} mm overall</p>
             <p>{bodies.length} part{bodies.length === 1 ? "" : "s"} in {colours.size} colour{colours.size === 1 ? "" : "s"}.</p>
             <p className={clsx(ext.fits ? "text-emerald-700" : "font-medium text-flame-600")}>
-              {ext.fits ? "Fits the 256 mm build box." : ext.tooBig ? "Too big for the 256 mm build box: it'd need splitting." : ext.below ? "Part of it is below the bed. Select it and use Move > Down onto the bed." : "Part of it is off the bed: move it in."}
+              {ext.fits ? `Fits the ${BED.x} mm build box.` : ext.tooBig ? `Too big for the ${BED.x} mm build box: it'd need splitting.` : ext.below ? "Part of it is below the bed. Select it and use Move > Down onto the bed." : "Part of it is off the bed: move it in."}
             </p>
           </div>
         ) : (

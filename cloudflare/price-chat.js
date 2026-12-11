@@ -14,7 +14,7 @@
 // CHAT_PER_VISITOR messages per visitor (by IP) per UTC day, default 30, and
 // CHAT_PER_DAY across the site, default 400. No Turnstile check: the chat
 // sends no email and stores nothing, and those limits cap what a bot can use.
-import { site, pricing, estimate as cfg, stickers, personalise } from "../site.config.js";
+import { site, pricing, estimate as cfg, stickers, personalise, filamentTypes } from "../site.config.js";
 import { partEstimate } from "../src/lib/estimateMath.js";
 import { priceEach, priceColourEach, deliveryCost } from "../src/stickers/pricing.js";
 
@@ -53,8 +53,9 @@ Services:
 ${services}
 Extras: ${pricing.extras.join("; ")}.
 Materials: ${materials}. PLA is the general-purpose choice with the best detail; PETG is tougher, handles heat and sun better and is water resistant (good outdoors); TPU is flexible and rubbery.
-Colours: up to ${personalise.maxColours} colours in one print (${personalise.filaments.map((f) => f.name).join(", ")}), at no extra cost over a single colour.
-3D print pricing: filament by weight plus $${cfg.machinePerHour}/hour of print time, $${cfg.setupPerPart} setup per different part, $${cfg.orderMinimum} order minimum. ${cfg.bulk.map((b) => `${b.min}+ copies: ${b.off * 100}% off`).join(", ")}. Largest part: ${cfg.maxSizeMm} mm on a side.
+Finishes and grades, same price as the plain material (specialty filament can add a day or two to order in): ${filamentTypes.map((t) => `${t.name}: ${t.varieties.map((v) => `${v.name} (${v.note})`).join(", ")}`).join(". ")}.
+Colours: almost any colour a filament comes in. Always in stock: ${personalise.filaments.map((f) => f.name).join(", ")}; others on request. Up to ${personalise.maxColours} colours in one print, at no extra cost over a single colour.
+3D print pricing: filament by weight plus $${cfg.machinePerHour}/hour of print time, $${cfg.setupPerPart} setup per different part, $${cfg.orderMinimum} order minimum. ${cfg.bulk.map((b) => `${b.min}+ copies: ${b.off * 100}% off`).join(", ")}. Largest part: ${cfg.maxSizeMm} × ${cfg.maxSizeMm} × ${cfg.maxSizeMm} mm; bigger ones can be split into pieces.
 Stickers (made at printyours.ca/stickers, where people design them and see the exact price):
 - Thermal labels, black ink on white or coloured die-cut labels, sizes from 40 × 30 mm to 3" × 4.4". Examples: ${thermal.join("; ")}. Discounts at 25+ and 100+.
 - Full colour vinyl, cut to any shape: ${stickers.colour.available ? "available" : "coming soon, not on sale yet"}. Examples: ${colour.join("; ")}.

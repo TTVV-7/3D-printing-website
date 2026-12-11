@@ -1,4 +1,4 @@
-// The 3D view: the bed and its 256 mm build box, the bodies in their
+// The 3D view: the bed and its 270 mm build box, the bodies in their
 // filament colours with their edges, sketches and the curve being drawn,
 // the extrude arrow and the move gizmo, and what a click or a drag does with
 // whichever tool is out. It reads the editor's store and calls the editor;
@@ -408,8 +408,11 @@ export class Viewport {
     plate.renderOrder = -1;
     this.plate = plate;
     const minor = [], major = [];
-    for (let x = -hx; x <= hx + 1e-6; x += 10) (Math.round(x) % 50 === 0 ? major : minor).push(x, -hy, 0, x, hy, 0);
-    for (let y = -hy; y <= hy + 1e-6; y += 10) (Math.round(y) % 50 === 0 ? major : minor).push(-hx, y, 0, hx, y, 0);
+    // Every 10 mm out from the middle, so the lines meet at 0 whatever the
+    // bed size; the edges are the build box's own lines.
+    const ticks = (h) => { const t = []; for (let v = -Math.floor(h / 10) * 10; v <= h + 1e-6; v += 10) t.push(v); return t; };
+    for (const x of ticks(hx)) (Math.round(x) % 50 === 0 ? major : minor).push(x, -hy, 0, x, hy, 0);
+    for (const y of ticks(hy)) (Math.round(y) % 50 === 0 ? major : minor).push(-hx, y, 0, hx, y, 0);
     const lines = (pts, color, opacity) => {
       const g = new BufferGeometry();
       g.setAttribute("position", new BufferAttribute(new Float32Array(pts), 3));

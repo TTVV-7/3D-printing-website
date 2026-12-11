@@ -8,6 +8,7 @@ import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { HINTS, SKETCH_TOOLS, extentOf, liveBodies } from "../state/editor.js";
 import { designPrice, priceText } from "../state/price.js";
 import { useEditor, useEditorState } from "./context.js";
+import { BED } from "../model/doc.js";
 
 const fmt = (v) => `${Math.round(v * 10) / 10}`;
 
@@ -29,7 +30,7 @@ function Size() {
   const ext = useMemo(() => extentOf(liveBodies(built)), [built]);
   if (!ext) return null;
   return (
-    <span className={clsx("flex items-center gap-1.5 font-mono", ext.fits ? "text-ink/60" : "text-flame-600")} title={ext.fits ? "Fits the 256 mm build box" : "Doesn't fit the 256 × 256 × 256 mm build box as it is"}>
+    <span className={clsx("flex items-center gap-1.5 font-mono", ext.fits ? "text-ink/60" : "text-flame-600")} title={ext.fits ? `Fits the ${BED.x} mm build box` : `Doesn't fit the ${BED.x} × ${BED.y} × ${BED.z} mm build box as it is`}>
       {ext.fits ? <CheckCircle2 size={13} className="text-emerald-600" /> : <AlertTriangle size={13} />}
       {ext.size.map(fmt).join(" × ")} mm
     </span>
