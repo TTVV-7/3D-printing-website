@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   addEntities, addFeature, colourAllowed, coloursUsed, deleteBody, dependents, emptyDoc, lastMoveOf,
-  madeBody, readDoc, removeEntities, removeFeature, setBody, summary, updateEntity,
+  madeBody, paintFace, readDoc, removeEntities, removeFeature, setBands, setBody, summary, updateEntity,
 } from "./doc.js";
 
 const sketchAndExtrude = () => {
@@ -126,4 +126,15 @@ test("colour by layer counts each band's colour toward the four", async () => {
   assert.equal(colourAllowed(doc, "b1", "green", undefined, 0), true); // red -> green
   assert.equal(colourAllowed(doc, "b1", "green", undefined, 2), false); // a fifth
   assert.equal(setBands(doc, "b1", []).bodies.b1.bands, undefined);
+});
+
+test("a face painted in the part's own colour stays painted when the part changes colour by layer", () => {
+  let { doc, ex } = sketchAndExtrude();
+  const face = { feature: ex.id, key: "top" };
+  // A plain part: its own colour is no paint.
+  assert.equal(paintFace(doc, ex.body, face, doc.bodies[ex.body].colour).bodies[ex.body].paint, undefined);
+  // Coloured by layer, the top band is red, so a white top is paint.
+  doc = setBands(doc, ex.body, [{ at: 5, colour: "red" }]);
+  const painted = paintFace(doc, ex.body, face, doc.bodies[ex.body].colour);
+  assert.deepEqual(painted.bodies[ex.body].paint, [{ feature: ex.id, key: "top", colour: doc.bodies[ex.body].colour }]);
 });

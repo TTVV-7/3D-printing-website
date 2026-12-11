@@ -271,7 +271,10 @@ export function paintFace(doc, bodyId, face, key) {
   const body = doc.bodies[bodyId];
   if (!body || !face?.feature) return doc;
   const rest = (body.paint ?? []).filter((p) => !(p.feature === face.feature && p.key === face.key));
-  const paint = key && key !== body.colour ? [...rest, { feature: face.feature, key: face.key, colour: key }] : rest;
+  // The part's own colour is no paint at all, unless the part changes colour
+  // by layer: then a face in its base colour is still a colour of its own.
+  const plain = key === body.colour && !body.bands?.length;
+  const paint = key && !plain ? [...rest, { feature: face.feature, key: face.key, colour: key }] : rest;
   return setBody(doc, bodyId, { paint: paint.length ? paint : undefined });
 }
 

@@ -142,7 +142,7 @@ function PhoneBar() {
           type="button"
           onClick={() => editor.set({ sheet: sheet === "parts" ? null : "parts" })}
           aria-pressed={sheet === "parts"}
-          className={clsx("flex w-16 flex-shrink-0 flex-col items-center justify-center border-l border-ink/10 text-ink/75", sheet === "parts" && "bg-ink text-white")}
+          className={clsx("flex w-14 flex-shrink-0 flex-col items-center justify-center border-l border-ink/10 text-ink/75", sheet === "parts" && "bg-ink text-white")}
         >
           <Layers size={20} strokeWidth={1.9} />
           <span className="mt-0.5 text-[10px] font-medium leading-none">Parts</span>
