@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { ArrowRight, Box, CheckCircle2, ChevronDown, Download, Loader2, LogOut, Mail, Package, Paperclip, PenTool, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowRight, Box, CheckCircle2, ChevronDown, Clapperboard, Download, Loader2, LogOut, Mail, Package, Paperclip, PenTool, RotateCcw, Trash2 } from "lucide-react";
 import { clsx } from "clsx";
 import { ACCOUNTS, fetchMe, refreshMe, reorder } from "./client.js";
 import { NOT_VERIFIED, turnstileHeaders, useTurnstile } from "../lib/turnstile.js";
@@ -134,7 +134,109 @@ function Progress({ order }) {
   );
 }
 
-function OrderCard({ order, edge, children }) {
+const megabytes = (n) => `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`;
+
+// The order's print timelapses (cloudflare/timelapses.js): a player and a
+// download link each. `onRemove` is only passed on the admin cards.
+// "#t=0.1" makes iPhones show the first frame instead of a black box.
+function Timelapses({ items, onRemove }) {
+  if (!items?.length) return null;
+  return (
+    <div className="mt-3 space-y-3">
+      {items.map((t) => (
+        <figure key={t.id} className="max-w-md">
+          <figcaption className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold">
+            <Clapperboard size={15} className="text-flame" /> Watch your print being made
+          </figcaption>
+          <video src={`${t.url}#t=0.1`} controls playsInline preload="metadata" className="aspect-video w-full rounded-xl bg-ink" />
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink/60">
+            <a href={`${t.url}&download=1`} className="inline-flex items-center gap-1 font-medium text-ink hover:text-flame">
+              <Download size={13} /> Download{t.size ? ` (${megabytes(t.size)})` : ""}
+            </a>
+            {onRemove && (
+              <>
+                <span>
+                  Added {date(t.created_at)}
+                  {t.emailed ? ", customer emailed" : ""}
+                </span>
+                <button type="button" onClick={() => onRemove(t)} className="inline-flex items-center gap-1 hover:text-red-600">
+                  <Trash2 size={13} /> Remove
+                </button>
+              </>
+            )}
+          </div>
+        </figure>
+      ))}
+    </div>
+  );
+}
+
+// Admins: attach a timelapse video to an order, with a progress bar, and
+// email the customer that it's there (ticked by default).
+// XMLHttpRequest rather than fetch, for upload progress.
+const VIDEO_LIMIT = 95 * 1048576;
+function AddTimelapse({ order, onDone }) {
+  const [email, setEmail] = useState(true);
+  const [state, setState] = useState(null); // null, a 0-1 progress number, or a message
+  const busy = typeof state === "number";
+
+  function send(file) {
+    if (!file) return;
+    if (/\.avi$/i.test(file.name)) return setState("Browsers can't play .avi. Convert it to MP4 first.");
+    if (file.size > VIDEO_LIMIT) return setState(`That video is ${megabytes(file.size)}; the limit is 95 MB. Shrink it first.`);
+    const q = new URLSearchParams({ order: order.id, name: file.name, ...(email ? { email: "1" } : {}) });
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/account/timelapses?${q}`);
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    xhr.upload.onprogress = (e) => e.lengthComputable && setState(e.loaded / e.total);
+    xhr.onload = () => {
+      let d = {};
+      try {
+        d = JSON.parse(xhr.responseText);
+      } catch {}
+      if (xhr.status >= 300) return setState(d.error || "Upload didn't work");
+      setState(d.emailed ? "Added, customer emailed" : email ? "Added, but the email didn't send" : "Added");
+      onDone();
+    };
+    xhr.onerror = () => setState("Upload didn't work. Check the connection and try again.");
+    setState(0);
+    xhr.send(file);
+  }
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+      <label className={clsx("btn-outline-dark h-9 cursor-pointer px-3 text-sm", busy && "pointer-events-none opacity-50")}>
+        <Clapperboard size={15} /> Add timelapse
+        <input
+          type="file"
+          accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm"
+          className="sr-only"
+          disabled={busy}
+          onChange={(e) => {
+            send(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </label>
+      <label className="flex items-center gap-2 text-ink/60">
+        <input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} disabled={busy} className="accent-flame" />
+        Email the customer that it's on their account
+      </label>
+      {busy ? (
+        <span className="flex min-w-[8rem] items-center gap-2 text-ink/60">
+          <span className="h-1.5 w-24 overflow-hidden rounded-full bg-ink/10">
+            <span className="block h-full bg-flame transition-[width]" style={{ width: `${Math.round(state * 100)}%` }} />
+          </span>
+          {Math.round(state * 100)}%
+        </span>
+      ) : (
+        state && <span className="text-ink/60">{state}</span>
+      )}
+    </div>
+  );
+}
+
+function OrderCard({ order, edge, children, onRemoveTimelapse }) {
   return (
     <li className={clsx("flex gap-4 rounded-2xl bg-white p-4 ring-1 ring-ink/10", edge && ["border-l-4", styleOf(order.status).edge])}>
       <span className="flex h-20 w-20 flex-none items-center justify-center overflow-hidden rounded-xl bg-paper">
@@ -157,6 +259,7 @@ function OrderCard({ order, edge, children }) {
         <Progress order={order} />
         {order.tracking && <p className="mt-2 text-sm">Tracking: <strong>{order.tracking}</strong></p>}
         {order.note && <p className="mt-2 whitespace-pre-line text-sm text-ink/70">{order.note}</p>}
+        <Timelapses items={order.timelapses} onRemove={onRemoveTimelapse} />
         {children}
       </div>
     </li>
@@ -434,6 +537,11 @@ function Admin({ statuses, account }) {
     setEdits((x) => ({ ...x, [o.id]: undefined }));
     load();
   }
+  async function removeTimelapse(t) {
+    if (!confirm(`Remove this timelapse? The customer won't see it any more.`)) return;
+    await fetch(`/api/account/timelapses?id=${encodeURIComponent(t.id)}`, { method: "DELETE" });
+    load();
+  }
   const set = (o, k) => (ev) => setEdits((x) => ({ ...x, [o.id]: { ...x[o.id], [k]: ev.target.type === "checkbox" ? ev.target.checked : ev.target.value } }));
   const pickFilter = (f) => {
     setFilter(f);
@@ -485,7 +593,7 @@ function Admin({ statuses, account }) {
           const e = { status: o.status, note: o.note || "", tracking: o.tracking || "", notify: true, ...edits[o.id] };
           const emailable = e.status !== o.status && (e.status === "shipped" || e.status === "ready");
           return (
-            <OrderCard key={o.id} order={o} edge>
+            <OrderCard key={o.id} order={o} edge onRemoveTimelapse={removeTimelapse}>
               <p className="mt-1 text-xs text-ink/50">{o.email}</p>
               <FullRequest order={o} account={account} />
               <div className="mt-3 grid gap-2 sm:grid-cols-[10rem_1fr_10rem_auto]">
@@ -509,6 +617,7 @@ function Admin({ statuses, account }) {
                 edits[o.id] && <p className="mt-1.5 text-xs text-ink/50">No email for this change. The customer sees the new status and note when they check their account.</p>
               )}
               {saved[o.id] && <p className="mt-1.5 text-xs text-ink/55">{saved[o.id] === "saving" ? "Saving…" : saved[o.id]}</p>}
+              <AddTimelapse order={o} onDone={load} />
             </OrderCard>
           );
         })}
