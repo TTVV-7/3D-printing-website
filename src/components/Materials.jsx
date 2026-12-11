@@ -1,12 +1,12 @@
-import { Layers, Ruler, Clock, MapPin } from "lucide-react";
+import { Layers, Ruler, Clock, MapPin, ChevronDown } from "lucide-react";
+import { personalise, filamentTypes, estimate } from "../../site.config.js";
 
-// ---------------------------------------------------------------------------
-// CONFIRM BEFORE LAUNCH: these are customer-facing claims. Build volume
-// assumes a Bambu Lab X1C / P1S (256 mm cube), same as the old store page.
-// ---------------------------------------------------------------------------
+// Customer-facing claims. Max part size is the Snapmaker U1's build volume
+// (estimate.maxSizeMm in site.config.js); varieties are filamentTypes there.
+const S = estimate.maxSizeMm;
 const SPECS = [
-  { icon: Ruler, label: "Max part size", value: "256 × 256 × 256 mm" },
-  { icon: Layers, label: "Layer height", value: "0.12 – 0.28 mm" },
+  { icon: Ruler, label: "Max part size", value: `${S} × ${S} × ${S} mm` },
+  { icon: Layers, label: "Layer height", value: "0.08 – 0.28 mm or adaptive" },
   { icon: Clock, label: "Turnaround", value: "Most jobs 3–5 days" },
   { icon: MapPin, label: "Delivery", value: "Vancouver pickup or shipped" },
 ];
@@ -14,7 +14,6 @@ const SPECS = [
 const MATERIALS = [
   { name: "PLA", best: "Display pieces, prototypes, indoor parts", strength: 2, heat: 1, flex: 1, finish: 3 },
   { name: "PETG", best: "Functional parts, outdoor use, anything near water", strength: 3, heat: 2, flex: 2, finish: 2 },
-  { name: "Nylon", best: "Gears, hinges, high-wear mechanical parts", strength: 3, heat: 3, flex: 2, finish: 2 },
   { name: "TPU", best: "Gaskets, bumpers, grips, phone cases", strength: 2, heat: 2, flex: 3, finish: 1 },
 ];
 
@@ -37,16 +36,31 @@ const METERS = [
 
 export function Materials() {
   return (
-    <section id="materials" className="bg-paper-dark py-16 sm:py-28 layer-lines-dark">
+    <section id="materials" className="bg-paper-dark py-16 sm:py-24 layer-lines-dark">
       <div className="container-page">
         <div className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-16">
           <div>
             <p className="eyebrow">Materials & specs</p>
-            <h2 className="mt-3 text-4xl font-bold sm:text-5xl">The right plastic for the job.</h2>
+            <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Almost any colour. Up to {personalise.maxColours} in one print.</h2>
             <p className="mt-4 text-ink/65">
-              Not sure what you need? Tell me what the part has to do and I'll recommend one
-              in your quote.
+              If a filament comes in that colour, I can print it. Multi-colour parts cost the same as
+              single colour and come off the printer finished, with no painting or gluing. Pick the
+              colours in your quote, or tell me what the part has to do and I'll recommend a material.
             </p>
+
+            <p className="mt-6 font-mono text-[11px] uppercase tracking-widest text-ink/45">Always on the shelf</p>
+            <ul className="mt-2 flex flex-wrap gap-2" aria-label="Filament colours in stock">
+              {personalise.filaments.map((f) => (
+                <li key={f.key} className="flex items-center gap-2 rounded-full bg-white/70 py-1 pl-1 pr-3 text-sm">
+                  <span className="h-6 w-6 rounded-full ring-1 ring-ink/15" style={{ background: f.hex }} aria-hidden="true" />
+                  {f.name}
+                </li>
+              ))}
+              <li className="flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-3 text-sm font-medium ring-1 ring-flame/30">
+                <span className="h-6 w-6 rounded-full bg-[conic-gradient(#dc2626,#facc15,#16a34a,#06b6d4,#2563eb,#a855f7,#ec4899,#dc2626)] ring-1 ring-ink/15" aria-hidden="true" />
+                Any other colour, just ask
+              </li>
+            </ul>
 
             <dl className="mt-6 flex flex-wrap gap-2 lg:mt-8 lg:grid lg:grid-cols-2 lg:gap-3">
               {SPECS.map(({ icon: Icon, label, value }) => (
@@ -64,10 +78,48 @@ export function Materials() {
             </dl>
           </div>
 
+          <div className="flex flex-col gap-4 self-start">
+          <div className="rounded-3xl bg-white p-6 ring-1 ring-ink/5">
+            <p className="font-display text-lg font-semibold">More than plain plastic</p>
+            <p className="text-sm text-ink/55">
+              Each material comes in finishes and grades, at the same price as the plain version. Name
+              the one you want in your quote. Specialty filament can add a day or two if I order it in.
+            </p>
+            <div className="mt-5 grid gap-5 md:grid-cols-3 md:gap-6">
+              {filamentTypes.map((t) => (
+                <div key={t.name}>
+                  <p className="font-mono text-[11px] uppercase tracking-widest text-ink/45">
+                    {t.name}{t.name === "TPU" ? " · by stiffness" : ""}
+                  </p>
+                  <ul className="mt-2 space-y-2.5">
+                    {t.varieties.map((v) => (
+                      <li key={v.name} className="flex gap-2.5">
+                        <span className="mt-0.5 h-5 w-5 shrink-0 rounded-full ring-1 ring-ink/15" style={{ background: v.swatch }} aria-hidden="true" />
+                        <span className="text-sm leading-snug">
+                          <span className="font-medium">{v.name}</span>
+                          <span className="block text-ink/55">{v.note}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <details className="group rounded-3xl bg-white ring-1 ring-ink/5">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-5 [&::-webkit-details-marker]:hidden">
+              <span>
+                <span className="block font-display text-lg font-semibold">Compare materials</span>
+                <span className="block text-sm text-ink/55">Strength, heat, flex and finish for each filament</span>
+              </span>
+              <ChevronDown size={20} className="shrink-0 text-ink/50 transition group-open:rotate-180" />
+            </summary>
+            <div className="border-t border-ink/10">
           {/* Phones: one card per material, all four meters visible. */}
-          <ul className="grid gap-3 sm:grid-cols-2 md:hidden">
+          <ul className="grid gap-3 p-4 sm:grid-cols-2 md:hidden">
             {MATERIALS.map((m) => (
-              <li key={m.name} className="rounded-2xl bg-white p-4 ring-1 ring-ink/5">
+              <li key={m.name} className="rounded-2xl bg-paper p-4 ring-1 ring-ink/5">
                 <p className="font-display text-lg font-semibold">{m.name}</p>
                 <p className="mt-0.5 text-sm text-ink/55">{m.best}</p>
                 <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
@@ -82,7 +134,7 @@ export function Materials() {
             ))}
           </ul>
 
-          <div className="hidden overflow-hidden rounded-3xl bg-white ring-1 ring-ink/5 md:block">
+          <div className="hidden md:block">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-ink/10 font-mono text-[11px] uppercase tracking-widest text-ink/45">
@@ -106,6 +158,9 @@ export function Materials() {
                 ))}
               </tbody>
             </table>
+          </div>
+            </div>
+          </details>
           </div>
         </div>
       </div>
