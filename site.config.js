@@ -129,6 +129,41 @@ export const personalise = {
   defaultPartColour: "white",
 };
 
+// Finishes and grades within each material, shown on the home page's
+// Materials section and known to the price chat. Customer-facing claims:
+// keep this to what you can actually print. Each variety costs the same as
+// the plain filament; specialty ones may need ordering in.
+//   { name, varieties: [{ name, note, swatch? }] }  swatch: CSS background
+export const filamentTypes = [
+  {
+    name: "PLA",
+    varieties: [
+      { name: "Matte", note: "soft, no-shine look that hides layer lines", swatch: "#4b5563" },
+      { name: "Silk", note: "shiny, satin-metal sheen", swatch: "linear-gradient(135deg,#fde68a,#b45309 45%,#fef3c7 60%,#92400e)" },
+      { name: "Dual-colour silk", note: "two colours twisted together that shift as it turns", swatch: "linear-gradient(135deg,#7c3aed 0 50%,#f59e0b 50% 100%)" },
+      { name: "Glow in the dark", note: "charges in light, glows green in the dark", swatch: "radial-gradient(circle,#d9f99d,#84cc16 60%,#3f6212)" },
+      { name: "Marble", note: "stone-look speckle", swatch: "radial-gradient(circle at 30% 30%,#1f2937 0 6%,transparent 7%),radial-gradient(circle at 70% 60%,#6b7280 0 5%,transparent 6%),#e7e5e4" },
+      { name: "Translucent", note: "lets light through, good for lamps and signs", swatch: "linear-gradient(135deg,rgba(56,189,248,.35),rgba(14,165,233,.75))" },
+    ],
+  },
+  {
+    name: "PETG",
+    varieties: [
+      { name: "Glossy", note: "the standard: tough and water resistant", swatch: "linear-gradient(135deg,#1d4ed8,#60a5fa 55%,#1e3a8a)" },
+      { name: "Matte", note: "same toughness with a flat finish", swatch: "#374151" },
+      { name: "Translucent", note: "clear and tinted, for covers, diffusers and light pipes", swatch: "linear-gradient(135deg,rgba(244,63,94,.3),rgba(225,29,72,.7))" },
+    ],
+  },
+  {
+    name: "TPU",
+    varieties: [
+      { name: "95A, firm flex", note: "phone cases, bumpers, feet", swatch: "#111827" },
+      { name: "90A, medium", note: "straps, hinges, cable guides", swatch: "#475569" },
+      { name: "85A, soft", note: "grips, gaskets, squishy parts", swatch: "#94a3b8" },
+    ],
+  },
+];
+
 // Instant estimate shown when someone drops an STL or 3MF in the quote form.
 // It's a ballpark only: every request still lands in the admin panel for you
 // to review and price. DRAFT numbers -- tune them against a few real slices.
@@ -167,8 +202,9 @@ export const estimate = {
     { min: 50, off: 0.2 },
     { min: 10, off: 0.1 },
   ],
-  // Bambu X1C / P1S build plate (mm). Bigger parts are flagged.
-  maxSizeMm: 256,
+  // Snapmaker U1 build volume (270 mm cube; the Bambu's is 256). Bigger
+  // parts are flagged.
+  maxSizeMm: 270,
 };
 
 // Shipping on quote requests (src/lib/quoteShipping.js): a guide price and

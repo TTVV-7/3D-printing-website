@@ -58,7 +58,7 @@ test("the 3MF has an object per body, named with its colour, and the design insi
   assert.match(model, /<object id="2" type="model" name="Box 1 \(Red\)" pid="1" pindex="0">/);
   assert.match(model, /<object id="3" type="model" name="Box 2 \(Blue\)" pid="1" pindex="1">/);
   assert.equal((model.match(/<item /g) ?? []).length, 2);
-  assert.match(model, /transform="1 0 0 0 1 0 0 0 1 128 128 0"/);
+  assert.match(model, /transform="1 0 0 0 1 0 0 0 1 135 135 0"/);
   // Each object's mesh encloses its box.
   const objects = model.split("<object ").slice(1);
   const volumes = objects.map((o) => {

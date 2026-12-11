@@ -25,7 +25,7 @@ export const FORMAT = "printyours-design";
 export const VERSION = 1;
 export const MAX_COLOURS = 4;
 export const DEFAULT_COLOUR = "white";
-export const BED = { x: 256, y: 256, z: 256 };
+export const BED = { x: 270, y: 270, z: 270 }; // Snapmaker U1
 
 // `uid` names the design for good (a signed-in customer's account keeps one
 // copy of each); a new design, or a template started fresh, gets a new one.

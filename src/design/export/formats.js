@@ -65,7 +65,7 @@ export const DESIGN_ENTRY = "Metadata/printyours-design.json";
 
 // A 3MF with one object per body, each named with its filament colour and
 // given it as a base material (so viewers show it), the parts placed in the
-// middle of a 256 mm bed, and the design itself inside for opening it again.
+// middle of the bed (BED), and the design itself inside for opening it again.
 //   parts: [{ mesh, name, colour: { key, name, hex } }]
 export function to3mf(parts, doc, { title = doc?.name ?? "Print Yours design" } = {}) {
   const colours = [];
