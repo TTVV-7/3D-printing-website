@@ -76,3 +76,17 @@ CREATE TABLE IF NOT EXISTS designs (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS designs_user ON designs(user_id, created_at);
+
+-- Print timelapses on orders (cloudflare/timelapses.js, which also makes this
+-- table on first use). The video itself is in R2 (UPLOADS) at `key`.
+CREATE TABLE IF NOT EXISTS timelapses (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL,
+  key TEXT NOT NULL,
+  name TEXT,                     -- file name for the customer's download
+  type TEXT,
+  size INTEGER,
+  emailed INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS timelapses_order ON timelapses(order_id, created_at);

@@ -19,6 +19,9 @@
 //                                    tracking}; "shipped" and "ready" email the
 //                                    customer (admins only)
 //   GET  /api/account/order-files?id= every file on an order (admins only)
+//   /api/account/timelapses, /api/account/timelapse
+//                                    print timelapses on orders: see
+//                                    cloudflare/timelapses.js
 //
 // Admins are the emails in ADMIN_EMAILS (comma-separated), or site.admins.
 // Orders are recorded by recordOrder() as they're filed: quotes as the Worker
@@ -26,6 +29,7 @@
 import { site } from "../site.config.js";
 import { esc, layout, sendMail, EMAIL } from "../api/_mail.js";
 import { ensureColumns } from "./events.js";
+import { adminTimelapses, serveTimelapse, timelapsesFor } from "./timelapses.js";
 
 const SESSION_DAYS = 60;
 const LINK_MINUTES = 20;
@@ -313,11 +317,12 @@ async function me(request, env) {
     env.DB.prepare("SELECT * FROM orders WHERE email = ? ORDER BY created_at DESC LIMIT 100").bind(user.email).all(),
     env.DB.prepare("SELECT id, kind, title, preview, CASE WHEN kind = 'part' THEN NULL ELSE data END AS data, created_at FROM designs WHERE user_id = ? ORDER BY created_at DESC LIMIT 60").bind(user.id).all(),
   ]);
+  const videos = await timelapsesFor(env, orders.results);
   return json({
     user,
     admin: admins(env).includes(user.email),
     statuses: STATUSES,
-    orders: orders.results.map(orderOut),
+    orders: orders.results.map((o) => ({ ...orderOut(o), timelapses: videos[o.id] || [] })),
     designs: designs.results.map((d) => ({ ...d, data: d.kind === "part" ? null : JSON.parse(d.data) })),
   });
 }
@@ -365,7 +370,8 @@ async function adminOrders(request, env) {
   if (!user || !admins(env).includes(user.email)) return json({ error: "Not found" }, 404);
   if (request.method === "GET") {
     const rows = await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 200").all();
-    return json({ orders: rows.results.map(adminOrderOut), statuses: STATUSES });
+    const videos = await timelapsesFor(env, rows.results);
+    return json({ orders: rows.results.map((o) => ({ ...adminOrderOut(o), timelapses: videos[o.id] || [] })), statuses: STATUSES });
   }
   if (request.method !== "POST") return json({ error: "GET or POST" }, 405);
   const body = await request.json().catch(() => ({}));
@@ -440,4 +446,6 @@ export const accountRoutes = {
   "account/designs": needsDb(designs),
   "account/orders": needsDb(adminOrders),
   "account/order-files": needsDb(orderFiles),
+  "account/timelapses": needsDb((request, env) => adminTimelapses(request, env, isAdmin)),
+  "account/timelapse": needsDb((request, env) => serveTimelapse(request, env, currentUser, admins)),
 };
