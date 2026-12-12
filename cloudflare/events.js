@@ -45,6 +45,14 @@ export const EVENTS = [
   "Design exported",
   "Design quote opened",
   "Design colour by layer",
+  "Design revolve",
+  "Design pattern",
+  "Design new",
+  "Design extrude",
+  "Design fillet",
+  "Design combine",
+  "Design constraint",
+  "Design face painted",
 ];
 const clip = (v, n) => (typeof v === "string" ? v.slice(0, n) : null);
 const ID = /^[\w-]{8,40}$/;

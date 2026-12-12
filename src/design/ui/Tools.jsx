@@ -101,10 +101,10 @@ export function MainTools({ layout = "rail" }) {
     { icon: Combine, label: "Combine", rail: true, onClick: () => combineNow(editor) },
   ].filter((it) => layout === "rail" || !it.rail);
   return (
-    <div className={clsx(layout === "rail" ? "flex flex-col gap-1 rounded-2xl border border-ink/10 bg-white/90 p-1.5 shadow-sm backdrop-blur" : "flex justify-around gap-0.5 overflow-x-auto px-1.5 py-1")} role="toolbar" aria-label="Tools">
+    <div className={clsx(layout === "rail" ? "flex flex-col gap-1 rounded-2xl border border-ink/10 bg-white/90 p-1.5 shadow-sm backdrop-blur" : "flex justify-around overflow-x-auto px-1 py-1")} role="toolbar" aria-label="Tools">
       {items.map((it, i) => (
         <div key={it.label} className="contents">
-          {layout === "rail" && (i === 3 || i === 5 || i === 8) && <div className="mx-2 my-0.5 h-px bg-ink/10" />}
+          {layout === "rail" && (i === 4 || i === 6 || i === 9) && <div className="mx-2 my-0.5 h-px bg-ink/10" />}
           <ToolButton icon={it.icon} label={it.label} keyHint={it.key} active={it.active} onClick={it.onClick} layout={layout === "bar" ? "fit" : layout} />
         </div>
       ))}
