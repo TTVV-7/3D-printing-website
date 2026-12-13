@@ -356,7 +356,7 @@ function describe(e) {
   if (e.name === "Click") return `Clicked “${d.label || "?"}”${d.href ? ` → ${d.href}` : ""}`;
   if (e.name === "Page view") return d.landing ? `Arrived on ${e.page}` : `Viewed ${e.page}`;
   const bits = Object.entries(d)
-    .filter(([, v]) => v !== null && v !== "" && typeof v !== "object")
+    .filter(([k, v]) => k !== "run" && v !== null && v !== "" && typeof v !== "object")
     .slice(0, 4)
     .map(([k, v]) => `${k}: ${v}`);
   return `${e.name}${bits.length ? ` (${bits.join(", ")})` : ""}`;
@@ -394,17 +394,66 @@ function Recent({ events }) {
   );
 }
 
+// How many people use the part editor at /design, and how far they get.
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+function EditorUsage({ editor: E, days }) {
+  if (!E) return null;
+  const rows = buckets(E.daily.map((d) => ({ ...d })), days, ["opened", "built", "views"]);
+  const opened = E.funnel[0]?.people || 0;
+  const step = (key) => E.funnel.find((f) => f.key === key)?.people || 0;
+  return (
+    <section className="mt-8">
+      <h2 className="font-display text-lg font-semibold">The design editor</h2>
+      <p className="mt-0.5 text-xs text-ink/50">
+        Who opens <a href="/design/" className="underline">/design</a> and how far they get. A person is one browser for people who accepted cookies, otherwise one
+        visit to the editor. Your own use while signed in isn't counted.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <Kpi label="People who opened it" value={opened} prev={E.previous} hint={`${n0(E.pageViews)} page views of /design`} />
+        <Kpi label="Made a solid" value={step("built")} hint={opened ? `${pct(step("built") / opened)} of them` : " "} />
+        <Kpi label="Downloaded" value={step("exported")} hint="STL or 3MF" />
+        <Kpi label="Quotes" value={step("quote")} hint={`opened · ${n0(E.quotesSent)} sent`} />
+        <Kpi label="Saved designs" value={E.saved.designs} hint={`in ${n0(E.saved.accounts)} account${E.saved.accounts === 1 ? "" : "s"}`} />
+        <Kpi label="Gallery posts" value={E.posted.posts} hint={`by ${n0(E.posted.accounts)} account${E.posted.accounts === 1 ? "" : "s"}`} />
+      </div>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Card title="How far people get" note="People who reached each step, and the share of everyone who opened the editor">
+          <Bars
+            extra
+            empty="No one has used the editor in this period."
+            rows={opened ? E.funnel.map((f) => ({ label: f.label, n: f.people, extra: pct(f.people / opened) })) : []}
+          />
+        </Card>
+        <Card title="People using the editor" note={days > 90 ? "Per week" : "Per day"}>
+          <Columns
+            rows={rows}
+            series={[["opened", "Opened it", BLUE]]}
+            label="People opening the editor over time"
+            tipFor={(r) => `${r.long}: ${n0(r.opened)} opened it · ${n0(r.built)} made a solid · ${n0(r.views)} page views`}
+          />
+        </Card>
+        <Card title="Tools used" note="Times used, then how many people used it">
+          <Bars extra empty="No tools used yet." rows={E.tools.map((t) => ({ label: cap(t.name), n: t.n, extra: `${t.people} ${t.people === 1 ? "person" : "people"}` }))} />
+        </Card>
+        <Card title="How they started" note="What the editor opened on">
+          <Bars empty="Nothing yet." rows={E.how.map((h) => ({ label: cap(h.label), n: h.n }))} />
+        </Card>
+      </div>
+    </section>
+  );
+}
+
 // ---- The page -------------------------------------------------------------
 
 // Long ranges are drawn a week per column.
-function buckets(daily, days) {
+function buckets(daily, days, keys = ["visits", "pageViews", "visitors", "files", ...Object.keys(KIND)]) {
   const rows = daily.map((d) => ({ ...d, key: d.date, short: day(d.date), long: day(d.date, { weekday: "short", month: "short", day: "numeric" }) }));
   if (days <= 90) return rows;
   const out = [];
   for (let i = 0; i < rows.length; i += 7) {
     const week = rows.slice(i, i + 7);
     const sum = { key: week[0].date, short: day(week[0].date), long: `Week of ${day(week[0].date)}` };
-    for (const r of week) for (const k of ["visits", "pageViews", "visitors", "files", ...Object.keys(KIND)]) sum[k] = (sum[k] || 0) + (r[k] || 0);
+    for (const r of week) for (const k of keys) sum[k] = (sum[k] || 0) + (r[k] || 0);
     out.push(sum);
   }
   return out;
@@ -500,8 +549,10 @@ export function AdminStats() {
         </Card>
       </div>
 
+      <EditorUsage editor={data.editor} days={data.days} />
+
       <Card
-        className="mt-4"
+        className="mt-8"
         title="When people come by"
         note="Vancouver time, by day of the week and hour"
       >

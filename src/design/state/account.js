@@ -61,6 +61,7 @@ export function syncToAccount(editor, { fetch: fetchFn = globalThis.fetch, delay
       sent = text;
       if (!told) {
         told = true;
+        editor.track?.("Design saved");
         editor.toast("Saved to your account: it's under My designs.");
       }
     } catch {
