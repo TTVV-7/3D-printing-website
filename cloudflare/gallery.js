@@ -51,7 +51,22 @@ const slugOf = (title) => {
   const tail = crypto.getRandomValues(new Uint8Array(4)).reduce((s, b) => s + b.toString(36).padStart(2, "0"), "").slice(0, 6);
   return `${base}-${tail}`;
 };
-const jpeg = (u) => (typeof u === "string" && u.length <= 200000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u) ? u : null);
+// The picture's bytes, or null when it isn't a whole JPEG. A picture that
+// doesn't decode was showing as a broken image on the gallery (and its .jpg
+// answered 500), so one is never stored and never served.
+export function jpegBytes(u) {
+  const b64 = typeof u === "string" && u.length <= 200000 ? u.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/)?.[1] : null;
+  if (!b64 || b64.length % 4) return null;
+  let bytes;
+  try {
+    bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  } catch {
+    return null;
+  }
+  const n = bytes.length;
+  return n > 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[n - 2] === 0xff && bytes[n - 1] === 0xd9 ? bytes : null;
+}
+const jpeg = (u) => (jpegBytes(u) ? u : null);
 const card = (r) => ({ slug: r.slug, title: r.title, note: r.note, size: r.size, parts: r.parts, remixes: r.remixes, created_at: r.created_at, picture: r.preview ? `/gallery/${r.slug}.jpg` : null });
 
 async function list(request, env) {
@@ -216,9 +231,8 @@ export async function galleryPage(request, env) {
   const picture = rest.match(/^([a-z0-9-]{3,90})\.jpg$/);
   if (picture) {
     const row = await env.DB.prepare("SELECT preview FROM gallery WHERE slug = ?").bind(picture[1]).first();
-    const b64 = row?.preview?.split(",")[1];
-    if (!b64) return new Response("Not found", { status: 404 });
-    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const bytes = jpegBytes(row?.preview);
+    if (!bytes) return new Response("Not found", { status: 404 });
     return new Response(bytes, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400" } });
   }
 

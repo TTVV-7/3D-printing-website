@@ -14,12 +14,16 @@ function startData() {
 }
 const slugOfPath = () => location.pathname.replace(/^\/gallery\/?/, "").replace(/\/$/, "") || null;
 
+// The post's picture, or a plain tile when it has none or it won't load
+// (so a bad picture never shows as a broken image).
 function Picture({ post, className }) {
-  return post.picture ? (
-    <img src={post.picture} alt={post.title} loading="lazy" width="512" height="512" className={`aspect-square w-full bg-paper object-cover ${className ?? ""}`} />
+  const [failed, setFailed] = useState(false);
+  return post.picture && !failed ? (
+    <img src={post.picture} alt={post.title} loading="lazy" width="512" height="512" onError={() => setFailed(true)} className={`aspect-square w-full bg-paper object-cover ${className ?? ""}`} />
   ) : (
-    <div className={`flex aspect-square w-full items-center justify-center bg-paper text-ink/25 ${className ?? ""}`}>
+    <div className={`flex aspect-square w-full flex-col items-center justify-center gap-2 bg-paper text-ink/25 ${className ?? ""}`}>
       <PenTool size={40} />
+      <span className="text-xs font-medium text-ink/45">Open it in the editor to see it in 3D</span>
     </div>
   );
 }
