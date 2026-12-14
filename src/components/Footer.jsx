@@ -20,6 +20,7 @@ const PAGES = [
   { href: "/", label: "3D printing" },
   { href: "/stickers/", label: "Thermal stickers" },
   { href: "/models/", label: "Shop" },
+  { href: "/gridfinity/", label: "Gridfinity" },
 ];
 
 export function Footer({ home = "" }) {
