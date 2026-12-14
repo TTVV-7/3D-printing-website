@@ -77,6 +77,7 @@ export function GridfinityPage() {
   const [withKit, setWithKit] = useState(true);
   const [qty, setQty] = useState({});
   const [notes, setNotes] = useState("");
+  const [design, setDesign] = useState({ key: "none", place: G.designPlaces[0], text: "" });
 
   const plan = useMemo(() => planDrawer(drawer.w, drawer.d, G), [drawer.w, drawer.d]);
   const tallest = maxUnits(drawer.h);
@@ -98,9 +99,13 @@ export function GridfinityPage() {
       );
     }
     for (const l of lines) parts.push(`- ${l.n} × bin ${l.b.x}×${l.b.y} ${l.h.label} at ${money(l.price)} each`);
+    if (design.key !== "none") {
+      const d = G.designs.find((x) => x.key === design.key);
+      parts.push(`- Design: ${d.label.replace(/ \(.*\)$/, "")}, ${design.place.toLowerCase()}${design.text ? `: ${design.text}` : ""}`);
+    }
     parts.push(`Listed total: ${money(total)} before tax.`);
     parts.push(`Colours / notes: ${notes || ""}`);
-    track("Gridfinity order", { kit: Boolean(plan && withKit), bins: binCount, total });
+    track("Gridfinity order", { kit: Boolean(plan && withKit), bins: binCount, total, design: design.key });
     try {
       sessionStorage.setItem("quote-prefill", JSON.stringify({ details: parts.join("\n"), material: "PLA" }));
     } catch {
@@ -243,7 +248,7 @@ export function GridfinityPage() {
                       return (
                         <td key={h.units} className={clsx("p-4", over && "opacity-40")}>
                           <span className="flex flex-wrap items-center gap-3">
-                            <span className="w-8 font-semibold">{money(b.prices[i])}</span>
+                            <span className="w-14 font-semibold">{money(b.prices[i])}</span>
                             <Stepper value={qty[k] || 0} onChange={(n) => setQty((q) => ({ ...q, [k]: n }))} label={`${b.x} by ${b.y} ${h.label} bin`} />
                           </span>
                         </td>
@@ -253,6 +258,15 @@ export function GridfinityPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="mt-10 grid items-center gap-8 rounded-2xl bg-white p-6 shadow-sm lg:grid-cols-[1.1fr_1fr]">
+            <img src="/gridfinity/designs.jpg" width="1600" height="1100" loading="lazy" alt="Gridfinity bins with labels inlaid in the floor in a second colour: M3, M4 and M5 compartments, NUTS, BITS, CLIPS and TIPS, AA, and an orange hex pattern" className="w-full rounded-xl" />
+            <div>
+              <h3 className="text-2xl font-bold">Designs inside the bins, free.</h3>
+              <p className="mt-3 text-ink/70">
+                We print a label, an icon of what goes in it, a pattern or your logo into the floor of the bin (or underneath it) in a second colour. Since multi-colour costs the same, so does this. Pick one when you send your order below.
+              </p>
+            </div>
           </div>
           <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1fr]">
             <div>
@@ -271,6 +285,20 @@ export function GridfinityPage() {
                 {[plan && withKit && "drawer kit", binCount && `${binCount} bin${binCount > 1 ? "s" : ""}`].filter(Boolean).join(" + ") || "Nothing picked yet"}
                 {total > 0 && total < estimate.orderMinimum && ` (orders start at ${money(estimate.orderMinimum)})`}
               </p>
+              <fieldset className="mt-4 text-sm">
+                <legend>Design inside or under the bins <span className="text-white/50">(free)</span></legend>
+                <div className="mt-1 grid gap-2 sm:grid-cols-[1fr_auto]">
+                  <select value={design.key} onChange={(e) => setDesign((d) => ({ ...d, key: e.target.value }))} className="field h-11 w-full text-ink">
+                    {G.designs.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
+                  </select>
+                  <select value={design.place} onChange={(e) => setDesign((d) => ({ ...d, place: e.target.value }))} disabled={design.key === "none"} className="field h-11 w-full text-ink disabled:opacity-40" aria-label="Where the design goes">
+                    {G.designPlaces.map((p) => <option key={p}>{p}</option>)}
+                  </select>
+                </div>
+                {(design.key === "label" || design.key === "icon") && (
+                  <input value={design.text} onChange={(e) => setDesign((d) => ({ ...d, text: e.target.value }))} placeholder={design.key === "label" ? "What it says, e.g. M3 / M4 / M5" : "What goes in each bin, e.g. screws, AA batteries"} className="field mt-2 h-11 w-full text-ink" />
+                )}
+              </fieldset>
               <label className="mt-4 block text-sm">
                 Colours and notes
                 <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. charcoal bins with orange lips, white plates" className="field mt-1 h-11 w-full text-ink" />
@@ -291,7 +319,7 @@ export function GridfinityPage() {
             <p className="eyebrow">Custom bins</p>
             <h2 className="mt-3 text-3xl font-bold sm:text-4xl">A bin for basically anything.</h2>
             <p className="mt-4 text-ink/70">
-              Cut-outs shaped to a tool, a socket set or a battery pack, labels, odd sizes, very deep or very shallow bins, magnetic baseplates or a whole-wall layout. Send a photo and a measurement and we'll design it and send you a price.
+              Cut-outs shaped to a tool, a socket set or a battery pack, a label or logo inlaid in the floor in a second colour, odd sizes, very deep or very shallow bins, magnetic baseplates or a whole-wall layout. Send a photo and a measurement and we'll design it and send you a price.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <a href="/#quote" className="btn-primary" onClick={() => track("Click", { target: "gridfinity-custom" })}>

@@ -426,39 +426,50 @@ export const stickers = {
 
 // The Gridfinity line at /gridfinity/: set prices (CAD, before tax) for
 // baseplates, drawer spacers and bins, in PLA, any colours (up to four a
-// part at the same price). PROPOSED Dec 2026: printed cost at the quote
-// form's rates (estimate above) plus a little, rounded; awaiting Tom's OK.
+// part at the same price). Dec 2026: Tom asked for prices lower than the first
+// proposal; these are close to the quote form's own rates, awaiting his OK.
 // The order minimum (estimate.orderMinimum) still applies.
 export const gridfinity = {
   // One baseplate cell (42 mm); a plate is up to 6 x 6 cells (252 mm) so it
   // fits the 270 mm bed. Bigger drawers get several plates side by side.
-  perCell: 0.75,
+  perCell: 0.5,
   maxCells: 6,
-  // One spacer, any width from 4 to 40 mm, up to 250 mm long.
-  spacer: 2.5,
+  // One spacer, any width, up to 250 mm long.
+  spacer: 2,
   spacerMaxMm: 250,
-  // A drawer kit's plates and spacers are cut to the drawer's inside size.
   heights: [
     { units: 3, label: "3u", mm: 21, note: "Shallow: bits, screws, SD cards" },
     { units: 6, label: "6u", mm: 42, note: "Standard: tools, cables, batteries" },
     { units: 9, label: "9u", mm: 63, note: "Deep: spray cans, tall tools" },
   ],
-  // Bins by footprint (cells wide x deep), a price per height above.
+  // Bins by footprint (cells wide x deep), a price per height above: about
+  // the quote form's own rate for each bin, rounded to 50 cents.
   bins: [
-    { x: 1, y: 1, prices: [4, 5, 7] },
-    { x: 1, y: 2, prices: [6, 8, 10] },
-    { x: 1, y: 3, prices: [8, 11, 14] },
-    { x: 2, y: 2, prices: [9, 12, 15] },
-    { x: 2, y: 3, prices: [12, 16, 20] },
-    { x: 2, y: 4, prices: [15, 20, 25] },
-    { x: 3, y: 3, prices: [16, 21, 26] },
-    { x: 4, y: 4, prices: [26, 32, 38] },
+    { x: 1, y: 1, prices: [3, 4, 5] },
+    { x: 1, y: 2, prices: [4.5, 6.5, 8.5] },
+    { x: 1, y: 3, prices: [6, 9, 11.5] },
+    { x: 2, y: 2, prices: [7, 10, 12.5] },
+    { x: 2, y: 3, prices: [10, 13, 16.5] },
+    { x: 2, y: 4, prices: [12.5, 16.5, 20.5] },
+    { x: 3, y: 3, prices: [13.5, 17.5, 21.5] },
+    { x: 4, y: 4, prices: [22, 27.5, 33] },
   ],
+  // A design inlaid in a second colour on the bin's inside floor or its
+  // underside, at no extra cost (multi-colour is the same price).
+  designs: [
+    { key: "none", label: "No design" },
+    { key: "label", label: "A word or label (e.g. SCREWS, M3, a name)" },
+    { key: "icon", label: "An icon of what goes in it (screw, battery, bit...)" },
+    { key: "pattern", label: "A pattern (hex, grid, waves)" },
+    { key: "logo", label: "Your logo or artwork (send it with the request)" },
+  ],
+  designPlaces: ["Inside floor", "Underside", "Both"],
   // At no extra cost on any bin.
   included: [
     "Dividers: up to 8 compartments each way",
     "Magnet holes in the feet (6 × 2 mm magnets, yours or ours)",
     "Up to four colours, e.g. a coloured lip or one colour per drawer",
+    "A design inlaid inside or underneath: a label, an icon, a pattern or your logo",
     "A stacking lip, so bins stack",
   ],
   magnetsFitted: 0.25, // $ per magnet, glued in

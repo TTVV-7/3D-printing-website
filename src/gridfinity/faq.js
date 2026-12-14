@@ -19,7 +19,7 @@ export const FAQ = [
   },
   {
     q: "Can I choose colours?",
-    a: "Any colours we stock, up to four in one part at the same price: a bin with a coloured lip, one colour per drawer, or your workshop's colours. Tell us in the notes.",
+    a: "Any colours we stock, up to four in one part at the same price: a bin with a coloured lip, one colour per drawer, or your workshop's colours. A design inlaid in the floor or the underside (a label, an icon of what goes in it, a pattern or your logo) is free too. Tell us in the notes.",
   },
   {
     q: "Can you make a bin for something specific?",
