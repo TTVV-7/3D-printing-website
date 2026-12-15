@@ -2,7 +2,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
-import { site, reviews, pricing, stickers } from "./site.config.js";
+import { site, reviews, pricing, stickers, gridfinity } from "./site.config.js";
+import { FAQ as gridfinityFaq } from "./src/gridfinity/faq.js";
 import { models } from "./src/models/catalog.js";
 
 // Quote requests, uploads and portfolio data are served by the existing store
@@ -155,6 +156,32 @@ const pageData = {
     },
     breadcrumbs("Shop", "/models/"),
   ],
+  "/gridfinity/index.html": [
+    {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: "Gridfinity bins, baseplates and drawer spacers",
+      description:
+        "3D-printed Gridfinity storage: baseplates and spacers made to fit your drawer, and bins in standard sizes and up to four colours, printed in Vancouver.",
+      image: [`${url}/gridfinity/drawer.jpg`, `${url}/gridfinity/exploded.jpg`, `${url}/gridfinity/top.jpg`],
+      brand: { "@type": "Brand", name: site.name },
+      offers: {
+        "@type": "AggregateOffer",
+        priceCurrency: "CAD",
+        lowPrice: Math.min(gridfinity.perCell, ...gridfinity.bins.flatMap((b) => b.prices)),
+        highPrice: Math.max(...gridfinity.bins.flatMap((b) => b.prices)),
+        offerCount: gridfinity.bins.length * gridfinity.heights.length + 2,
+        availability: "https://schema.org/InStock",
+        seller: { "@id": `${url}/#business` },
+      },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: gridfinityFaq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    },
+    breadcrumbs("Gridfinity", "/gridfinity/"),
+  ],
   "/design/index.html": [
     {
       "@context": "https://schema.org",
@@ -231,6 +258,7 @@ function llmsTxt() {
     "",
     `- [Home](${url}/): services, pricing, recent work, materials and the quote form`,
     `- [Custom stickers](${url}/stickers/)`,
+    `- [Gridfinity](${url}/gridfinity/): 3D-printed Gridfinity baseplates and spacers made to fit a drawer (enter its size for the grid and price; $${gridfinity.perCell.toFixed(2)} a baseplate cell, $${gridfinity.spacer.toFixed(2)} a spacer), bins in standard sizes from $${gridfinity.bins[0].prices[0]}, up to four colours and a label, icon, pattern or logo inlaid inside or under each bin at no extra cost, and custom bins quoted on request`,
     `- [3D models shop](${url}/models/): ready-made designs${collections.length ? ` (${collections.join(", ")})` : ""}`,
     `- [Designer](${url}/design/): free parametric CAD in the browser, no account needed. Every step stays in an editable history, so changing one size rebuilds the part. Sketch with constraints and driving dimensions, extrude, fillet and chamfer edges, add names in 48 typefaces, threads, dowels, inserts, magnet pockets, Gridfinity bins and screw-top jars, in up to four colours (by part, painted face or layer height); import STL, 3MF or STEP files, download STL or 3MF, share designs in a public [gallery](${url}/gallery/), or send one for a print quote. A lightweight free alternative to apps like Shapr3D for simple printable parts (no lofts, sweeps or STEP export, and fillets only on straight edges and round rims).`,
     ...(site.designerUrl ? [`- [Classic designer](${site.designerUrl}): light-up signs, NFC fobs and phone cases`] : []),
@@ -276,6 +304,7 @@ function seo() {
           `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
           `  <url><loc>${url}/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>\n` +
           `  <url><loc>${url}/stickers/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
+          `  <url><loc>${url}/gridfinity/</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>\n` +
           `  <url><loc>${url}/design/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
           `  <url><loc>${url}/gallery/</loc><lastmod>${lastmod}</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>\n` +
           // /bike/ is parked (still served, not listed).
@@ -318,6 +347,7 @@ export default defineConfig({
         account: fileURLToPath(new URL("./account/index.html", import.meta.url)),
         design: fileURLToPath(new URL("./design/index.html", import.meta.url)),
         gallery: fileURLToPath(new URL("./gallery/index.html", import.meta.url)),
+        gridfinity: fileURLToPath(new URL("./gridfinity/index.html", import.meta.url)),
       },
     },
   },

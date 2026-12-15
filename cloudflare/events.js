@@ -36,6 +36,7 @@ export const EVENTS = [
   "Shop on Etsy",
   "World Drive Build",
   "Launch banner",
+  "Gridfinity order",
   // The part editor at /design (src/design): the steps that show how far
   // people get with it, not every click.
   "Design sketch started",
