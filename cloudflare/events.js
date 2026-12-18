@@ -46,7 +46,22 @@ export const EVENTS = [
   "Design exported",
   "Design quote opened",
   "Design colour by layer",
+  "Design opened",
+  "Design new",
+  "Design extrude",
+  "Design revolve",
+  "Design fillet",
+  "Design constraint",
+  "Design pattern",
+  "Design combine",
+  "Design face painted",
+  "Design saved",
+  "Design posted",
 ];
+// Any other "Design ..." step the editor grows (a new tool's track() call) is
+// kept too, so it can't be thrown away for want of a line above.
+const DESIGN_STEP = /^Design [a-z][a-z ]{1,38}$/;
+export const knownEvent = (name) => typeof name === "string" && (EVENTS.includes(name) || DESIGN_STEP.test(name));
 const clip = (v, n) => (typeof v === "string" ? v.slice(0, n) : null);
 const ID = /^[\w-]{8,40}$/;
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|embedly|monitor|curl|wget|python|axios/i;
@@ -90,7 +105,7 @@ export async function event(request, env) {
   if (request.method !== "POST") return new Response("POST only", { status: 405 });
   if (!env.DB) return new Response(null, { status: 204 });
   const body = await request.json().catch(() => null);
-  if (!body || !EVENTS.includes(body.name)) return new Response("Unknown event", { status: 400 });
+  if (!body || !knownEvent(body.name)) return new Response("Unknown event", { status: 400 });
   const ua = request.headers.get("user-agent") || "";
   // Crawlers and link previews aren't visitors, and your own visits would
   // skew the numbers.

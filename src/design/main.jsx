@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { track } from "@vercel/analytics";
+import { track as send } from "@vercel/analytics";
 import { CookieBanner } from "../components/CookieBanner.jsx";
 import { ConsentAnalytics } from "../components/ConsentAnalytics.jsx";
 import { personalise } from "../../site.config.js";
@@ -17,6 +17,12 @@ import "./design.css";
 // browser and goes to the quote form as a 3MF. One editor for the page's
 // life, made outside React so it isn't made twice.
 let editor = null;
+// Every step the editor reports carries `run`, a random id for this page load
+// kept only in memory (no cookie, nothing stored), so the admin stats can say
+// how many of the people who opened the editor went on to build, export or
+// quote, cookies accepted or not.
+const run = Math.random().toString(36).slice(2, 12);
+const track = (name, props = {}) => send(name, { ...props, run });
 const kernel = createKernel({ onStatus: (status, message) => editor?.kernelStatus(status, message) });
 editor = createEditor({ kernel, filaments: personalise.filaments, track });
 
@@ -34,6 +40,8 @@ const start = query.get("start");
 const open = query.get("open");
 const remix = query.get("remix");
 const quote = query.has("quote");
+// How this visit to the editor began, for the stats.
+track("Design opened", { how: start ? `template: ${start}` : open ? "saved design" : remix ? "gallery remix" : "direct" });
 if (start || open || remix) {
   for (const k of ["start", "open", "remix", "quote"]) query.delete(k);
   const rest = query.toString().replace(/=(?=&|$)/g, "");

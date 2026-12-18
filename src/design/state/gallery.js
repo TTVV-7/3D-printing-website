@@ -42,7 +42,9 @@ export async function postDesign(editor, { title, note, preview }, fetchFn = glo
     body: JSON.stringify({ doc: s.doc, title, note, preview, size, parts }),
   });
   if (res.status === 401) throw new Error("Sign in first: posting needs an account, so only you can take it down.");
-  return say(res, "The post didn't go through. Try again in a moment.");
+  const out = await say(res, "The post didn't go through. Try again in a moment.");
+  editor.track?.("Design posted", { parts });
+  return out;
 }
 
 export async function takeDown(slug, fetchFn = globalThis.fetch) {

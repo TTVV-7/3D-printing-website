@@ -15,6 +15,22 @@ const RANGES = [7, 30, 90, 365];
 // Events that mean someone ordered or asked for something.
 const ORDER_EVENTS = ["Quote submitted", "Sticker checkout", "Sticker request"];
 const KINDS = ["quote", "sticker", "sticker-request", "club"];
+// The part editor at /design: the steps that count as getting somewhere,
+// each one "Design <step>" from src/design (see EVENTS in events.js).
+const BUILT = ["Design extrude", "Design revolve", "Design preset placed", "Design template", "Design import", "Design loft", "Design sweep"];
+const STARTED = [...BUILT, "Design sketch started", "Design new"];
+const FUNNEL = [
+  ["opened", "Opened the editor", null],
+  ["started", "Started something", STARTED],
+  ["built", "Made a solid", BUILT],
+  ["exported", "Downloaded an STL or 3MF", ["Design exported"]],
+  ["quote", "Opened a quote for it", ["Design quote opened"]],
+  ["saved", "Saved it to their account", ["Design saved"]],
+  ["posted", "Posted it to the gallery", ["Design posted"]],
+];
+// Steps that aren't tools, left out of "Tools used".
+const NOT_TOOLS = new Set(["Design opened", "Design saved", "Design posted", "Design exported", "Design quote opened"]);
+
 // A page view sent as the first page of a visit (a tab), from track().
 const LANDING = `(name = 'Page view' AND detail LIKE '%"landing":true%')`;
 
@@ -91,10 +107,22 @@ export async function adminStats(request, env) {
     q(`SELECT id, email, kind, title, status, total, quantity, files, images, country, region, city, created_at FROM orders
        WHERE created_at > ${since} ORDER BY created_at DESC LIMIT 2000`),
     q(`SELECT COUNT(*) n FROM orders WHERE created_at > ${before} AND created_at <= ${since}`),
-    q(`SELECT email, name, created_at FROM users`),
+    q(`SELECT id, email, name, created_at FROM users`),
     q(`SELECT at, name, page, source, detail, country, region, city, device FROM events ORDER BY id DESC LIMIT 60`),
+    // The editor: every step, with who took it (this page load's run id, else the visit or browser).
+    q(`SELECT id, strftime('%Y-%m-%d %H', at) h, name, visitor, COALESCE(json_extract(detail, '$.run'), visit, visitor) who, json_extract(detail, '$.how') how FROM events
+       WHERE ${inRange} AND name LIKE 'Design %' ORDER BY id LIMIT 50000`),
+    q(`SELECT strftime('%Y-%m-%d %H', at) h, COALESCE(visit, visitor) who FROM events WHERE ${inRange} AND name = 'Page view' AND page LIKE '/design%'`),
+    q(`SELECT COUNT(*) n FROM events WHERE ${inRange} AND name = 'Quote submitted' AND page LIKE '/design%'`),
+    q(`SELECT COUNT(DISTINCT COALESCE(json_extract(detail, '$.run'), visit, visitor, id)) n FROM events WHERE at > ${before} AND at <= ${since} AND name LIKE 'Design %'`),
+    q(`SELECT user_id, created_at FROM designs WHERE kind = 'part' AND created_at > ${since}`),
   ]);
-  const [hourly, visitorHours, pages, clicks, sources, countries, cities, devices, names, returning, remembered, previous, orderRows, previousOrders, users, recent] =
+  // The gallery table is made on its first post (cloudflare/gallery.js), so it may not be there yet.
+  const posts = await q(`SELECT user_id, created_at FROM gallery WHERE created_at > ${since}`)
+    .all()
+    .then((r) => r.results)
+    .catch(() => []);
+  const [hourly, visitorHours, pages, clicks, sources, countries, cities, devices, names, returning, remembered, previous, orderRows, previousOrders, users, recent, designSteps, designViews, designQuotes, designPrevious, savedParts] =
     results.map((r) => r.results);
 
   const dates = dateList(days);
@@ -161,6 +189,10 @@ export async function adminStats(request, env) {
   }
   const newAccounts = users.filter((u) => u.created_at > new Date(Date.now() - days * 86400000).toISOString().replace("T", " ").slice(0, 19)).length;
 
+  const editor = editorStats({ steps: designSteps, views: designViews, dates, users, admins: admins(env), savedParts, posts });
+  editor.quotesSent = designQuotes[0]?.n || 0;
+  editor.previous = designPrevious[0]?.n || 0;
+
   return json({
     days,
     tz: TZ,
@@ -190,5 +222,63 @@ export async function adminStats(request, env) {
     events: names,
     customers: [...customers.values()].sort((a, b) => b.last.localeCompare(a.last)),
     recent: recent.map((r) => ({ ...r, detail: parse(r.detail, null), place: place(r) })),
+    editor,
   });
+}
+
+// How far people get in the part editor. A "person" is one browser for those
+// who accepted cookies, else one visit to the editor (a page load): the
+// editor's steps carry a run id for that even without cookies. Steps from
+// before the run id (or without any id) count as one person each.
+export function editorStats({ steps, views, dates, users = [], admins: adminEmails = [], savedParts = [], posts = [] }) {
+  const people = new Map(); // who -> { steps: Set, date }
+  const tools = new Map(); // name -> { n, people: Set }
+  const how = new Map();
+  for (const r of steps) {
+    const who = r.visitor || r.who || `row-${r.id}`;
+    let p = people.get(who);
+    if (!p) people.set(who, (p = { steps: new Set(), date: local(r.h).date }));
+    p.steps.add(r.name);
+    if (r.name === "Design opened") how.set(r.how || "direct", (how.get(r.how || "direct") || 0) + 1);
+    if (!NOT_TOOLS.has(r.name)) {
+      let t = tools.get(r.name);
+      if (!t) tools.set(r.name, (t = { n: 0, people: new Set() }));
+      t.n += 1;
+      t.people.add(who);
+    }
+  }
+  const reached = (p, names) => !names || names.some((n) => p.steps.has(n));
+  const funnel = FUNNEL.map(([key, label, names]) => ({ key, label, people: [...people.values()].filter((p) => reached(p, names)).length }));
+
+  const daily = new Map(dates.map((d) => [d, { date: d, opened: 0, built: 0, views: 0 }]));
+  for (const p of people.values()) {
+    const day = daily.get(p.date);
+    if (!day) continue;
+    day.opened += 1;
+    if (reached(p, BUILT)) day.built += 1;
+  }
+  for (const v of views) {
+    const day = daily.get(local(v.h).date);
+    if (day) day.views += 1;
+  }
+
+  // Saved designs and gallery posts straight from their tables, leaving out
+  // the admins' own (your testing).
+  const adminIds = new Set(users.filter((u) => adminEmails.includes(u.email)).map((u) => u.id));
+  const theirs = (rows) => rows.filter((r) => !adminIds.has(r.user_id));
+  const saved = theirs(savedParts);
+  const posted = theirs(posts);
+
+  return {
+    people: people.size,
+    pageViews: views.length,
+    funnel,
+    daily: [...daily.values()],
+    tools: [...tools]
+      .map(([name, t]) => ({ name: name.replace(/^Design /, ""), n: t.n, people: t.people.size }))
+      .sort((a, b) => b.people - a.people || b.n - a.n),
+    how: [...how].map(([label, n]) => ({ label, n })).sort((a, b) => b.n - a.n),
+    saved: { designs: saved.length, accounts: new Set(saved.map((r) => r.user_id)).size },
+    posted: { posts: posted.length, accounts: new Set(posted.map((r) => r.user_id)).size },
+  };
 }

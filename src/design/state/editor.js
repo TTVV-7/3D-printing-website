@@ -1192,6 +1192,7 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
   return {
     store,
     get,
+    track,
     set,
     filaments,
     filament,
