@@ -2,23 +2,31 @@ import { useMemo } from "react";
 import { Mail, Package, Store } from "lucide-react";
 import { clsx } from "clsx";
 import { guessGrams, packageOf, shippingOptions, zoneOf } from "../lib/quoteShipping.js";
+import { site } from "../../site.config.js";
 
-// Pickup, or shipping with a guide price and time (quoteShipping.js) for the
+// Pickup (at one of site.pickupSpots), or shipping with a guide price and time (quoteShipping.js) for the
 // quote form. The parts' size comes from the measured models, or from the
 // customer's rough one when there's no model.
 
-export const DELIVERY_EMPTY = { delivery: "pickup", postal: "", sizeL: "", sizeW: "", sizeH: "", shipBy: "" };
+const SPOTS = site.pickupSpots;
+// The pickup spot for a key, or the first (the default) for anything else.
+export const spotOf = (key) => SPOTS.find((s) => s.key === key) || SPOTS[0];
+
+export const DELIVERY_EMPTY = { delivery: "pickup", pickupAt: SPOTS[0].key, postal: "", sizeL: "", sizeW: "", sizeH: "", shipBy: "" };
 
 const money = (n) => `$${n.toFixed(2)}`;
 const priceText = (o) => (o.low != null ? `${money(o.low)}–${money(o.price)}` : money(o.price));
 const daysText = ([a, b]) => `${a === b ? a : `${a}–${b}`} business days`;
 
-// What the form sends: { method: "pickup" } or the chosen way to ship, with
+// What the form sends: { method: "pickup", at } or the chosen way to ship, with
 // what it was worked out from. Null while shipping is picked but not yet
 // worked out (no postal code or size).
 export function useDelivery(form, estimate) {
   return useMemo(() => {
-    if (form.delivery !== "ship") return { method: "pickup", summary: "Pickup in Vancouver" };
+    if (form.delivery !== "ship") {
+      const spot = spotOf(form.pickupAt);
+      return { method: "pickup", at: spot.key, summary: `Pickup in ${spot.name}` };
+    }
     const qty = Math.max(1, Number(form.quantity) || 1);
     const measured = estimate.parts.filter((p) => p.status === "ok" && !p.checks.unreliable);
     let items, grams, basis;
@@ -57,12 +65,12 @@ export function useDelivery(form, estimate) {
         ? `${chosen.name} to ${form.postal.trim().toUpperCase() || "(no postal code)"}: about ${chosen.from ? "from " : ""}${priceText(chosen)}, ${daysText(chosen.days)} in the mail. Worked out from ${basis === "model" ? "the model" : "the size they gave"}, about ${Math.round(grams)} g.`
         : "Ship it, but too big to post: arrange delivery.",
     };
-  }, [form.delivery, form.postal, form.sizeL, form.sizeW, form.sizeH, form.shipBy, form.quantity, form.material, estimate]);
+  }, [form.delivery, form.pickupAt, form.postal, form.sizeL, form.sizeW, form.sizeH, form.shipBy, form.quantity, form.material, estimate]);
 }
 
 // For the request: what's chosen, as data for the admin panel and emails.
 export function deliveryEntry(d) {
-  if (d.method === "pickup") return { method: "pickup" };
+  if (d.method === "pickup") return { method: "pickup", at: d.at };
   return {
     method: "ship",
     postal: d.postal || null,
@@ -83,14 +91,20 @@ export function Delivery({ form, setForm, delivery, hasModel }) {
   return (
     <fieldset className="space-y-3">
       <legend className="mb-1.5 text-sm font-medium text-ink/75">Getting it to you</legend>
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => setForm((f) => ({ ...f, delivery: "pickup" }))} aria-pressed={form.delivery === "pickup"} className={chip(form.delivery === "pickup")}>
-          <Store size={16} /> <span><span className="block font-semibold">Pick it up</span><span className={clsx("block text-xs", form.delivery === "pickup" ? "text-white/60" : "text-ink/50")}>Vancouver, free</span></span>
-        </button>
+      <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+        {SPOTS.map((spot) => {
+          const on = form.delivery === "pickup" && spotOf(form.pickupAt).key === spot.key;
+          return (
+            <button key={spot.key} type="button" onClick={() => setForm((f) => ({ ...f, delivery: "pickup", pickupAt: spot.key }))} aria-pressed={on} className={chip(on)}>
+              <Store size={16} className="flex-none" /> <span><span className="block font-semibold">Pick up in {spot.name}</span><span className={clsx("block text-xs", on ? "text-white/60" : "text-ink/50")}>Free</span></span>
+            </button>
+          );
+        })}
         <button type="button" onClick={() => setForm((f) => ({ ...f, delivery: "ship" }))} aria-pressed={form.delivery === "ship"} className={chip(form.delivery === "ship")}>
-          <Package size={16} /> <span><span className="block font-semibold">Ship it to me</span><span className={clsx("block text-xs", form.delivery === "ship" ? "text-white/60" : "text-ink/50")}>Anywhere in Canada</span></span>
+          <Package size={16} className="flex-none" /> <span><span className="block font-semibold">Ship it to me</span><span className={clsx("block text-xs", form.delivery === "ship" ? "text-white/60" : "text-ink/50")}>Anywhere in Canada</span></span>
         </button>
       </div>
+      {form.delivery === "pickup" && <p className="text-xs text-ink/50">I'll email you the exact pickup spot and a time when it's ready.</p>}
 
       {form.delivery === "ship" && (
         <div className="space-y-3 rounded-2xl bg-paper p-3.5 ring-1 ring-ink/10">

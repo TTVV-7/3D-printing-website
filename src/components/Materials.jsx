@@ -8,7 +8,7 @@ const SPECS = [
   { icon: Ruler, label: "Max part size", value: `${S} × ${S} × ${S} mm` },
   { icon: Layers, label: "Layer height", value: "0.08 – 0.28 mm or adaptive" },
   { icon: Clock, label: "Turnaround", value: "Most jobs 3–5 days" },
-  { icon: MapPin, label: "Delivery", value: "Vancouver pickup or shipped" },
+  { icon: MapPin, label: "Delivery", value: "Vancouver or Burnaby pickup, or shipped" },
 ];
 
 const MATERIALS = [

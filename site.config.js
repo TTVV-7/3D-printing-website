@@ -38,6 +38,14 @@ export const site = {
   // orders@printyours.ca, the address order emails come from).
   email: "hello@printyours.ca",
 
+  // Where customers can pick up finished orders, free. The first is the
+  // default on the quote form. Only the area is shown on the site: the exact
+  // spot goes out by email when an order is ready.
+  pickupSpots: [
+    { key: "vancouver", name: "Vancouver" },
+    { key: "burnaby", name: "Burnaby" },
+  ],
+
   // Who gets the admin tab on /account/ (signed in with Google). The
   // ADMIN_EMAILS Worker variable overrides it.
   admins: ["thomas.verigin@gmail.com"],
@@ -101,7 +109,7 @@ export const pricing = {
 
   extras: [
     "Rush (under 48 h): +50%",
-    "Local pickup in Vancouver: free",
+    "Local pickup in Vancouver or Burnaby: free",
     "Shipping: at cost",
   ],
 };
@@ -338,7 +346,9 @@ export const stickers = {
   // arrival estimate. `limit` is the most an order can weigh (g) and how thick
   // its envelope can be (mm) to go that way; bigger orders can't pick it.
   delivery: [
-    { key: "pickup", name: "Pickup in Vancouver", amount: 0, body: "Free. You'll get an email when it's ready." },
+    // `pickup` marks a free pickup (no address needed); `pickupSpots` above.
+    { key: "pickup", name: "Pickup in Vancouver", amount: 0, pickup: true, body: "Free. You'll get an email when it's ready." },
+    { key: "pickup-burnaby", name: "Pickup in Burnaby", amount: 0, pickup: true, body: "Free. You'll get an email when it's ready." },
     {
       key: "lettermail",
       name: "Lettermail, untracked",
