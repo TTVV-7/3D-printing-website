@@ -41,9 +41,22 @@ export const site = {
   // Where customers can pick up finished orders, free. The first is the
   // default on the quote form. Only the area is shown on the site: the exact
   // spot goes out by email when an order is ready.
+  //   area    the neighbourhood, shown beside the name
+  //   note    shown to the customer when they pick it
+  //   flag    true: the order email you get is marked loudly with this spot
+  //   notify  email addresses that get a copy of each order picked up here
+  //           (the person who hands it over). Empty: nobody, and your order
+  //           email says to forward it instead.
   pickupSpots: [
-    { key: "vancouver", name: "Vancouver" },
-    { key: "burnaby", name: "Burnaby" },
+    { key: "vancouver", name: "Vancouver", area: "Mount Pleasant" },
+    {
+      key: "burnaby",
+      name: "Burnaby",
+      area: "near BCIT / Deer Lake",
+      note: "Burnaby pickup isn't available for every order. I'll confirm it with your quote.",
+      flag: true,
+      notify: [],
+    },
   ],
 
   // Who gets the admin tab on /account/ (signed in with Google). The
@@ -346,9 +359,9 @@ export const stickers = {
   // arrival estimate. `limit` is the most an order can weigh (g) and how thick
   // its envelope can be (mm) to go that way; bigger orders can't pick it.
   delivery: [
-    // `pickup` marks a free pickup (no address needed); `pickupSpots` above.
-    { key: "pickup", name: "Pickup in Vancouver", amount: 0, pickup: true, body: "Free. You'll get an email when it's ready." },
-    { key: "pickup-burnaby", name: "Pickup in Burnaby", amount: 0, pickup: true, body: "Free. You'll get an email when it's ready." },
+    // `pickup` marks a free pickup (no address needed): its site.pickupSpots key.
+    { key: "pickup", name: "Pickup in Vancouver", amount: 0, pickup: "vancouver", body: "Free, in Mount Pleasant. You'll get an email when it's ready." },
+    { key: "pickup-burnaby", name: "Pickup in Burnaby", amount: 0, pickup: "burnaby", body: "Free, near BCIT / Deer Lake. You'll get an email when it's ready." },
     {
       key: "lettermail",
       name: "Lettermail, untracked",

@@ -23,6 +23,7 @@ import modelFile from "./model-file.js";
 import { event, stats } from "./events.js";
 import { passesTurnstile } from "./turnstile.js";
 import { accountRoutes, recordOrder } from "./accounts.js";
+import { sendPickupCopy } from "./pickup-copy.js";
 import { galleryPage, galleryRoutes } from "./gallery.js";
 import { adminStats } from "./stats.js";
 import quoteConfirm from "../api/quote-confirm.js";
@@ -90,7 +91,9 @@ async function quoteRequest(request, env, url) {
   const res = await proxyToStore(request, url, text);
   if (res.ok) {
     try {
-      await recordOrder(env, JSON.parse(text), request.cf);
+      const entry = JSON.parse(text);
+      await recordOrder(env, entry, request.cf);
+      await sendPickupCopy(entry);
     } catch {
       // Not JSON: the store backend will have said so.
     }
@@ -118,7 +121,10 @@ async function handle(request, env, ctx) {
   // What the api/ files read through process.env and @vercel/blob.
   globalThis.__PRINTYOURS_R2 = env.UPLOADS;
   // Sticker orders filed by api/_sticker-order.js go into accounts too.
-  globalThis.__PRINTYOURS_RECORD = (entry) => recordOrder(env, entry, current.getStore()?.cf);
+  globalThis.__PRINTYOURS_RECORD = async (entry) => {
+    await recordOrder(env, entry, current.getStore()?.cf);
+    await sendPickupCopy(entry).catch(() => {});
+  };
   const production = PRODUCTION_HOSTS.has(url.hostname);
   process.env.VERCEL_ENV = production ? "production" : "preview";
   for (const [name, alias] of Object.entries(SECRET_ALIASES)) {

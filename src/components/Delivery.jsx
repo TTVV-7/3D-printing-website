@@ -2,15 +2,11 @@ import { useMemo } from "react";
 import { Mail, Package, Store } from "lucide-react";
 import { clsx } from "clsx";
 import { guessGrams, packageOf, shippingOptions, zoneOf } from "../lib/quoteShipping.js";
-import { site } from "../../site.config.js";
+import { SPOTS, spotOf } from "../lib/pickup.js";
 
 // Pickup (at one of site.pickupSpots), or shipping with a guide price and time (quoteShipping.js) for the
 // quote form. The parts' size comes from the measured models, or from the
 // customer's rough one when there's no model.
-
-const SPOTS = site.pickupSpots;
-// The pickup spot for a key, or the first (the default) for anything else.
-export const spotOf = (key) => SPOTS.find((s) => s.key === key) || SPOTS[0];
 
 export const DELIVERY_EMPTY = { delivery: "pickup", pickupAt: SPOTS[0].key, postal: "", sizeL: "", sizeW: "", sizeH: "", shipBy: "" };
 
@@ -25,7 +21,7 @@ export function useDelivery(form, estimate) {
   return useMemo(() => {
     if (form.delivery !== "ship") {
       const spot = spotOf(form.pickupAt);
-      return { method: "pickup", at: spot.key, summary: `Pickup in ${spot.name}` };
+      return { method: "pickup", at: spot.key, spot, summary: `Pickup in ${spot.name}` };
     }
     const qty = Math.max(1, Number(form.quantity) || 1);
     const measured = estimate.parts.filter((p) => p.status === "ok" && !p.checks.unreliable);
@@ -96,7 +92,7 @@ export function Delivery({ form, setForm, delivery, hasModel }) {
           const on = form.delivery === "pickup" && spotOf(form.pickupAt).key === spot.key;
           return (
             <button key={spot.key} type="button" onClick={() => setForm((f) => ({ ...f, delivery: "pickup", pickupAt: spot.key }))} aria-pressed={on} className={chip(on)}>
-              <Store size={16} className="flex-none" /> <span><span className="block font-semibold">Pick up in {spot.name}</span><span className={clsx("block text-xs", on ? "text-white/60" : "text-ink/50")}>Free</span></span>
+              <Store size={16} className="flex-none" /> <span><span className="block font-semibold">Pick up in {spot.name}</span><span className={clsx("block text-xs", on ? "text-white/60" : "text-ink/50")}>Free{spot.area ? ` · ${spot.area}` : ""}</span></span>
             </button>
           );
         })}
@@ -104,7 +100,12 @@ export function Delivery({ form, setForm, delivery, hasModel }) {
           <Package size={16} className="flex-none" /> <span><span className="block font-semibold">Ship it to me</span><span className={clsx("block text-xs", form.delivery === "ship" ? "text-white/60" : "text-ink/50")}>Anywhere in Canada</span></span>
         </button>
       </div>
-      {form.delivery === "pickup" && <p className="text-xs text-ink/50">I'll email you the exact pickup spot and a time when it's ready.</p>}
+      {form.delivery === "pickup" && (
+        <p className="text-xs text-ink/50">
+          {spotOf(form.pickupAt).note && <span className="font-medium text-ink/70">{spotOf(form.pickupAt).note} </span>}
+          I'll email you the exact pickup spot and a time when it's ready.
+        </p>
+      )}
 
       {form.delivery === "ship" && (
         <div className="space-y-3 rounded-2xl bg-paper p-3.5 ring-1 ring-ink/10">

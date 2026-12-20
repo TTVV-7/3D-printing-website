@@ -29,6 +29,7 @@
 import { site } from "../site.config.js";
 import { esc, layout, sendMail, EMAIL } from "../api/_mail.js";
 import { ensureColumns } from "./events.js";
+import { spotOf } from "../src/lib/pickup.js";
 import { adminTimelapses, serveTimelapse, timelapsesFor } from "./timelapses.js";
 
 const SESSION_DAYS = 60;
@@ -246,7 +247,7 @@ const adminOrderOut = (o) => {
 // "Delivery: ..." line every request's details carry (sticker orders too).
 export function deliveryOf(entry) {
   const s = entry?.shipping;
-  if (s?.method === "pickup") return `Pickup in ${(site.pickupSpots.find((p) => p.key === s.at) || site.pickupSpots[0]).name}`;
+  if (s?.method === "pickup") return `Pickup in ${spotOf(s.at).name}`;
   if (s?.method === "ship") return `Ship to ${String(s.postal || "").slice(0, 10) || "(no postal code)"}`;
   const line = /^Delivery: ([^\n:]{1,80})/m.exec(typeof entry?.details === "string" ? entry.details : "");
   return line ? line[1].trim() : null;

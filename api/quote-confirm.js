@@ -8,7 +8,7 @@
 // words go in as plain text, never as clickable links or markup.
 import { esc, layout, sendMail, EMAIL } from "./_mail.js";
 import { originOf } from "./_sticker-order.js";
-import { site } from "../site.config.js";
+import { spotLabel, spotOf } from "../src/lib/pickup.js";
 
 const FILE = /^\/api\/sticker-file\?p=requests%2F[\w-]{1,40}%2F[^&#?]{1,200}$/;
 const IMAGE = /\.(png|jpe?g)$/i;
@@ -16,7 +16,10 @@ const text = (v, n) => String(v ?? "").trim().slice(0, n);
 
 // The delivery chosen on the form (src/components/Delivery.jsx), in words.
 function deliveryText(s) {
-  if (!s || s.method !== "ship") return `Pickup in ${(site.pickupSpots.find((p) => p.key === s?.at) || site.pickupSpots[0]).name}`;
+  if (!s || s.method !== "ship") {
+    const spot = spotOf(s?.at);
+    return `Pickup in ${spotLabel(spot)}${spot.note ? `. ${spot.note}` : ""}`;
+  }
   const postal = text(s.postal, 10);
   if (!(Number(s.price) > 0)) return `Shipping to ${postal || "you"}, price with the quote`;
   const by = { envelope: "Envelope, untracked", regular: "Regular Parcel, tracked" }[s.by] || "Tracked parcel";

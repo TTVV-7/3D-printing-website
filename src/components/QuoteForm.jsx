@@ -11,6 +11,7 @@ import { NOT_VERIFIED, turnstileHeaders, useTurnstile } from "../lib/turnstile.j
 import { site, estimate as estimateConfig, personalise as personaliseConfig } from "../../site.config.js";
 import { personaliseForFiles, summaryLines, isEmpty, needsHandPricing } from "../personalise/model.js";
 import { modelScale } from "../personalise/units.js";
+import { pickupBanner, pickupTitle } from "../lib/pickup.js";
 
 const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".heic"];
 
@@ -294,7 +295,8 @@ export function QuoteForm({
       email: form.email.trim(),
       // How it gets to them, in the details too, so it shows wherever the
       // request does (the store backend keeps only the fields it knows).
-      details: [form.details.trim(), ...personaliseNotes, `Delivery: ${delivery.summary}`].filter(Boolean).join("\n\n"),
+      // A flagged pickup spot (Burnaby) goes first, loudly, for the order email.
+      details: [...pickupBanner(delivery.spot), form.details.trim(), ...personaliseNotes, `Delivery: ${delivery.summary}`].filter(Boolean).join("\n\n"),
       url: form.url.trim() || null,
       material: form.material || null,
       quality: form.quality || null,
@@ -302,7 +304,7 @@ export function QuoteForm({
       deadline: form.deadline || null,
       budget: null,
       files: uploaded,
-      title: titlePrefix + (form.details.trim().slice(0, 120) || form.url.trim()),
+      title: pickupTitle(delivery.spot) + titlePrefix + (form.details.trim().slice(0, 120) || form.url.trim()),
       stlName: firstMesh,
       thumbnailUrl,
       weightG: est ? Math.round(est.grams) : null,

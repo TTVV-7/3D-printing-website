@@ -7,6 +7,7 @@ import {
   priceColourEach, colourFinishOf, colourShapeOf, colourFits,
 } from "../src/stickers/pricing.js";
 import { parcelOf, fits } from "../src/stickers/shipping.js";
+import { pickupBanner, pickupTitle, spotOf } from "../src/lib/pickup.js";
 import { stickers } from "../site.config.js";
 import { RING_GROUPS } from "../src/stickers/library.js";
 import { STORE_API } from "./_stripe.js";
@@ -173,7 +174,9 @@ const appLink = (note, file = imageOf(note)) => {
 export async function fileOrder({ id, title, heading, notes, delivery, shipTo, phone, name, email, footer, budget, total }) {
   const count = notes.reduce((n, note) => n + qtyOf(note), 0);
   const addr = shipTo?.address;
+  const spot = delivery?.pickup ? spotOf(delivery.pickup) : null;
   const details = [
+    ...pickupBanner(spot),
     ...heading,
     ``,
     ...(notes.some(appLink)
@@ -225,7 +228,7 @@ export async function fileOrder({ id, title, heading, notes, delivery, shipTo, p
         originalOf(note) && { name: `sticker-${i + 1}-original.png`, size: 0, url: originalOf(note) },
       ])
       .filter(Boolean),
-    title: `${title}: ${count} stickers, ${notes.length} design${notes.length > 1 ? "s" : ""}`,
+    title: `${pickupTitle(spot)}${title}: ${count} stickers, ${notes.length} design${notes.length > 1 ? "s" : ""}`,
     stlName: null,
     thumbnailUrl: imageOf(notes[0] || "") || null,
     weightG: null,
