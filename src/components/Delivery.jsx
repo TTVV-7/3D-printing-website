@@ -87,7 +87,7 @@ export function Delivery({ form, setForm, delivery, hasModel }) {
   return (
     <fieldset className="space-y-3">
       <legend className="mb-1.5 text-sm font-medium text-ink/75">Getting it to you</legend>
-      <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
         {SPOTS.map((spot) => {
           const on = form.delivery === "pickup" && spotOf(form.pickupAt).key === spot.key;
           return (

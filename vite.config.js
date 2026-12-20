@@ -47,6 +47,9 @@ const structuredData = [
     },
     areaServed: [
       { "@type": "City", name: "Vancouver" },
+      { "@type": "City", name: "Burnaby" },
+      { "@type": "City", name: "Surrey" },
+      { "@type": "Place", name: "South Surrey" },
       { "@type": "AdministrativeArea", name: "Metro Vancouver" },
       { "@type": "Country", name: "Canada" },
     ],
@@ -242,7 +245,7 @@ function llmsTxt() {
     `> ${site.description}`,
     "",
     `${site.name} is a small custom 3D printing service based in ${site.city}, ${site.region}, Canada. ` +
-      `It serves Vancouver and Metro Vancouver (Burnaby, Richmond, Surrey, the North Shore) with free local pickup, and ships anywhere in Canada.`,
+      `It serves Vancouver and Metro Vancouver with free local pickup in ${site.pickupSpots.map((p) => (p.area ? `${p.name} (${p.area})` : p.name)).join(", ").replace(/, ([^,]*)$/, " and $1")}, and ships anywhere in Canada.`,
     "",
     "## Services and prices (CAD, before tax)",
     "",
