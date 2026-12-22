@@ -94,3 +94,9 @@ CREATE INDEX IF NOT EXISTS timelapses_order ON timelapses(order_id, created_at);
 -- Businesses that asked for no more outreach emails (cloudflare/unsubscribe.js,
 -- which also makes this table on first use).
 CREATE TABLE IF NOT EXISTS unsubscribes (email TEXT PRIMARY KEY, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+
+
+-- Interac e-transfers received (cloudflare/etransfers.js, which also makes this
+-- table on first use). `id` is Interac's reference number; `kind` is sale,
+-- other (not a sale) or new (not sorted yet).
+CREATE TABLE IF NOT EXISTS etransfers (id TEXT PRIMARY KEY, at TEXT NOT NULL, name TEXT NOT NULL, cents INTEGER NOT NULL, message TEXT, kind TEXT NOT NULL DEFAULT 'new');

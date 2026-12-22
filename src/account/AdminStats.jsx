@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Loader2, RefreshCw } from "lucide-react";
 import { clsx } from "clsx";
+import { ETransfers } from "./ETransfers.jsx";
 
 // /account/ → Stats (admins only): visits, clicks, orders and uploads over
 // time, by hour of the day, by page and by place, and who sends files.
@@ -30,7 +31,7 @@ const pct = (n) => `${Math.round(n * 100)}%`;
 const money = (n) => `$${Number(n || 0).toLocaleString("en-CA", { maximumFractionDigits: 0 })}`;
 const hourName = (h) => (h === 0 ? "12 am" : h < 12 ? `${h} am` : h === 12 ? "12 pm" : `${h - 12} pm`);
 const utc = (s) => new Date(String(s).replace(" ", "T") + "Z");
-const when = (s) => utc(s).toLocaleString("en-CA", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+export const when = (s) => utc(s).toLocaleString("en-CA", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const day = (iso, opts = { month: "short", day: "numeric" }) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-CA", { timeZone: "UTC", ...opts });
 const regions = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
 const country = (code) => {
@@ -44,7 +45,7 @@ const country = (code) => {
 
 // ---- Pieces ---------------------------------------------------------------
 
-function Card({ title, note, children, className }) {
+export function Card({ title, note, children, className }) {
   return (
     <section className={clsx("rounded-2xl bg-white p-4 ring-1 ring-ink/10 sm:p-5", className)}>
       <h3 className="font-display text-base font-semibold">{title}</h3>
@@ -54,7 +55,7 @@ function Card({ title, note, children, className }) {
   );
 }
 
-function Kpi({ label, value, prev, hint }) {
+export function Kpi({ label, value, prev, hint }) {
   const change = prev != null && prev > 0 ? (Number(value) - prev) / prev : null;
   return (
     <div className="rounded-2xl bg-white p-4 ring-1 ring-ink/10">
@@ -102,7 +103,7 @@ function niceMax(v) {
 }
 
 // Columns over time, one series or stacked. `series` is [[key, label, colour]].
-function Columns({ rows, series, label, tipFor, height = 180 }) {
+export function Columns({ rows, series, label, tipFor, height = 180 }) {
   const t = useTip();
   const W = 720;
   const H = height;
@@ -250,7 +251,7 @@ function Bars({ rows, empty = "Nothing yet.", extra }) {
   );
 }
 
-function Segmented({ value, onChange, options, label }) {
+export function Segmented({ value, onChange, options, label }) {
   return (
     <div className="inline-flex rounded-full bg-paper p-0.5 ring-1 ring-ink/10" role="group" aria-label={label}>
       {options.map(([k, text]) => (
@@ -477,6 +478,8 @@ export function AdminStats() {
         <Kpi label="Orders per visit" value={T.visits ? pct(conversion) : "–"} hint="orders ÷ visits" />
         <Kpi label="Order value" value={money(T.revenue)} hint={`${n0(T.newAccounts)} new account${T.newAccounts === 1 ? "" : "s"}`} />
       </div>
+
+      <ETransfers days={data.days} rows={rows} />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card title="Visits" note={data.days > 90 ? "Per week" : "Per day"}>

@@ -7,6 +7,7 @@
 //   /api/event, /api/stats           -> cloudflare/events.js (site analytics)
 //   /api/auth/*, /api/account/*      -> cloudflare/accounts.js (customer accounts)
 //   /api/account/stats               -> cloudflare/stats.js (admin charts)
+//   /api/account/etransfers          -> cloudflare/etransfers.js (payments in Stats)
 //   /api/unsubscribe                 -> cloudflare/unsubscribe.js (outreach emails)
 //   any other /api/...               -> the store backend on thomasverigin.ca,
 //                                       as vercel.json's catch-all rewrite does
@@ -27,6 +28,7 @@ import { accountRoutes, recordOrder } from "./accounts.js";
 import { sendPickupCopy } from "./pickup-copy.js";
 import { galleryPage, galleryRoutes } from "./gallery.js";
 import { adminStats } from "./stats.js";
+import { etransfers, receiveEmail } from "./etransfers.js";
 import unsubscribe from "./unsubscribe.js";
 import quoteConfirm from "../api/quote-confirm.js";
 import stickerCheckout from "../api/sticker-checkout.js";
@@ -66,6 +68,7 @@ const routes = {
   ...accountRoutes,
   ...galleryRoutes,
   "account/stats": adminStats,
+  "account/etransfers": etransfers,
   "quote-confirm": toNode(quoteConfirm),
   "sticker-checkout": toNode(stickerCheckout),
   "sticker-confirm": toNode(stickerConfirm),
@@ -113,6 +116,8 @@ export default {
   fetch(request, env, ctx) {
     return current.run({ cf: request.cf }, () => handle(request, env, ctx));
   },
+  // Interac's emails, sent here by an Email Routing rule (cloudflare/etransfers.js).
+  email: receiveEmail,
 };
 
 async function handle(request, env, ctx) {
