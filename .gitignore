@@ -6,3 +6,5 @@ dist
 dist-ssr
 .wrangler
 .cache
+
+__pycache__/
