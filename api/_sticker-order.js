@@ -7,6 +7,7 @@ import {
   priceColourEach, colourFinishOf, colourShapeOf, colourFits,
 } from "../src/stickers/pricing.js";
 import { parcelOf, fits } from "../src/stickers/shipping.js";
+import { pickupBanner, pickupTitle, spotOf } from "../src/lib/pickup.js";
 import { stickers } from "../site.config.js";
 import { RING_GROUPS } from "../src/stickers/library.js";
 import { STORE_API } from "./_stripe.js";
@@ -86,7 +87,7 @@ export function readOrder(body, origin) {
         .slice(0, 500),
     });
   }
-  const mailed = delivery.key !== "pickup";
+  const mailed = !delivery.pickup;
   if (!fits(delivery, parcelOf(pieces))) return { error: `Too many stickers for ${delivery.name}` };
 
   // Name, email and (when mailed) the address, typed on the page.
@@ -173,7 +174,9 @@ const appLink = (note, file = imageOf(note)) => {
 export async function fileOrder({ id, title, heading, notes, delivery, shipTo, phone, name, email, footer, budget, total }) {
   const count = notes.reduce((n, note) => n + qtyOf(note), 0);
   const addr = shipTo?.address;
+  const spot = delivery?.pickup ? spotOf(delivery.pickup) : null;
   const details = [
+    ...pickupBanner(spot),
     ...heading,
     ``,
     ...(notes.some(appLink)
@@ -225,7 +228,7 @@ export async function fileOrder({ id, title, heading, notes, delivery, shipTo, p
         originalOf(note) && { name: `sticker-${i + 1}-original.png`, size: 0, url: originalOf(note) },
       ])
       .filter(Boolean),
-    title: `${title}: ${count} stickers, ${notes.length} design${notes.length > 1 ? "s" : ""}`,
+    title: `${pickupTitle(spot)}${title}: ${count} stickers, ${notes.length} design${notes.length > 1 ? "s" : ""}`,
     stlName: null,
     thumbnailUrl: imageOf(notes[0] || "") || null,
     weightG: null,
@@ -271,7 +274,7 @@ export function confirmationEmail({ paid, name, items, delivery, total, test }) 
     : `<p style="margin:16px 0 0;font-size:14px;color:#7a8494">No payment taken: this is a friends &amp; family request.</p>`;
   const body = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eee;border-bottom:1px solid #eee">${rows}</table>
 ${totalLine}
-<p style="margin:16px 0 0;font-size:14px;color:#4a5566">Delivery: ${esc(delivery?.name || "-")}${delivery?.key === "pickup" ? ". I'll email you where to pick them up when they're ready." : ""}</p>`;
+<p style="margin:16px 0 0;font-size:14px;color:#4a5566">Delivery: ${esc(delivery?.name || "-")}${delivery?.pickup ? ". I'll email you where to pick them up when they're ready." : ""}</p>`;
   const heading = paid ? "Order received, thank you!" : "Request received!";
   const intro = `Hi ${esc(first) || "there"}, ${paid ? "your sticker order is in. I'll print it, usually within two business days, and let you know when it's on its way." : "I've got your sticker request and will be in touch soon."}`;
   return {

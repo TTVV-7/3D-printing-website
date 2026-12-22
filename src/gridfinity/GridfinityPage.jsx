@@ -124,7 +124,7 @@ export function GridfinityPage() {
             <p className="eyebrow">Gridfinity</p>
             <h1 className="mt-3 text-4xl font-bold sm:text-6xl">Gridfinity bins and baseplates, made to fit your drawer.</h1>
             <p className="mt-5 max-w-xl text-white/70 sm:text-lg">
-              Tell us your drawer's size and we print the baseplate grid and the spacers to fill it edge to edge, plus as many bins as you want, in any mix of colours. Printed in Vancouver. Free pickup, or shipped anywhere in Canada.
+              Tell us your drawer's size and we print the baseplate grid and the spacers to fill it edge to edge, plus as many bins as you want, in any mix of colours. Printed in Vancouver. Free pickup in Vancouver, Burnaby or South Surrey, or shipped anywhere in Canada.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a href="#fit" className="btn-primary">

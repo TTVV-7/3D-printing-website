@@ -29,6 +29,7 @@
 import { site } from "../site.config.js";
 import { esc, layout, sendMail, EMAIL } from "../api/_mail.js";
 import { ensureColumns } from "./events.js";
+import { spotOf } from "../src/lib/pickup.js";
 import { adminTimelapses, serveTimelapse, timelapsesFor } from "./timelapses.js";
 
 const SESSION_DAYS = 60;
@@ -241,6 +242,17 @@ const adminOrderOut = (o) => {
   return { ...orderOut(o), request };
 };
 
+// How the order gets to the customer, in a few words: "Pickup in Burnaby",
+// "Ship to V5K 0A1". From the quote form's `shipping`, or else the
+// "Delivery: ..." line every request's details carry (sticker orders too).
+export function deliveryOf(entry) {
+  const s = entry?.shipping;
+  if (s?.method === "pickup") return `Pickup in ${spotOf(s.at).name}`;
+  if (s?.method === "ship") return `Ship to ${String(s.postal || "").slice(0, 10) || "(no postal code)"}`;
+  const line = /^Delivery: ([^\n:]{1,80})/m.exec(typeof entry?.details === "string" ? entry.details : "");
+  return line ? line[1].trim() : null;
+}
+
 // What the customer sent, in full, for the admin panel: the title is only
 // the first 120 characters of the message. Files keep only links to this
 // site's own stored files, and text is capped so one request stays small.
@@ -257,6 +269,7 @@ function requestOf(entry) {
     material: text(entry.material, 60),
     quality: text(entry.quality, 60),
     deadline: text(entry.deadline, 40),
+    delivery: deliveryOf(entry),
     files,
   });
 }
@@ -388,10 +401,14 @@ async function adminOrders(request, env) {
   if (body.status !== order.status && (body.status === "shipped" || body.status === "ready") && body.notify !== false) {
     const origin = new URL(request.url).origin;
     const shipped = body.status === "shipped";
-    const heading = shipped ? "Your order is on its way" : "Your order is ready for pickup";
+    let spot = null;
+    try {
+      spot = /^Pickup in (.+)$/.exec(JSON.parse(order.request || "{}").delivery || "")?.[1] || null;
+    } catch {}
+    const heading = shipped ? "Your order is on its way" : `Your order is ready for pickup${spot ? ` in ${spot}` : ""}`;
     const intro = shipped
       ? `${esc(order.title || "Your order")} has shipped.${tracking ? ` Tracking: <strong>${esc(tracking)}</strong>.` : ""}`
-      : `${esc(order.title || "Your order")} is printed and ready. Reply to this email to arrange a pickup time.`;
+      : `${esc(order.title || "Your order")} is printed and ready${spot ? ` for pickup in ${esc(spot)}` : ""}. Reply to this email to arrange a pickup time.`;
     emailed = await sendMail({
       to: order.email,
       subject: shipped ? "Your Print Yours order has shipped" : "Your Print Yours order is ready for pickup",

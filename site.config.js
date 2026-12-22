@@ -12,9 +12,9 @@ function canonicalUrl() {
 
 export const site = {
   name: "Print Yours",
-  tagline: "Custom 3D printing in Vancouver",
+  tagline: "Custom 3D printing in Vancouver, Burnaby & South Surrey",
   description:
-    "Vancouver 3D printing service for replacement parts, prototypes and small production runs. " +
+    "Vancouver 3D printing service for replacement parts, prototypes and small production runs, with free pickup in Vancouver, Burnaby and South Surrey. " +
     "Send an STL, a link or just a description and get a free quote within one business day.",
   city: "Vancouver",
   region: "BC",
@@ -37,6 +37,34 @@ export const site = {
   // Forwards to Gmail through Cloudflare Email Routing (as does
   // orders@printyours.ca, the address order emails come from).
   email: "hello@printyours.ca",
+
+  // Where customers can pick up finished orders, free. The first is the
+  // default on the quote form. Only the area is shown on the site: the exact
+  // spot goes out by email when an order is ready.
+  //   area    the neighbourhood, shown beside the name
+  //   note    shown to the customer when they pick it
+  //   flag    true: the order email you get is marked loudly with this spot
+  //   notify  email addresses that get a copy of each order picked up here
+  //           (the person who hands it over). Empty: nobody, and your order
+  //           email says to forward it instead.
+  pickupSpots: [
+    { key: "vancouver", name: "Vancouver", area: "Mount Pleasant" },
+    {
+      key: "burnaby",
+      name: "Burnaby",
+      area: "near BCIT / Deer Lake",
+      note: "Burnaby pickup isn't available for every order. I'll confirm it with your quote.",
+      flag: true,
+      notify: [],
+    },
+    {
+      key: "south-surrey",
+      name: "South Surrey",
+      note: "South Surrey pickup isn't available for every order. I'll confirm it with your quote.",
+      flag: true,
+      notify: [],
+    },
+  ],
 
   // Who gets the admin tab on /account/ (signed in with Google). The
   // ADMIN_EMAILS Worker variable overrides it.
@@ -101,7 +129,7 @@ export const pricing = {
 
   extras: [
     "Rush (under 48 h): +50%",
-    "Local pickup in Vancouver: free",
+    "Local pickup in Vancouver, Burnaby or South Surrey: free",
     "Shipping: at cost",
   ],
 };
@@ -338,7 +366,10 @@ export const stickers = {
   // arrival estimate. `limit` is the most an order can weigh (g) and how thick
   // its envelope can be (mm) to go that way; bigger orders can't pick it.
   delivery: [
-    { key: "pickup", name: "Pickup in Vancouver", amount: 0, body: "Free. You'll get an email when it's ready." },
+    // `pickup` marks a free pickup (no address needed): its site.pickupSpots key.
+    { key: "pickup", name: "Pickup in Vancouver", amount: 0, pickup: "vancouver", body: "Free, in Mount Pleasant. You'll get an email when it's ready." },
+    { key: "pickup-burnaby", name: "Pickup in Burnaby", amount: 0, pickup: "burnaby", body: "Free, near BCIT / Deer Lake. You'll get an email when it's ready." },
+    { key: "pickup-south-surrey", name: "Pickup in South Surrey", amount: 0, pickup: "south-surrey", body: "Free. You'll get an email when it's ready." },
     {
       key: "lettermail",
       name: "Lettermail, untracked",

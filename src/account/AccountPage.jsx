@@ -343,6 +343,7 @@ function FullRequest({ order, account }) {
         ["Quality", r.quality],
         ["Quantity", order.quantity],
         ["Needed by", r.deadline],
+        ["Delivery", r.delivery],
       ].filter(([, v]) => v)
     : [];
   const [open, setOpen] = useState(false);

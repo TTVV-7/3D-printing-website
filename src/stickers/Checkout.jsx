@@ -60,7 +60,7 @@ export function Checkout({ items, postal = "", onPostal, onRemove, onClose, onSe
     // The cart's delivery estimate follows the address.
     if (k === "postal") onPostal?.(e.target.value);
   };
-  const mailed = delivery.key !== "pickup";
+  const mailed = !delivery.pickup;
 
   // Once a request is sent, closing empties the cart too.
   const close = step === "sent" ? onSent : onClose;
