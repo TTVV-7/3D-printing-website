@@ -90,3 +90,7 @@ CREATE TABLE IF NOT EXISTS timelapses (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS timelapses_order ON timelapses(order_id, created_at);
+
+-- Businesses that asked for no more outreach emails (cloudflare/unsubscribe.js,
+-- which also makes this table on first use).
+CREATE TABLE IF NOT EXISTS unsubscribes (email TEXT PRIMARY KEY, created_at TEXT NOT NULL DEFAULT (datetime('now')));

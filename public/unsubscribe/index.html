@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Unsubscribe | Print Yours</title>
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <link rel="stylesheet" href="/unsubscribe/style.css" />
+  </head>
+  <body>
+    <main>
+      <a class="logo" href="/">printyours<span>.ca</span></a>
+      <h1>Stop emails from Print Yours</h1>
+      <p>Enter the address I wrote to and I won't send it any more offers.</p>
+      <!-- Handled by cloudflare/unsubscribe.js; works without JavaScript. -->
+      <form method="post" action="/api/unsubscribe">
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required />
+        <button>Unsubscribe</button>
+      </form>
+    </main>
+  </body>
+</html>
