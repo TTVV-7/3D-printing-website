@@ -86,7 +86,12 @@ Cloudflare build (`VITE_STICKER_AI=1`); the Vercel site doesn't show it.
   `AI_PER_DAY` only after checking usage in Cloudflare → Workers AI, and
   past the free allowance it needs the $5/month Workers Paid plan.
 
-## E-transfers in Stats (Cloudflare only)
+## Sales in Stats (Cloudflare only)
+
+The Sales card on `/account/` → Stats adds Stripe payments to e-transfers.
+Stripe is read with the checkout's live key (`cloudflare/stripe-payments.js`),
+so a restricted key needs read access to Charges (and to Balance, to count
+payments made in another currency).
 
 Interac's "You've received..." emails become payments on `/account/` → Stats
 (`cloudflare/etransfers.js`). Setup, once:

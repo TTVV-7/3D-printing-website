@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Loader2, RefreshCw } from "lucide-react";
 import { clsx } from "clsx";
-import { ETransfers } from "./ETransfers.jsx";
+import { Sales } from "./Sales.jsx";
 
 // /account/ → Stats (admins only): visits, clicks, orders and uploads over
 // time, by hour of the day, by page and by place, and who sends files.
@@ -164,7 +164,7 @@ function roundTop(x, y, w, h, r) {
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}z`;
 }
 
-function Legend({ series }) {
+export function Legend({ series }) {
   return (
     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink/70">
       {series.map(([k, label, colour]) => (
@@ -476,10 +476,10 @@ export function AdminStats() {
         <Kpi label="Orders & quotes" value={T.orders} prev={data.previous.orders} />
         <Kpi label="Files uploaded" value={T.files} hint={`from ${n0(T.uploaders)} ${T.uploaders === 1 ? "person" : "people"}`} />
         <Kpi label="Orders per visit" value={T.visits ? pct(conversion) : "–"} hint="orders ÷ visits" />
-        <Kpi label="Order value" value={money(T.revenue)} hint={`${n0(T.newAccounts)} new account${T.newAccounts === 1 ? "" : "s"}`} />
+        <Kpi label="Quoted value" value={money(T.revenue)} hint={`${n0(T.newAccounts)} new account${T.newAccounts === 1 ? "" : "s"}`} />
       </div>
 
-      <ETransfers days={data.days} rows={rows} />
+      <Sales days={data.days} rows={rows} />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card title="Visits" note={data.days > 90 ? "Per week" : "Per day"}>
