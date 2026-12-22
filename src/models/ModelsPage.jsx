@@ -3,16 +3,20 @@ import { ArrowRight, ArrowUpRight, Box, Camera, Loader2, Play, RotateCcw, Shoppi
 import { clsx } from "clsx";
 import { track } from "@vercel/analytics";
 import { models, MODELS_REPO } from "./catalog.js";
+import { FILAMENTS, COLLECTION_NOTES } from "./ready.js";
 import { ShortPlayer } from "../components/ShortPlayer.jsx";
 import { site } from "../../site.config.js";
 
 // The /models page: models from the Weave-Trial repo marked `show: true` in
-// catalog.js, each with a picture, a 3D view (ModelScene.js) and a button
+// catalog.js, plus the ready-to-print designs in ready.js, each with a picture, a 3D view (ModelScene.js) and a button
 // that turns it into a quote request. Opening a model moves the address to
 // /models/<id>/, its own page (scripts/model-pages.js), so it can be shared
 // and found in search; landing on that address opens the model.
 
 const SHOWN = models.filter((m) => m.show);
+// Collections of one or two pieces share a heading rather than a row each.
+const MORE = "More from the shop";
+const groupOf = (m) => (SHOWN.filter((o) => o.collection === m.collection).length < 3 ? MORE : m.collection);
 const pathOf = (m) => (m ? `/models/${m.id}/` : "/models/");
 const fromPath = () => SHOWN.find((m) => location.pathname.replace(/\/+$/, "") === `/models/${m.id}`) || null;
 const extOf = (p) => p.slice(p.lastIndexOf(".") + 1).toLowerCase();
@@ -29,20 +33,58 @@ const fileUrl = (p) =>
 // The material a model's catalog price assumes.
 const priceMaterial = (m) => m.material || "PLA";
 
-// Fills in the quote form with the model and takes them there.
-function requestPrint(m, sizeMm) {
+const defaultColours = (m) => Object.fromEntries((m.colours || []).map((c) => [c.slot, c.colour]));
+
+// Fills in the quote form with the model and takes them there. `picked` is
+// {colours: {slot: filament}, text} for the ready-to-print models.
+function requestPrint(m, sizeMm, picked) {
   track("Get this printed", { model: m.id });
-  const details = `I'd like this printed: ${m.name} (${m.collection}) from the 3D models page${m.price ? ` (listed at $${m.price} in ${priceMaterial(m)})` : ""}${sizeMm ? `, about ${sizeMm.join(" × ")} mm${m.scale ? ` (${m.scale} scale)` : ""}` : ""}. How many / any changes: `;
+  const choices = m.colours
+    ? `\nColours: ${m.colours.map((c) => `${c.label} ${FILAMENTS[picked.colours[c.slot]].name.toLowerCase()}`).join(", ")}.${m.personal ? `\n${m.personal.label}: ${picked.text.trim() || "(please fill in)"}` : ""}\n`
+    : " ";
+  const details = `I'd like this printed: ${m.name} (${m.collection}) from the 3D models page${m.price ? ` (listed at $${m.price} in ${priceMaterial(m)})` : ""}${sizeMm ? `, about ${sizeMm.join(" × ")} mm${m.scale ? ` (${m.scale} scale)` : ""}` : ""}.${choices}How many / any changes: `;
   try {
-    sessionStorage.setItem("quote-prefill", JSON.stringify({ details }));
+    sessionStorage.setItem("quote-prefill", JSON.stringify({ details, ...(m.colours && { material: priceMaterial(m) }) }));
   } catch {
     // No storage: the quote form opens empty.
   }
   location.href = "/#quote";
 }
 
+// One colour part of a model: its name and a row of filament colours.
+function ColourRow({ label, value, onPick }) {
+  return (
+    <fieldset>
+      <legend className="text-sm">
+        <span className="font-medium">{label}</span> <span className="text-ink/60">{FILAMENTS[value].name}</span>
+      </legend>
+      <div className="mt-1 flex flex-wrap gap-0.5">
+        {Object.entries(FILAMENTS).map(([key, f]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => onPick(key)}
+            aria-label={f.name}
+            aria-pressed={value === key}
+            title={f.name}
+            className="group flex h-8 w-8 items-center justify-center rounded-full"
+          >
+            <span
+              className={clsx("h-6 w-6 rounded-full ring-offset-2 ring-offset-paper transition", value === key ? "ring-2 ring-ink" : "ring-1 ring-ink/20 group-hover:ring-ink/60")}
+              style={{ background: f.hex }}
+            />
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 function Viewer({ model, onClose }) {
   const canvasRef = useRef(null);
+  const stageRef = useRef(null);
+  const [colours, setColours] = useState(() => defaultColours(model));
+  const [text, setText] = useState("");
   const [state, setState] = useState({ loading: true });
   const [watching, setWatching] = useState(false);
   const photos = model.photos || [];
@@ -54,10 +96,13 @@ function Viewer({ model, onClose }) {
     let stage, cancelled = false;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     import("./ModelScene.js")
-      .then(({ mountModel }) => mountModel(canvasRef.current, { url: fileUrl(model.file), ext: extOf(model.file), reducedMotion }))
+      // Closed before it loaded (or React's development double mount): a second
+      // stage on the same canvas would scramble the first.
+      .then(({ mountModel }) => !cancelled && mountModel(canvasRef.current, { url: fileUrl(model.file), ext: extOf(model.file), reducedMotion, plastic: Boolean(model.colours) }))
       .then((s) => {
+        if (!s) return;
         if (cancelled) return s.dispose();
-        stage = s;
+        stage = stageRef.current = s;
         setState({ sizeMm: s.sizeMm });
       })
       .catch((err) => {
@@ -73,6 +118,13 @@ function Viewer({ model, onClose }) {
     };
   }, [model]);
 
+  // Repaint the 3D model as colours are picked (and once it has loaded).
+  useEffect(() => {
+    if (!model.colours || state.loading) return;
+    stageRef.current?.setColours(Object.fromEntries(Object.entries(colours).map(([slot, c]) => [slot, FILAMENTS[c].hex])));
+  }, [colours, state.loading, model]);
+  const recoloured = model.colours?.some((c) => colours[c.slot] !== c.colour);
+
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/70 backdrop-blur-sm sm:items-center sm:p-6" onClick={onClose}>
       <div
@@ -85,7 +137,7 @@ function Viewer({ model, onClose }) {
         <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 rounded-full bg-white/80 p-2 hover:bg-white">
           <X size={18} />
         </button>
-        <div className="relative aspect-[4/3] bg-gradient-to-b from-[#eef2ee] to-[#dfe6df]">
+        <div className={clsx("relative bg-gradient-to-b from-[#eef2ee] to-[#dfe6df]", model.colours ? "h-[38vh] flex-none sm:h-[46vh]" : "aspect-[4/3]")}>
           <canvas ref={canvasRef} className="absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing" />
           {state.loading && (
             <p className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-ink/60">
@@ -131,7 +183,39 @@ function Viewer({ model, onClose }) {
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+        {model.colours && (
+          // The ready-to-print models: what it is, colours, and its text if it has any.
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto border-b border-ink/10 p-5">
+            <p className="text-sm text-ink/75">{model.about}</p>
+            {model.personal && (
+              <label className="block text-sm font-medium">
+                {model.personal.label}
+                <input
+                  className="field mt-1"
+                  value={text}
+                  maxLength={model.personal.max}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder={`e.g. ${model.personal.example}`}
+                />
+                <span className="mt-1 block text-xs font-normal text-ink/60">The 3D view shows an example. I'll put yours on before printing.</span>
+              </label>
+            )}
+            <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+              {model.colours.map((c) => (
+                <ColourRow key={c.slot} label={c.label} value={colours[c.slot]} onPick={(key) => setColours((v) => ({ ...v, [c.slot]: key }))} />
+              ))}
+            </div>
+            <p className="text-xs text-ink/60">
+              Any colours, same price. Want one that isn't here, or silk or glow in the dark? Say so in your request.{" "}
+              {recoloured && (
+                <button type="button" onClick={() => setColours(defaultColours(model))} className="font-medium text-ink underline underline-offset-2">
+                  Back to the original colours
+                </button>
+              )}
+            </p>
+          </div>
+        )}
+        <div className="flex flex-none flex-wrap items-center justify-between gap-3 p-5">
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-flame">{model.collection}</p>
             <p className="text-lg font-semibold">{model.name}</p>
@@ -160,7 +244,7 @@ function Viewer({ model, onClose }) {
                 <ShoppingBag size={16} /> Buy on Etsy
               </a>
             )}
-            <button type="button" onClick={() => requestPrint(model, state.sizeMm)} className="btn-primary">
+            <button type="button" onClick={() => requestPrint(model, state.sizeMm || model.sizeMm, { colours, text })} className="btn-primary">
               {model.etsy ? "Custom version" : "Get this printed"} <ArrowRight size={16} />
             </button>
           </div>
@@ -172,11 +256,11 @@ function Viewer({ model, onClose }) {
 }
 
 export function ModelsPage() {
-  const collections = useMemo(() => [...new Set(SHOWN.map((m) => m.collection))], []);
+  const collections = useMemo(() => [...new Set([...SHOWN.map(groupOf).filter((g) => g !== MORE), MORE])], []);
   const [filter, setFilter] = useState("All");
   // Opened after the first render, so the page matches its prerendered HTML.
   const [open, setOpenState] = useState(null);
-  const list = filter === "All" ? SHOWN : SHOWN.filter((m) => m.collection === filter);
+  const groups = filter === "All" ? collections : [filter];
 
   // Keep the address in step with the open model, and follow back/forward.
   function setOpen(m) {
@@ -196,10 +280,10 @@ export function ModelsPage() {
       <section className="bg-ink pb-14 pt-28 text-white sm:pb-16 sm:pt-32">
         <div className="container-page">
           <p className="eyebrow text-flame">Shop</p>
-          <h1 className="mt-3 max-w-3xl text-4xl font-bold sm:text-6xl">Things I've designed and printed.</h1>
+          <h1 className="mt-3 max-w-3xl text-4xl font-bold sm:text-6xl">Pick a design. I'll print it.</h1>
           <p className="mt-5 max-w-2xl text-white/70 sm:text-lg">
-            Original pieces, made here in Vancouver. Turn them around in 3D and check the price, then buy one or have it
-            printed your way.
+            {SHOWN.length} original designs, made to order in Vancouver. Turn one around in 3D, choose your colours and see the
+            price, then send it to me to print.
           </p>
           {site.social.etsy && (
             <a
@@ -264,57 +348,66 @@ export function ModelsPage() {
             </div>
           )}
 
-          {list.length ? (
-            // Two small cards a row on phones: 60-odd full-width cards made the
-            // page about 28,000 px long.
-            <ul className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:gap-5 lg:grid-cols-3">
-              {list.map((m) => (
-                <li key={m.id}>
-                  <a
-                    href={pathOf(m)}
-                    onClick={(e) => {
-                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
-                      e.preventDefault();
-                      setOpen(m);
-                    }}
-                    className="group flex h-full w-full flex-col overflow-hidden rounded-2xl bg-white sm:rounded-3xl text-left ring-1 ring-ink/10 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-ink/5"
-                  >
-                    <span className="relative flex aspect-[4/3] items-center justify-center bg-gradient-to-b from-[#eef2ee] to-[#dfe6df] p-2 sm:p-4">
-                      {m.preview ? (
-                        <img src={fileUrl(m.preview)} alt="" loading="lazy" className="max-h-full max-w-full object-contain transition duration-500 group-hover:scale-105" />
-                      ) : (
-                        <Box size={40} className="text-ink/25" />
-                      )}
-                      {m.video && (
-                        <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] font-medium text-white sm:left-3 sm:top-3 sm:px-2.5 sm:py-1 sm:text-xs">
-                          <Play size={10} fill="currentColor" /> Video
-                        </span>
-                      )}
-                      {m.photos && (
-                        <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] font-medium text-white sm:right-3 sm:top-3 sm:px-2.5 sm:py-1 sm:text-xs">
-                          <Camera size={10} /> Photos
-                        </span>
-                      )}
-                    </span>
-                    <span className="flex flex-1 items-end justify-between gap-3 p-3 sm:p-5">
-                      <span className="min-w-0">
-                        <span className="block text-[10px] font-medium uppercase leading-tight tracking-wider text-flame sm:text-xs">{m.collection}</span>
-                        <span className="mt-0.5 block text-sm font-semibold leading-snug sm:mt-0 sm:text-lg">{m.name}</span>
-                        {m.price && <span className="mt-0.5 block text-sm font-semibold text-ink/70 sm:text-base">${m.price}</span>}
+          {groups.map((name) => (
+            <section key={name} className="mt-10" aria-label={name}>
+              <h2 className="text-xl font-bold sm:text-2xl">{name}</h2>
+              {COLLECTION_NOTES[name] && <p className="mt-1 text-sm text-ink/60 sm:text-base">{COLLECTION_NOTES[name]}</p>}
+              {/* Two small cards a row on phones: full-width cards made the page about 28,000 px long. */}
+              <ul className="mt-4 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+                {SHOWN.filter((m) => groupOf(m) === name).map((m) => (
+                  <li key={m.id}>
+                    <a
+                      href={pathOf(m)}
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+                        e.preventDefault();
+                        setOpen(m);
+                      }}
+                      className="group flex h-full w-full flex-col overflow-hidden rounded-2xl bg-white sm:rounded-3xl text-left ring-1 ring-ink/10 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-ink/5"
+                    >
+                      <span className="relative flex aspect-[4/3] items-center justify-center bg-gradient-to-b from-[#eef2ee] to-[#dfe6df] p-2 sm:p-4">
+                        {m.preview ? (
+                          <img src={fileUrl(m.preview)} alt="" loading="lazy" className="max-h-full max-w-full object-contain transition duration-500 group-hover:scale-105" />
+                        ) : (
+                          <Box size={40} className="text-ink/25" />
+                        )}
+                        {m.video && (
+                          <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] font-medium text-white sm:left-3 sm:top-3 sm:px-2.5 sm:py-1 sm:text-xs">
+                            <Play size={10} fill="currentColor" /> Video
+                          </span>
+                        )}
+                        {m.photos && (
+                          <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] font-medium text-white sm:right-3 sm:top-3 sm:px-2.5 sm:py-1 sm:text-xs">
+                            <Camera size={10} /> Photos
+                          </span>
+                        )}
                       </span>
-                      <span className="hidden flex-none text-sm font-semibold text-ink/60 group-hover:text-flame sm:block">View in 3D</span>
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-8 text-ink/60">New models coming soon.</p>
-          )}
+                      <span className="flex flex-1 items-end justify-between gap-3 p-3 sm:p-5">
+                        <span className="min-w-0">
+                          <span className="mt-0.5 block text-sm font-semibold leading-snug sm:mt-0 sm:text-lg">{m.name}</span>
+                          {m.colours && (
+                            // The colours it's shown in; every one can be changed.
+                            <span className="mt-1.5 flex gap-1" aria-hidden="true">
+                              {m.colours.map((c) => (
+                                <span key={c.slot} className="h-3 w-3 rounded-full ring-1 ring-ink/15" style={{ background: FILAMENTS[c.colour].hex }} />
+                              ))}
+                            </span>
+                          )}
+                          {m.price && <span className="mt-0.5 block text-sm font-semibold text-ink/70 sm:text-base">${m.price}</span>}
+                        </span>
+                        <span className="hidden flex-none text-sm font-semibold text-ink/60 group-hover:text-flame sm:block">View in 3D</span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
 
           <p className="mt-10 max-w-2xl text-sm text-ink/60">
             Prices are for one copy in CAD, before tax and shipping, worked out from each model's print time and
-            filament. Other colours or materials can change the price; I'll confirm it when I reply to your request.
+            filament. Changing the colours doesn't change the price; another material or size can, and I'll confirm it when
+            I reply. Pictures are 3D renders unless they're marked Photos, so a real print shows fine layer lines.
           </p>
 
           <p className="mt-4 max-w-2xl text-sm text-ink/60">

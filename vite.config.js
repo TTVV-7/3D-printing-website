@@ -145,13 +145,13 @@ const pageData = {
     {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
-      name: "3D models designed in Vancouver",
+      name: "Ready-to-print designs from Vancouver",
       url: `${url}/models/`,
       mainEntity: {
         "@type": "ItemList",
         itemListElement: models
           .filter((m) => m.show)
-          .map((m, i) => ({ "@type": "ListItem", position: i + 1, name: `${m.name} (${m.collection})`, url: `${url}/models/${m.id}/` })),
+          .map((m, i) => ({ "@type": "ListItem", position: i + 1, name: m.search || `${m.name} (${m.collection})`, url: `${url}/models/${m.id}/` })),
       },
     },
     breadcrumbs("Shop", "/models/"),
@@ -259,7 +259,7 @@ function llmsTxt() {
     `- [Home](${url}/): services, pricing, recent work, materials and the quote form`,
     `- [Custom stickers](${url}/stickers/)`,
     `- [Gridfinity](${url}/gridfinity/): 3D-printed Gridfinity baseplates and spacers made to fit a drawer (enter its size for the grid and price; $${gridfinity.perCell.toFixed(2)} a baseplate cell, $${gridfinity.spacer.toFixed(2)} a spacer), bins in standard sizes from $${gridfinity.bins[0].prices[0]}, up to four colours and a label, icon, pattern or logo inlaid inside or under each bin at no extra cost, and custom bins quoted on request`,
-    `- [3D models shop](${url}/models/): ready-made designs${collections.length ? ` (${collections.join(", ")})` : ""}`,
+    `- [3D models shop](${url}/models/): ready-made designs printed to order in any colours, with prices${collections.length ? ` (${collections.join(", ")})` : ""}`,
     `- [Designer](${url}/design/): free parametric CAD in the browser, no account needed. Every step stays in an editable history, so changing one size rebuilds the part. Sketch with constraints and driving dimensions, extrude, fillet and chamfer edges, add names in 48 typefaces, threads, dowels, inserts, magnet pockets, Gridfinity bins and screw-top jars, in up to four colours (by part, painted face or layer height); import STL, 3MF or STEP files, download STL or 3MF, share designs in a public [gallery](${url}/gallery/), or send one for a print quote. A lightweight free alternative to apps like Shapr3D for simple printable parts (no lofts, sweeps or STEP export, and fillets only on straight edges and round rims).`,
     ...(site.designerUrl ? [`- [Classic designer](${site.designerUrl}): light-up signs, NFC fobs and phone cases`] : []),
     ...(links.length ? ["", "## Elsewhere", "", ...links] : []),

@@ -25,9 +25,19 @@
 // The construction models are 1:50 copies, in mm, made by
 // scripts/construction-models.mjs; sets 2-4 (with their painted 1:50 print
 // files) are on Weave-Trial's claude/zen-darwin-fzhu3j branch.
+//
+// The ready-to-print designs (figures, planters, lamps...) are in ready.js,
+// made by scripts/shop-models/. READY_EXTRAS below changes one by its id, e.g.
+//   "flexi-orca": { photos: ["/work/flexi-orca.webp"] },
+//   "planter-herb": { show: false },
+import { ready } from "./ready.js";
+
 export const MODELS_REPO = "TTVV-7/Weave-Trial";
 
+const READY_EXTRAS = {};
+
 export const models = [
+  ...ready.map((m) => ({ show: true, ...m, ...READY_EXTRAS[m.id] })),
   // Print-in-place articulated fidget, from Weave-Trial's claude/admiring-edison-z7ag8i
   // branch (fidgets/, made by make_capybara.py). The coloured GLB is made from that 3MF
   // with `node scripts/painted-glb.mjs <3mf> public/models/fidgets/pocket-capybara.glb 0.5`.

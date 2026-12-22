@@ -34,7 +34,7 @@ async function load(url, ext) {
   return mesh;
 }
 
-export async function mountModel(canvas, { url, ext, reducedMotion }) {
+export async function mountModel(canvas, { url, ext, reducedMotion, plastic }) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = SRGBColorSpace;
@@ -49,6 +49,12 @@ export async function mountModel(canvas, { url, ext, reducedMotion }) {
   key.position.set(2, 4, 3);
   scene.add(key);
 
+  // Matte plastic in picked colours: softer light keeps them close to the swatches.
+  if (plastic) {
+    scene.environmentIntensity = 0.5;
+    key.intensity = 1.8;
+  }
+
   const camera = new PerspectiveCamera(35, 1, 0.1, 10000);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
@@ -62,7 +68,7 @@ export async function mountModel(canvas, { url, ext, reducedMotion }) {
   const centre = box.getCenter(new Vector3());
   object.position.sub(centre);
   const radius = box.getBoundingSphere(new Sphere()).radius || 1;
-  const dist = radius / Math.sin((camera.fov * Math.PI) / 360) * 1.15;
+  const dist = radius / Math.sin((camera.fov * Math.PI) / 360) * (plastic ? 0.95 : 1.15);
   camera.position.set(dist * 0.6, dist * 0.45, dist * 0.75);
   camera.near = dist / 100;
   camera.far = dist * 10;
@@ -91,10 +97,18 @@ export async function mountModel(canvas, { url, ext, reducedMotion }) {
   // Stop turning on its own once someone grabs it.
   controls.addEventListener("start", () => (controls.autoRotate = false));
 
+  // Ready-to-print models have one material per colour, named after its slot
+  // (catalog.js `colours`), so the picker can repaint them.
+  const setColours = (colours) =>
+    object.traverse((o) => {
+      if (o.isMesh && colours[o.material?.name]) o.material.color.set(colours[o.material.name]);
+    });
+
   // Its size in mm, for the card (models are in mm; Y-up after the turn).
   // Display copies scaled to fit a unit box have no real size to show.
   const dims = box.getSize(new Vector3());
   return {
+    setColours,
     sizeMm: Math.max(dims.x, dims.y, dims.z) < 5 ? null : [dims.x, dims.z, dims.y].map((d) => Math.round(d)),
     dispose() {
       cancelAnimationFrame(raf);

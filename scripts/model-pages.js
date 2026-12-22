@@ -14,14 +14,18 @@ const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g
 // Paths starting with "/" are this site's own files (public/).
 const raw = (p) => p.startsWith("/") ? `${url}${p}` : `https://raw.githubusercontent.com/${MODELS_REPO}/HEAD/${p.split("/").map(encodeURIComponent).join("/")}`;
 // Swaps the content of one <meta>/<link> tag, matched by its attribute.
+// Replacements are functions throughout: "$10" in a string means "group 1".
 const set = (html, attr, value) =>
-  html.replace(new RegExp(`(<(?:meta|link) [^>]*${attr}[^>]*(?:content|href)=")[^"]*(")`), `$1${esc(value)}$2`);
+  html.replace(new RegExp(`(<(?:meta|link) [^>]*${attr}[^>]*(?:content|href)=")[^"]*(")`), (_, a, b) => a + esc(value) + b);
 
 const shown = models.filter((m) => m.show);
 for (const m of shown) {
   const page = `${url}/models/${m.id}/`;
-  const title = `${m.name} | ${m.collection} | Print Yours`;
-  const description = `${m.name} from the ${m.collection} collection, designed in Vancouver. Turn it around in 3D and have one printed by Print Yours${m.price ? ` for $${m.price} CAD` : ""}.`;
+  // Ready-to-print designs say what they are in words people search for.
+  const title = m.search ? `${m.search}, 3D printed in Vancouver | Print Yours` : `${m.name} | ${m.collection} | Print Yours`;
+  const description = m.about
+    ? `${m.about.match(/^[^.!?]*[.!?]/)[0]} 3D printed to order in Vancouver in your colours, $${m.price} CAD.`
+    : `${m.name} from the ${m.collection} collection, designed in Vancouver. Turn it around in 3D and have one printed by Print Yours${m.price ? ` for $${m.price} CAD` : ""}.`;
   const image = m.preview ? raw(m.preview) : `${url}/og-image.jpg`;
 
   const data = [
@@ -68,7 +72,7 @@ for (const m of shown) {
   // The models page's own details (its list and breadcrumbs) give way to this model's.
   let html = template
     .replace(/\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/g, "")
-    .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`);
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`);
   html = set(html, 'name="description"', description);
   html = set(html, 'rel="canonical"', page);
   html = set(html, 'property="og:url"', page);
@@ -81,8 +85,8 @@ for (const m of shown) {
   html = set(html, 'property="og:image:alt"', m.name);
   if (m.preview) html = html.replace(/\s*<meta property="og:image:(width|height)"[^>]*>/g, "");
   html = html
-    .replace("</head>", `  <script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>\n  </head>`)
-    .replace(/<noscript>[\s\S]*?<\/noscript>/, `<noscript>\n      <h1>${esc(m.name)}</h1>\n      <p>${esc(description)}</p>\n      <p>To order one, email <a href="mailto:${esc(site.email)}">${esc(site.email)}</a>.</p>\n    </noscript>`);
+    .replace("</head>", () => `  <script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>\n  </head>`)
+    .replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript>\n      <h1>${esc(m.name)}</h1>\n      <p>${esc(description)}</p>\n      <p>To order one, email <a href="mailto:${esc(site.email)}">${esc(site.email)}</a>.</p>\n    </noscript>`);
 
   const dir = new URL(`${m.id}/`, dist);
   await mkdir(dir, { recursive: true });
