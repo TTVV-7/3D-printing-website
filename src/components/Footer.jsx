@@ -2,6 +2,7 @@ import { site, reviews } from "../../site.config.js";
 import { Logo } from "./Logo.jsx";
 import { reopenConsent } from "../lib/consent.js";
 import { cookieless } from "./ConsentAnalytics.jsx";
+import { areaKeys, areaPath } from "../area/areas.js";
 
 const LABELS = {
   instagram: "Instagram",
@@ -32,7 +33,16 @@ export function Footer({ home = "" }) {
         <div>
           <Logo className="text-white" />
           <p className="mt-2 text-sm">
-            Custom 3D printing · {site.city}, {site.region}
+            Custom 3D printing · free pickup in{" "}
+            {/* The pickup-area pages (src/area), linked so search engines find them. */}
+            {areaKeys.map((k, i) => (
+              <span key={k}>
+                {i > 0 && (i === areaKeys.length - 1 ? " and " : ", ")}
+                <a href={areaPath(k)} className="hover:text-white">
+                  {site.pickupSpots.find((s) => s.key === k).name}
+                </a>
+              </span>
+            ))}
           </p>
           <nav className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm" aria-label="Pages">
             {PAGES.map(({ href, label }) => (
