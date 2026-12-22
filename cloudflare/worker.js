@@ -29,6 +29,8 @@ import { sendPickupCopy } from "./pickup-copy.js";
 import { galleryPage, galleryRoutes } from "./gallery.js";
 import { adminStats } from "./stats.js";
 import { etransfers, receiveEmail } from "./etransfers.js";
+import { money } from "./money.js";
+import { shop } from "./shop.js";
 import unsubscribe from "./unsubscribe.js";
 import quoteConfirm from "../api/quote-confirm.js";
 import stickerCheckout from "../api/sticker-checkout.js";
@@ -69,6 +71,8 @@ const routes = {
   ...galleryRoutes,
   "account/stats": adminStats,
   "account/etransfers": etransfers,
+  "account/money": money,
+  "account/shop": shop,
   "quote-confirm": toNode(quoteConfirm),
   "sticker-checkout": toNode(stickerCheckout),
   "sticker-confirm": toNode(stickerConfirm),
