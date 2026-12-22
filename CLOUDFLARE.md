@@ -86,6 +86,18 @@ Cloudflare build (`VITE_STICKER_AI=1`); the Vercel site doesn't show it.
   `AI_PER_DAY` only after checking usage in Cloudflare → Workers AI, and
   past the free allowance it needs the $5/month Workers Paid plan.
 
+## E-transfers in Stats (Cloudflare only)
+
+Interac's "You've received..." emails become payments on `/account/` → Stats
+(`cloudflare/etransfers.js`). Setup, once:
+
+1. Email Routing rule on printyours.ca: a private, hard-to-guess address →
+   Send to a Worker → `3d-printing-website`. Keep the address out of this repo.
+2. Gmail → Settings → Forwarding: add that address. The Worker passes Gmail's
+   confirmation email on to the first of `site.admins`.
+3. Gmail filter: from `notify@payments.interac.ca`, subject `You've received`
+   → forward to that address. Leave "forward all mail" off.
+
 ## Not carried over
 
 - Files uploaded before the switch stay in Vercel Blob. Their links in old
