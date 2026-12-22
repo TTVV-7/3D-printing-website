@@ -1,17 +1,19 @@
-// Interac e-transfers in the admin Stats tab (src/account/ETransfers.jsx).
+// Sales in the admin Stats tab (src/account/Sales.jsx): Interac e-transfers,
+// plus the Stripe payments read by cloudflare/stripe-payments.js.
 //
-// How they get here: a Gmail filter forwards Interac's "You've received..."
+// How e-transfers get here: a Gmail filter forwards Interac's "You've received..."
 // emails to a private address on printyours.ca, and a Cloudflare Email Routing
 // rule hands that address to this Worker (receiveEmail). The address isn't in
 // this repo; anyone who has it could file a made-up payment.
 //
-//   GET  /api/account/etransfers?days=30   totals and the list (admins only)
+//   GET  /api/account/etransfers?days=30   both lists and totals (admins only)
 //   POST /api/account/etransfers {id, kind}  sort one: sale, other or new
 //
 // Only transfers sorted as "sale" count. A new one is sorted the way the
 // sender's last one was; the first from anyone waits as "new".
 import PostalMime from "postal-mime";
 import { isAdmin } from "./accounts.js";
+import { stripePayments } from "./stripe-payments.js";
 import { readDeposit } from "../src/lib/interac.js";
 import { site } from "../site.config.js";
 
@@ -74,9 +76,28 @@ export async function etransfers(request, env) {
 
   const asked = Number(new URL(request.url).searchParams.get("days"));
   const days = RANGES.includes(asked) ? asked : 30;
-  const [list, year] = await env.DB.batch([
-    env.DB.prepare(`SELECT id, at, name, cents, message, kind FROM etransfers WHERE at > datetime('now', '-${days} days') OR kind = 'new' ORDER BY at DESC LIMIT 2000`),
-    env.DB.prepare("SELECT COALESCE(SUM(cents), 0) cents FROM etransfers WHERE kind = 'sale' AND at > datetime('now', '-365 days')"),
+  const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 19).replace("T", " ");
+  const [[list, all], stripe] = await Promise.all([
+    env.DB.batch([
+      env.DB.prepare(`SELECT id, at, name, cents, message, kind FROM etransfers WHERE at > datetime('now', '-${days} days') OR kind = 'new' ORDER BY at DESC LIMIT 2000`),
+      env.DB.prepare("SELECT COALESCE(SUM(cents), 0) cents, MIN(at) first FROM etransfers WHERE kind = 'sale'"),
+    ]),
+    // Stripe being down shouldn't hide the e-transfers.
+    stripePayments(env).then(
+      (payments) => ({ payments }),
+      (err) => ({ payments: [], error: err.message }),
+    ),
   ]);
-  return json({ days, list: list.results, yearCents: year.results[0].cents });
+  const paid = stripe.payments;
+  return json({
+    days,
+    list: list.results,
+    stripe: paid.filter((p) => p.at > since),
+    stripeError: stripe.error,
+    allTime: {
+      etransfers: all.results[0].cents,
+      stripe: paid.reduce((s, p) => s + p.cents, 0),
+      first: [all.results[0].first, ...paid.map((p) => p.at)].filter(Boolean).sort()[0] || null,
+    },
+  });
 }
