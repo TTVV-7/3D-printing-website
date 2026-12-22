@@ -7,6 +7,7 @@
 //   /api/event, /api/stats           -> cloudflare/events.js (site analytics)
 //   /api/auth/*, /api/account/*      -> cloudflare/accounts.js (customer accounts)
 //   /api/account/stats               -> cloudflare/stats.js (admin charts)
+//   /api/unsubscribe                 -> cloudflare/unsubscribe.js (outreach emails)
 //   any other /api/...               -> the store backend on thomasverigin.ca,
 //                                       as vercel.json's catch-all rewrite does
 //   everything else                  -> the built site in dist/ (static assets;
@@ -26,6 +27,7 @@ import { accountRoutes, recordOrder } from "./accounts.js";
 import { sendPickupCopy } from "./pickup-copy.js";
 import { galleryPage, galleryRoutes } from "./gallery.js";
 import { adminStats } from "./stats.js";
+import unsubscribe from "./unsubscribe.js";
 import quoteConfirm from "../api/quote-confirm.js";
 import stickerCheckout from "../api/sticker-checkout.js";
 import stickerConfirm from "../api/sticker-confirm.js";
@@ -60,6 +62,7 @@ const routes = {
   "model-file": modelFile,
   event,
   stats,
+  unsubscribe,
   ...accountRoutes,
   ...galleryRoutes,
   "account/stats": adminStats,
