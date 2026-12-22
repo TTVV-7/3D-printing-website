@@ -3,7 +3,7 @@ import { ArrowRight, Check, ChevronDown, Sparkles } from "lucide-react";
 import { clsx } from "clsx";
 import { FreeTag } from "./Header.jsx";
 
-const POINTS = ["Free quote in 1 business day", "Local pickup in Vancouver", "No model? I can design it"];
+const POINTS = ["Free quote in 1 business day", "Pickup in Vancouver, Burnaby or South Surrey", "No model? I can design it"];
 
 // Full-screen opening: contour lines of the North Shore Mountains
 // (TopoScene.js) behind the business name.
