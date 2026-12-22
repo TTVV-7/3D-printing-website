@@ -6,7 +6,7 @@
 // rule hands that address to this Worker (receiveEmail). The address isn't in
 // this repo; anyone who has it could file a made-up payment.
 //
-//   GET  /api/account/etransfers?days=30   both lists and totals (admins only)
+//   GET  /api/account/etransfers             both lists and totals (admins only)
 //   POST /api/account/etransfers {id, kind}  sort one: sale, other or new
 //
 // Only transfers sorted as "sale" count. A new one is sorted the way the
@@ -17,7 +17,6 @@ import { stripePayments } from "./stripe-payments.js";
 import { readDeposit } from "../src/lib/interac.js";
 import { site } from "../site.config.js";
 
-const RANGES = [7, 30, 90, 365];
 const KINDS = ["sale", "other", "new"];
 // Gmail emails this one the code that turns forwarding on.
 const GMAIL_CONFIRM = "forwarding-noreply@google.com";
@@ -74,12 +73,9 @@ export async function etransfers(request, env) {
   }
   if (request.method !== "GET") return json({ error: "GET or POST" }, 405);
 
-  const asked = Number(new URL(request.url).searchParams.get("days"));
-  const days = RANGES.includes(asked) ? asked : 30;
-  const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 19).replace("T", " ");
   const [[list, all], stripe] = await Promise.all([
     env.DB.batch([
-      env.DB.prepare(`SELECT id, at, name, cents, message, kind FROM etransfers WHERE at > datetime('now', '-${days} days') OR kind = 'new' ORDER BY at DESC LIMIT 2000`),
+      env.DB.prepare(`SELECT id, at, name, cents, message, kind FROM etransfers ORDER BY at DESC LIMIT 5000`),
       env.DB.prepare("SELECT COALESCE(SUM(cents), 0) cents, MIN(at) first FROM etransfers WHERE kind = 'sale'"),
     ]),
     // Stripe being down shouldn't hide the e-transfers.
@@ -90,9 +86,8 @@ export async function etransfers(request, env) {
   ]);
   const paid = stripe.payments;
   return json({
-    days,
     list: list.results,
-    stripe: paid.filter((p) => p.at > since),
+    stripe: paid,
     stripeError: stripe.error,
     allTime: {
       etransfers: all.results[0].cents,

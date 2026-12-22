@@ -494,7 +494,7 @@ export function AdminStats() {
 
       <Money refresh={data} />
       <Shop refresh={data} />
-      <Sales days={data.days} rows={rows} />
+      <Sales refresh={data} />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card title="Visits" note={data.days > 90 ? "Per week" : "Per day"}>
