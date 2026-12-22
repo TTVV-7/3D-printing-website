@@ -100,3 +100,8 @@ CREATE TABLE IF NOT EXISTS unsubscribes (email TEXT PRIMARY KEY, created_at TEXT
 -- table on first use). `id` is Interac's reference number; `kind` is sale,
 -- other (not a sale) or new (not sorted yet).
 CREATE TABLE IF NOT EXISTS etransfers (id TEXT PRIMARY KEY, at TEXT NOT NULL, name TEXT NOT NULL, cents INTEGER NOT NULL, message TEXT, kind TEXT NOT NULL DEFAULT 'new');
+
+-- Costs and cash sales typed in on the Stats tab (cloudflare/money.js, which
+-- also makes this table on first use). `kind` is supplies, printer, cash or
+-- missing (a note about costs still to come).
+CREATE TABLE IF NOT EXISTS ledger (id TEXT PRIMARY KEY, date TEXT NOT NULL, kind TEXT NOT NULL, what TEXT NOT NULL, cents INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));

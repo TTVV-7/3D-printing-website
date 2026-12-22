@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Loader2, RefreshCw } from "lucide-react";
 import { clsx } from "clsx";
+import { Money } from "./Money.jsx";
 import { Sales } from "./Sales.jsx";
 
 // /account/ → Stats (admins only): visits, clicks, orders and uploads over
@@ -78,7 +79,7 @@ export function Kpi({ label, value, prev, hint }) {
 }
 
 // A tooltip that follows the pointer inside a relatively positioned box.
-function useTip() {
+export function useTip() {
   const box = useRef(null);
   const [tip, setTip] = useState(null);
   const show = (content) => (e) => {
@@ -96,7 +97,7 @@ function useTip() {
   return { box, show, hide: () => setTip(null), el };
 }
 
-function niceMax(v) {
+export function niceMax(v) {
   if (v <= 4) return 4;
   const p = 10 ** Math.floor(Math.log10(v));
   return [1, 2, 2.5, 5, 10].map((m) => m * p).find((m) => m >= v);
@@ -479,6 +480,7 @@ export function AdminStats() {
         <Kpi label="Quoted value" value={money(T.revenue)} hint={`${n0(T.newAccounts)} new account${T.newAccounts === 1 ? "" : "s"}`} />
       </div>
 
+      <Money refresh={data} />
       <Sales days={data.days} rows={rows} />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
