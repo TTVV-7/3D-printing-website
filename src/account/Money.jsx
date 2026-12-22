@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { clsx } from "clsx";
-import { Card, Kpi, Legend, Segmented, niceMax, useTip } from "./AdminStats.jsx";
+import { Card, Columns, Kpi, Legend, Segmented, niceMax, useTip, useWidth } from "./AdminStats.jsx";
 
 // Money in and out on the Stats tab, by month since the start (server:
 // cloudflare/money.js). Printers can be left out, so buying one doesn't hide
@@ -78,79 +78,104 @@ export function Money({ refresh }) {
   };
 
   return (
-    <Card className="mt-4" title="Money in and out" note="Every month since the start. Sales are Stripe before fees, e-transfers marked as sales, and cash you add. Costs are the ones listed below.">
-      {error && <p className="mb-3 rounded-xl bg-flame-100 px-3 py-2 text-sm text-flame-600">{error}</p>}
-      {data?.stripeError && <p className="mb-3 rounded-xl bg-flame-100 px-3 py-2 text-sm text-flame-600">Stripe sales are missing here: {data.stripeError}.</p>}
-      {notes.map((n) => (
-        <p key={n.id} className="mb-3 flex items-start justify-between gap-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
-          <span>
-            <strong className="font-semibold">Costs are incomplete.</strong> {n.what}
-          </span>
-          <button type="button" disabled={busy} onClick={() => send({ remove: n.id })} className="flex-none text-xs font-medium underline disabled:opacity-50">
-            They're all in now
-          </button>
-        </p>
-      ))}
-      {!data ? (
-        !error && <Loader2 className="animate-spin text-ink/40" />
-      ) : (
-        <>
-          {last && (
-            <>
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Kpi label="Money in" value={whole(sum("sales"))} hint="all sales" />
-                <Kpi label="Money out" value={whole(sum("supplies") + sum("printer"))} hint={`${whole(sum("printer"))} of it printers`} />
-                <Kpi label="Without printers" value={whole(last.runningProfit)} hint={standing(last.runningProfit)} />
-                <Kpi label="With printers" value={whole(last.runningNet)} hint={standing(last.runningNet)} />
-              </div>
-              <div className="mb-3 mt-4">
-                <Segmented
-                  value={printers ? "yes" : "no"}
-                  onChange={(v) => setPrinters(v === "yes")}
-                  options={[
-                    ["yes", "With printers"],
-                    ["no", "Without printers"],
-                  ]}
-                  label="Count printers"
-                />
-              </div>
-              <Chart months={months} printers={printers} />
-              <Months months={months} />
-            </>
-          )}
-          <AddRow busy={busy} onAdd={send} />
-          {entries.length > 0 && (
-            <details className="mt-4">
-              <summary className="cursor-pointer text-sm font-medium">Costs and cash sales ({entries.length})</summary>
-              <ul className="mt-2 max-h-96 overflow-y-auto pr-1 text-sm">
-                {entries.map((e) => (
-                  <li key={e.id} className="flex items-center gap-3 border-b border-ink/5 py-2">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{e.what}</span>
-                      <span className="block text-xs text-ink/50">
-                        {dateName(e.date)} · {KIND_NAME[e.kind]}
+    <>
+      <Card className="mt-4" title="Money in and out" note="Every month since the start. Sales are Stripe before fees, e-transfers marked as sales, and cash you add. Costs are the ones listed below.">
+        {error && <p className="mb-3 rounded-xl bg-flame-100 px-3 py-2 text-sm text-flame-600">{error}</p>}
+        {data?.stripeError && <p className="mb-3 rounded-xl bg-flame-100 px-3 py-2 text-sm text-flame-600">Stripe sales are missing here: {data.stripeError}.</p>}
+        {notes.map((n) => (
+          <p key={n.id} className="mb-3 flex items-start justify-between gap-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+            <span>
+              <strong className="font-semibold">Costs are incomplete.</strong> {n.what}
+            </span>
+            <button type="button" disabled={busy} onClick={() => send({ remove: n.id })} className="flex-none text-xs font-medium underline disabled:opacity-50">
+              They're all in now
+            </button>
+          </p>
+        ))}
+        {!data ? (
+          !error && <Loader2 className="animate-spin text-ink/40" />
+        ) : (
+          <>
+            {last && (
+              <>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  <Kpi label="Money in" value={whole(sum("sales"))} hint="all sales" />
+                  <Kpi label="Money out" value={whole(sum("supplies") + sum("printer"))} hint={`${whole(sum("printer"))} of it printers`} />
+                  <Kpi label="Without printers" value={whole(last.runningProfit)} hint={standing(last.runningProfit)} />
+                  <Kpi label="With printers" value={whole(last.runningNet)} hint={standing(last.runningNet)} />
+                </div>
+                <div className="mb-3 mt-4">
+                  <Segmented
+                    value={printers ? "yes" : "no"}
+                    onChange={(v) => setPrinters(v === "yes")}
+                    options={[
+                      ["yes", "With printers"],
+                      ["no", "Without printers"],
+                    ]}
+                    label="Count printers"
+                  />
+                </div>
+                <Chart months={months} printers={printers} />
+                <Months months={months} />
+              </>
+            )}
+            <AddRow busy={busy} onAdd={send} />
+            {entries.length > 0 && (
+              <details className="mt-4">
+                <summary className="cursor-pointer text-sm font-medium">Costs and cash sales ({entries.length})</summary>
+                <ul className="mt-2 max-h-96 overflow-y-auto pr-1 text-sm">
+                  {entries.map((e) => (
+                    <li key={e.id} className="flex items-center gap-3 border-b border-ink/5 py-2">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{e.what}</span>
+                        <span className="block text-xs text-ink/50">
+                          {dateName(e.date)} · {KIND_NAME[e.kind]}
+                        </span>
                       </span>
-                    </span>
-                    <span className="flex-none font-semibold tabular-nums">
-                      {e.kind === "cash" ? "+" : "−"}
-                      {dollars(e.cents)}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      aria-label={`Remove ${e.what}`}
-                      onClick={() => window.confirm(`Remove "${e.what}", ${dollars(e.cents)}?`) && send({ remove: e.id })}
-                      className="flex-none rounded-full p-1.5 text-ink/40 hover:text-ink disabled:opacity-50"
-                    >
-                      <X size={14} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </>
-      )}
+                      <span className="flex-none font-semibold tabular-nums">
+                        {e.kind === "cash" ? "+" : "−"}
+                        {dollars(e.cents)}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-label={`Remove ${e.what}`}
+                        onClick={() => window.confirm(`Remove "${e.what}", ${dollars(e.cents)}?`) && send({ remove: e.id })}
+                        className="flex-none rounded-full p-1.5 text-ink/40 hover:text-ink disabled:opacity-50"
+                      >
+                        <X size={14} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>
+        )}
+      </Card>
+      {data?.weeks?.length > 0 && <Weeks weeks={data.weeks} />}
+    </>
+  );
+}
+
+// Sales per week, Monday to Sunday.
+function Weeks({ weeks }) {
+  const day = (w) => new Date(`${w}T12:00:00Z`).toLocaleDateString("en-CA", { timeZone: "UTC", month: "short", day: "numeric" });
+  const rows = weeks.slice(-26).map((w) => ({ key: w.week, short: day(w.week), sales: w.cents / 100, cents: w.cents }));
+  // The average leaves this week out, since it isn't over.
+  const full = weeks.slice(-9, -1);
+  const best = weeks.reduce((a, b) => (b.cents > a.cents ? b : a));
+  return (
+    <Card className="mt-4" title="Money made per week" note="Sales from Stripe, e-transfers and cash, Monday to Sunday, before costs.">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="This week" value={whole(weeks.at(-1).cents)} hint="so far" />
+        <Kpi label="Last week" value={whole(weeks.at(-2)?.cents || 0)} />
+        <Kpi label="Average week" value={whole(full.length ? full.reduce((s, w) => s + w.cents, 0) / full.length : 0)} hint={full.length ? `last ${full.length} full week${full.length === 1 ? "" : "s"}` : "no full weeks yet"} />
+        <Kpi label="Best week" value={whole(best.cents)} hint={`week of ${day(best.week)}`} />
+      </div>
+      <div className="mt-4">
+        <Columns rows={rows} series={[SALES]} label="Sales per week, in dollars" tipFor={(r) => `Week of ${r.short}: ${dollars(r.cents)}`} height={160} />
+      </div>
     </Card>
   );
 }
@@ -161,13 +186,7 @@ function Chart({ months, printers }) {
   const costs = printers ? [SUPPLIES, PRINTERS] : [SUPPLIES];
   const running = printers ? "runningNet" : "runningProfit";
   const net = printers ? "net" : "profit";
-  // Drawn at the card's own width, so the words stay readable on a phone.
-  const [W, setW] = useState(720);
-  useEffect(() => {
-    const watch = new ResizeObserver(([e]) => setW(Math.max(280, Math.round(e.contentRect.width))));
-    watch.observe(t.box.current);
-    return () => watch.disconnect();
-  }, []);
+  const W = useWidth(t.box);
   const H = 240;
   const pad = { l: 52, r: 58, t: 12, b: 24 };
   const out = (m) => costs.reduce((s, [k]) => s + m[k], 0);

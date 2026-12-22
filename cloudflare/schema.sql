@@ -105,3 +105,11 @@ CREATE TABLE IF NOT EXISTS etransfers (id TEXT PRIMARY KEY, at TEXT NOT NULL, na
 -- also makes this table on first use). `kind` is supplies, printer, cash or
 -- missing (a note about costs still to come).
 CREATE TABLE IF NOT EXISTS ledger (id TEXT PRIMARY KEY, date TEXT NOT NULL, kind TEXT NOT NULL, what TEXT NOT NULL, cents INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+
+-- Filament and printers on the Stats tab (cloudflare/shop.js, which also makes
+-- these tables on first use). `filament` is spools bought; `filament_used` is
+-- grams used of one kind (its key), from Tom's last count of what's left.
+-- A printer counts from `arrived`, which is empty while it's on its way.
+CREATE TABLE IF NOT EXISTS filament (id TEXT PRIMARY KEY, date TEXT NOT NULL, brand TEXT NOT NULL, material TEXT NOT NULL, variety TEXT NOT NULL DEFAULT '', colour TEXT NOT NULL DEFAULT '', grams INTEGER NOT NULL, spools INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS filament_used (key TEXT PRIMARY KEY, grams INTEGER NOT NULL, counted TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS printers (id TEXT PRIMARY KEY, name TEXT NOT NULL, ordered TEXT, arrived TEXT);

@@ -1,7 +1,7 @@
 // Money in and out on the admin Stats tab (src/account/Money.jsx): sales from
 // Stripe and e-transfers, against costs typed in on the page.
 //
-//   GET  /api/account/money                      months and the ledger (admins only)
+//   GET  /api/account/money                      months, weeks and the ledger (admins only)
 //   POST /api/account/money {date, kind, what, cents}   add a row
 //   POST /api/account/money {remove: id}                take one out
 //
@@ -10,7 +10,7 @@
 import { isAdmin } from "./accounts.js";
 import { ensureTable as ensureTransfers } from "./etransfers.js";
 import { stripePayments } from "./stripe-payments.js";
-import { byMonth } from "../src/lib/money.js";
+import { byMonth, salesByWeek } from "../src/lib/money.js";
 
 const KINDS = ["supplies", "printer", "cash", "missing"];
 const MAX_CENTS = 10_000_000;
@@ -31,7 +31,7 @@ function ensureTable(env) {
   return ready;
 }
 
-const realDate = (s) => /^20\d\d-\d\d-\d\d$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
+export const realDate = (s) => /^20\d\d-\d\d-\d\d$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 
 export async function money(request, env) {
   if (!env.DB) return json({ error: "No database bound (DB)" }, 503);
@@ -66,8 +66,10 @@ export async function money(request, env) {
       (err) => ({ payments: [], error: err.message }),
     ),
   ]);
+  const all = { payments: [...stripe.payments, ...transfers.results], entries: ledger.results };
   return json({
-    months: byMonth({ payments: [...stripe.payments, ...transfers.results], entries: ledger.results }),
+    months: byMonth(all),
+    weeks: salesByWeek(all),
     ledger: ledger.results,
     stripeError: stripe.error,
   });

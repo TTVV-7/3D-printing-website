@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Loader2, RefreshCw } from "lucide-react";
 import { clsx } from "clsx";
 import { Money } from "./Money.jsx";
 import { Sales } from "./Sales.jsx";
+import { Shop } from "./Shop.jsx";
 
 // /account/ → Stats (admins only): visits, clicks, orders and uploads over
 // time, by hour of the day, by page and by place, and who sends files.
@@ -97,6 +98,17 @@ export function useTip() {
   return { box, show, hide: () => setTip(null), el };
 }
 
+// The box's own width, to draw a chart at, so its words stay readable on a phone.
+export function useWidth(box) {
+  const [width, setWidth] = useState(720);
+  useEffect(() => {
+    const watch = new ResizeObserver(([e]) => setWidth(Math.max(280, Math.round(e.contentRect.width))));
+    watch.observe(box.current);
+    return () => watch.disconnect();
+  }, []);
+  return width;
+}
+
 export function niceMax(v) {
   if (v <= 4) return 4;
   const p = 10 ** Math.floor(Math.log10(v));
@@ -106,16 +118,16 @@ export function niceMax(v) {
 // Columns over time, one series or stacked. `series` is [[key, label, colour]].
 export function Columns({ rows, series, label, tipFor, height = 180 }) {
   const t = useTip();
-  const W = 720;
+  const W = useWidth(t.box);
   const H = height;
-  const pad = { l: 34, r: 6, t: 8, b: 22 };
+  const pad = { l: 40, r: 6, t: 8, b: 22 };
   const total = (r) => series.reduce((s, [k]) => s + (r[k] || 0), 0);
   const max = niceMax(Math.max(1, ...rows.map(total)));
   const slot = (W - pad.l - pad.r) / Math.max(rows.length, 1);
   const bw = Math.max(1, Math.min(24, slot - 2));
   const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - v / max);
   const ticks = [0, max / 2, max];
-  const every = Math.ceil(rows.length / 8);
+  const every = Math.ceil(rows.length / Math.min(8, W / 48));
 
   return (
     <div ref={t.box} className="relative">
@@ -145,7 +157,7 @@ export function Columns({ rows, series, label, tipFor, height = 180 }) {
                 return <path key={k} d={roundTop(x, y0 - h, bw, h, rr)} fill={colour} />;
               })}
               {i % every === 0 && (
-                <text x={x + bw / 2} y={H - 6} textAnchor="middle" fontSize="11" fill="#0c1a2e" fillOpacity="0.5">
+                <text x={Math.min(x + bw / 2, W - 18)} y={H - 6} textAnchor="middle" fontSize="11" fill="#0c1a2e" fillOpacity="0.5">
                   {r.short}
                 </text>
               )}
@@ -481,6 +493,7 @@ export function AdminStats() {
       </div>
 
       <Money refresh={data} />
+      <Shop refresh={data} />
       <Sales days={data.days} rows={rows} />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">

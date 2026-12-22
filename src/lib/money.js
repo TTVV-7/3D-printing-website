@@ -34,3 +34,26 @@ export function byMonth({ payments, entries }, now = new Date()) {
     return { ...m, profit, net, runningProfit: (runningProfit += profit), runningNet: (runningNet += net) };
   });
 }
+
+const DAY = 86400000;
+const localDay = (at) => new Date(`${at.replace(" ", "T")}Z`).toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
+const monday = (date) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  return new Date(d - ((d.getUTCDay() + 6) % 7) * DAY).toISOString().slice(0, 10);
+};
+
+// Sales per week, Monday to Sunday, from the first sale to this week. In cents.
+export function salesByWeek({ payments, entries }, now = new Date()) {
+  const rows = [
+    ...payments.map((p) => [monday(localDay(p.at)), p.cents]),
+    ...entries.filter((e) => e.kind === "cash").map((e) => [monday(e.date), e.cents]),
+  ];
+  if (!rows.length) return [];
+  const days = rows.map(([week]) => week).sort();
+  const thisWeek = monday(localDay(now.toISOString().slice(0, 19)));
+  const last = days.at(-1) > thisWeek ? days.at(-1) : thisWeek;
+  const weeks = new Map();
+  for (let t = Date.parse(days[0]); t <= Date.parse(last); t += 7 * DAY) weeks.set(new Date(t).toISOString().slice(0, 10), 0);
+  for (const [week, cents] of rows) weeks.set(week, weeks.get(week) + cents);
+  return [...weeks].map(([week, cents]) => ({ week, cents }));
+}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { byMonth } from "./money.js";
+import { byMonth, salesByWeek } from "./money.js";
 
 const now = new Date("2026-03-10T20:00:00Z");
 const cost = (date, kind, cents) => ({ date, kind, cents });
@@ -28,4 +28,22 @@ test("puts an evening payment in the Vancouver month", () => {
 test("runs across a new year, ignores notes, and copes with nothing", () => {
   assert.deepEqual(byMonth({ payments: [], entries: [cost("2025-11-01", "supplies", 1)] }, now).map((m) => m.month), ["2025-11", "2025-12", "2026-01", "2026-02", "2026-03"]);
   assert.deepEqual(byMonth({ payments: [], entries: [cost("2026-01-01", "missing", 0)] }, now), []);
+});
+
+test("adds sales up by Vancouver week, Monday to Sunday, with empty weeks", () => {
+  const weeks = salesByWeek(
+    {
+      // Sunday evening in Vancouver, already Monday in UTC.
+      payments: [{ at: "2026-02-23 05:00:00", cents: 100 }, { at: "2026-02-23 20:00:00", cents: 200 }],
+      entries: [cost("2026-03-01", "cash", 50), cost("2026-01-01", "supplies", 999)],
+    },
+    now,
+  );
+  assert.deepEqual(weeks, [
+    { week: "2026-02-16", cents: 100 },
+    { week: "2026-02-23", cents: 250 },
+    { week: "2026-03-02", cents: 0 },
+    { week: "2026-03-09", cents: 0 },
+  ]);
+  assert.deepEqual(salesByWeek({ payments: [], entries: [] }, now), []);
 });
