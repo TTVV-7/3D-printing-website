@@ -1,6 +1,7 @@
-"""python phone_plates.py <out>: one project file per printer with a plate for each test print.
+"""python phone_plates.py <out>: one project file per printer with a plate for each test print,
+and library-<printer>/ with one project per design for a private library to print from.
 
-Uploaded once as a PRIVATE model (MakerWorld for the Bambu, Snapmaker Space for the U1s), every
+Uploaded as a PRIVATE model (MakerWorld for the Bambu, Snapmaker Space for the U1s), every
 plate can then be started from the phone app. Slicer settings are the makers' own presets,
 downloaded from the public Bambu Studio and OrcaSlicer repositories into .profiles/.
 """
@@ -149,9 +150,29 @@ def write(path, P, plan):
         z.writestr("Metadata/project_settings.config", json.dumps(settings(P, len(plan)), indent=1))
 
 
+def library():
+    """One project per design, so each is its own private model: {file name: plates}."""
+    P, lib = {n[2:]: t for n, t in plates()}, {}
+    B = {k: DESIGNS[k]["build"]()[0] for k in ("orca-can-cover", "raccoon-can-cover")}
+    lib["fit-test"] = [("Fit test", P["Fit test - print first"])]
+    faces = P["Orca and raccoon faces"]
+    for id, f in zip(B, faces):
+        lib[id] = [("Face, 4 colours", [f]), ("Clips, use the size that fits", [(n, [(1, m)]) for n, m in B[id].items() if n.startswith("clip")])]
+    lib["graded-card-stand"] = [("Card stands", P["Card stands"])]
+    lib["canadian-coin-sorter"] = [("Top trays", P["Coin sorter top trays"]), ("Lower trays and lid", P["Coin sorter lower trays and lid"])]
+    lib["toploader-dispenser"] = [("Dispenser", P["Toploader dispenser"])]
+    lib["stackable-vine-trellis"] = [("Trellis", P["Plant trellis"])]
+    for id in ("graded-card-riser", "tile-mitre-corner-jig", "sewing-bobbin-tray", "miniature-base-texture-rollers"):
+        lib[id] = [(id.replace("-", " ").capitalize(), [(n, [(1, m)]) for n, m in DESIGNS[id]["build"]()[0].items()])]
+    return lib
+
+
 if __name__ == "__main__":
-    out = sys.argv[1]; os.makedirs(out, exist_ok=True)
-    plan = plates()
+    out = sys.argv[1]
+    plan, lib = plates(), library()
     for name, P in PRINTERS.items():
+        os.makedirs(f"{out}/library-{name}", exist_ok=True)
         write(f"{out}/test-plates-{name}.3mf", P, plan)
-        print(name, os.path.getsize(f"{out}/test-plates-{name}.3mf") // 1024, "KB")
+        for id, pl in lib.items():
+            write(f"{out}/library-{name}/{id}.3mf", P, pl)
+            print(name, id, [(n, [x for x, _ in t]) for n, t in pl] if name[0] == "b" else "")
