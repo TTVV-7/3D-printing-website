@@ -3,7 +3,8 @@
 python3 print_files.py <World Drive checkout> <captures> <out> <id ...>        one 3MF per piece
 python3 print_files.py ... --plate <name> <id ...>                              all of them on one plate (4 filaments at most between them)
 
-The 3MF is an OrcaSlicer / Snapmaker Orca project: printer, 0.10 mm layers and filament colours are already set.
+The 3MF is an OrcaSlicer / Snapmaker Orca project: printer, 0.10 mm layers, ironed tops and filament colours are already set.
+Write an id as <id>:plain to leave that piece un-ironed.
 """
 import json, math, subprocess, sys, urllib.parse, zipfile
 from pathlib import Path
@@ -95,7 +96,7 @@ class Presets:
             "from": "project", "name": "project_settings", "version": "02.00.00.00", "printer_settings_id": s.MACHINE, "print_settings_id": s.PROCESS,
             "filament_settings_id": [s.FILAMENT] * n, "filament_ids": [fid] * n, "filament_colour": [COLOURS[c] for c in colours], "inherits_group": [""] * (n + 2),
             "filament_self_index": [str(i + 1) for i in range(n) for _ in part["filament"].get("filament_extruder_variant", [0])],
-            "different_settings_to_system": [""] * (n + 2), "curr_bed_type": "Textured PEI Plate"}
+            "ironing_type": "top", "different_settings_to_system": ["ironing_type"] + [""] * (n + 1), "curr_bed_type": "Textured PEI Plate"}
 
 
 def shelves(sizes, wide=BED - 50, gap=4):
@@ -116,6 +117,7 @@ def write(path, title, pieces, presets):
     assert len(colours) <= 4, (title, colours)
     size = [tuple(max(s.bounding_box()[3 + k] for _, s in ps) for k in (0, 1)) for _, ps in pieces]
     res, items, objs, inst, n = [], [], [], [], 0
+    plain = '<metadata key="ironing_type" value="no ironing"/>'
     for (name, ps), (x, y) in zip(pieces, shelves(size)):
         comps = parts = ""
         for c, s in ps:
@@ -127,7 +129,7 @@ def write(path, title, pieces, presets):
         n += 1
         res.append(f'<object id="{n}" type="model"><components>{comps}</components></object>')
         items.append(f'<item objectid="{n}" transform="1 0 0 0 1 0 0 0 1 {x + .5:.3f} {y + 1:.3f} 0" printable="1"/>')
-        objs.append(f'<object id="{n}"><metadata key="name" value="{name}"/><metadata key="extruder" value="{colours.index(ps[0][0]) + 1}"/>{parts}</object>')
+        objs.append(f'<object id="{n}"><metadata key="name" value="{name}"/><metadata key="extruder" value="{colours.index(ps[0][0]) + 1}"/>{plain if name.endswith(" plain") else ""}{parts}</object>')
         inst.append(f'<model_instance><metadata key="object_id" value="{n}"/><metadata key="instance_id" value="0"/><metadata key="identify_id" value="{1000 + n}"/></model_instance>')
     head = '<?xml version="1.0" encoding="UTF-8"?>\n'
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
@@ -148,7 +150,7 @@ def load(id, cap):
 
 if __name__ == "__main__":
     repo, cap, out, *ids = sys.argv[1:]; worlds.start(repo); out = Path(out); out.mkdir(parents=True, exist_ok=True); presets = Presets()
-    one = lambda id: (id, solids(load(id, cap)))
+    one = lambda id: (id.replace(":", " "), solids(load(id.split(":")[0], cap)))
     if ids[0] == "--plate": print(ids[1], write(out / f"{ids[1]}.3mf", ids[1], [one(i) for i in ids[2:]], presets))
     else:
-        for id in ids: print(id, write(out / f"{id}.3mf", id, [one(id)], presets), flush=True)
+        for id in ids: print(id, write(out / f"{id.replace(':', '-')}.3mf", id, [one(id)], presets), flush=True)

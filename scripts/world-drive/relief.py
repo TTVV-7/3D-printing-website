@@ -1,7 +1,6 @@
 """Turn a photographed 3D model (capture.mjs) into a carved, up-to-4-colour magnet for a 0.2 mm nozzle.
 
 plan(id)  -> the piece as maps on a 0.1 mm grid: height, colour index, outline
-solids(p) -> watertight manifolds, one per filament, that share faces and never overlap
 """
 import json, math, sys
 from pathlib import Path

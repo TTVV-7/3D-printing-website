@@ -12,7 +12,7 @@ Turns World Drive's own 3D models and planet maps into small fridge magnets and 
 | `capture.mjs`, `capture-page.js` | Runs World Drive's code in a browser and saves each model's depth and flat colours from one side |
 | `relief.py` | Depth and colours to a height map, filaments, border and magnet pocket; also draws the pictures |
 | `worlds.py` | The planets, Mars's volcanoes and canyons, and the coasters, from World Drive's NASA maps |
-| `print_files.py` | A 3MF project per piece (or `--plate`), with the U1's 0.2 mm printer and 0.10 mm layer settings filled in |
+| `print_files.py` | A 3MF project per piece (or `--plate`), with the U1's 0.2 mm printer and 0.10 mm layer settings filled in and tops ironed (`<id>:plain` leaves one un-ironed) |
 | `check.py` | Builds every print file's solids and checks them; its output feeds `catalog.py` |
 | `catalog.py`, `scene.py` | The website's `src/magnets/catalog.json`, `public/magnets/*.webp`, and the page's top picture |
 
