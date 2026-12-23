@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import { AREAS, areaKeys, areaPath, faqFor, spotFor } from "./src/area/areas.js";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
@@ -106,6 +107,32 @@ const breadcrumbs = (name, path) => ({
   ],
 });
 
+// A pickup-area page: the service there, its questions, and where it sits.
+function areaData(key) {
+  const a = AREAS[key];
+  const spot = spotFor(key);
+  const page = `${url}${areaPath(key)}`;
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "Service",
+      name: a.h1,
+      serviceType: "3D printing",
+      description: a.description,
+      url: page,
+      provider: { "@id": `${url}/#business` },
+      areaServed: { "@type": "Place", name: `${spot.name}, BC` },
+      availableChannel: { "@type": "ServiceChannel", serviceUrl: `${url}/#quote` },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faqFor(key).map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    },
+    breadcrumbs(a.h1, areaPath(key)),
+  ];
+}
+
 // Search-engine details for each page, by its path. Model pages add their
 // own (scripts/model-pages.js).
 const pageData = {
@@ -185,6 +212,7 @@ const pageData = {
     },
     breadcrumbs("Gridfinity", "/gridfinity/"),
   ],
+  ...Object.fromEntries(areaKeys.map((k) => [`${areaPath(k)}index.html`, areaData(k)])),
   "/design/index.html": [
     {
       "@context": "https://schema.org",
@@ -247,6 +275,8 @@ function llmsTxt() {
     `${site.name} is a small custom 3D printing service based in ${site.city}, ${site.region}, Canada. ` +
       `It serves Vancouver and Metro Vancouver with free local pickup in ${site.pickupSpots.map((p) => (p.area ? `${p.name} (${p.area})` : p.name)).join(", ").replace(/, ([^,]*)$/, " and $1")}, and ships anywhere in Canada.`,
     "",
+    ...areaKeys.map((k) => `- [${AREAS[k].h1}](${url}${areaPath(k)}): ${AREAS[k].description}`),
+    "",
     "## Services and prices (CAD, before tax)",
     "",
     services,
@@ -273,13 +303,26 @@ function llmsTxt() {
 // Fills %SITE_*% placeholders in index.html and emits robots.txt + sitemap.xml
 // with the right absolute URLs for whichever domain the build targets.
 
+// %AREA_*% in a pickup-area page's HTML (3d-printing/<key>/index.html).
+const attr = (v) => v.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+function fillArea(html, path) {
+  const key = /^\/3d-printing\/([\w-]+)\/index\.html$/.exec(path)?.[1];
+  if (!key || !AREAS[key]) return html;
+  const a = AREAS[key];
+  return html
+    .replaceAll("%AREA_TITLE%", attr(a.title))
+    .replaceAll("%AREA_DESCRIPTION%", attr(a.description))
+    .replaceAll("%AREA_H1%", attr(a.h1))
+    .replaceAll("%AREA_NAME%", attr(spotFor(key).name));
+}
+
 function seo() {
   return {
     name: "site-seo",
     // "pre" so placeholders are filled before Vite parses the URLs in <link> tags.
     transformIndexHtml: {
       order: "pre",
-      handler: (html, ctx) => html
+      handler: (html, ctx) => fillArea(html, ctx.path)
         .replaceAll("%SITE_URL%", url)
         .replaceAll("%SITE_TITLE%", `${site.name} | ${site.tagline}`)
         .replaceAll("%SITE_DESCRIPTION%", site.description)
@@ -308,6 +351,7 @@ function seo() {
           `  <url><loc>${url}/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>\n` +
           `  <url><loc>${url}/stickers/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
           `  <url><loc>${url}/gridfinity/</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>\n` +
+          areaKeys.map((k) => `  <url><loc>${url}${areaPath(k)}</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>\n`).join("") +
           `  <url><loc>${url}/design/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
           `  <url><loc>${url}/gallery/</loc><lastmod>${lastmod}</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>\n` +
           // /bike/ is parked (still served, not listed).
@@ -351,6 +395,7 @@ export default defineConfig({
         design: fileURLToPath(new URL("./design/index.html", import.meta.url)),
         gallery: fileURLToPath(new URL("./gallery/index.html", import.meta.url)),
         gridfinity: fileURLToPath(new URL("./gridfinity/index.html", import.meta.url)),
+        ...Object.fromEntries(areaKeys.map((k) => [`area-${k}`, fileURLToPath(new URL(`./3d-printing/${k}/index.html`, import.meta.url))])),
       },
     },
   },
