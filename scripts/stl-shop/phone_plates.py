@@ -70,7 +70,7 @@ def plates():
     joint = [(f"trellis-joint-{n}", [(1, biggest(tre ^ box(60, 30, 20).translate([-40, y, 0]), 100))]) for n, y in (("a", 146), ("b", 4))]
     face = lambda id: (id, [(SLOT[c], m) for c, m in B[id][2]["face-multicolour"]])
     return [
-        ("1 Fit test - print first", one("orca-can-cover", "clip-54.0mm", "clip-54.6mm", "clip-55.2mm") + [("coin-gauge", [(1, coin_gauge())])] + joint + one("graded-card-stand", "stand-psa-7mm")),
+        ("1 Fit test - print first", one("orca-can-cover", "clip-54.0mm", "clip-54.6mm", "clip-55.2mm") + [("coin-gauge", [(1, coin_gauge())])] + joint + [("psa-slot", [(1, B["graded-card-stand"][0]["stand-psa-7mm"] ^ box(200, 200, 14))])]),
         ("2 Card stands", every("graded-card-stand")),
         ("3 Orca and raccoon faces", [face("orca-can-cover"), face("raccoon-can-cover")]),
         ("4 Coin sorter top trays", every("canadian-coin-sorter")[:3]),

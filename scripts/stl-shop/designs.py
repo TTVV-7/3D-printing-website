@@ -311,16 +311,16 @@ def bobbins():
 
 
 # --- tiling -------------------------------------------------------------------
-@design("tile-mitre-corner-jig", bridges=100, view=dict(az=-128, el=30))
+@design("tile-mitre-corner-jig", view=dict(az=-128, el=30))
 def tile_jig():
     A, T, L = 55, 7, 90
     ell_ = rect(A, T).translate([A / 2, -T / 2]) + rect(T, A).translate([-T / 2, A / 2]) + rect(T, T).translate([-T / 2, -T / 2])
     ell_ = grow(grow(ell_, -1.2), 1.2)
     cradle = ext(ell_, L)
     cradle -= cyl(4.5, L * 3, -L)                       # glue relief along the corner
+    vee = Manifold.extrude(poly([(-3, -4), (1, -4), (1, 4)]), 40).rotate([90, 0, 0]).translate([0, 20, 0])   # sloped top, so no overhang
     for z in (L * .27, L * .73):                        # rubber band notches on both arm ends
-        cradle -= box(8, 40, 7).translate([A, 0, z - 3.5]) ^ box(6, 40, 7).translate([A, 0, z - 3.5])
-        cradle -= box(40, 6, 7).translate([0, A, z - 3.5])
+        cradle -= vee.translate([A, 0, z]) + vee.rotate([0, 0, 90]).translate([0, A, z])
     inner = grow(poly([(0, 0), (44, 0), (0, 44)]), -1.5)
     inner = grow(inner, 1.5) - circle(5) - rect(12, 12, 3).rotate(45).translate([14.5, 14.5])
     parts = {"outside-cradle": cradle, "inside-square": ext(inner, 60)}
