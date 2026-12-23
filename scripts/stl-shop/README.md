@@ -9,6 +9,7 @@ Practical models sold as files on Cults3D. All original, modelled in Python with
 - `organizers.py`: screw labels, screw gauge card, stacking parts drawers.
 - `magnets.py <out> [id ...]`: small fridge magnets drawn as height maps, one colour or one colour change at 3 mm, with a pocket for a 10 x 2 mm disc magnet. `magnets2.py` and `magnets3.py` hold more of them.
 - `quads.py`, `quads2.py [id ...]`: four-colour pieces for the Snapmaker U1 (markers, birds, fruit, butterflies, house plants, bookmarks). Run them to check that every piece is whole and has room for its magnet.
+- `relief.py [id ...]`: the same four-colour drawings sculpted (all but the bookmarks): lying flat, up to 9 mm of relief, colours anywhere, ironing on. This is what goes in the U1 files. `render3d.py <out.png> <columns> <az,el> id ...` makes pictures of them.
 - `drafts.json`: title (with the colours), and text for each private draft. File names match `phone_plates.py`.
 - `phone_plates.py <out>`: one project file per design for the printer that suits it (P1S with a 0.2 nozzle, or a Snapmaker U1), to upload as private models and start from the phone app.
 - Pictures: `python ../shop-models/render.py <out> <out>/pics 24 1200 [id ...]`. `<id>` is the listing picture, `<id>--files` shows every file in the download.

@@ -157,8 +157,12 @@ butterfly("red-admiral", FORE, HIND, 1, 1, 5, True, False, ((6.6, 1.3, 2),))
 
 # --- house plants in pots --------------------------------------------------------------------
 
+POTS = {}
+
+
 def potted(id):
     def deco(fn):
+        POTS[id] = fn
         @quad("houseplant-" + id, "garden", 60, 70, 3.2, .8)
         def draw(q):
             """Draws the plant twice: once to find its outline, then for real."""

@@ -67,8 +67,11 @@ def marker(q, name):
     q.paint(np.maximum(card + 2.2, Y - 28), 1); q.text(name, size, 0, 23.0 - (.15 * size if any(c in "gjpqy" for c in name) else 0), 0, .3); return 45.5
 
 
+HERBS = {}
+
+
 def herb(name, w=48, h=128):
-    def deco(fn): return quad("marker-" + name.lower().replace(" ", "-"), "garden", w, h, 2.8, .6)(lambda q: fn(q, marker(q, name)))
+    def deco(fn): HERBS[name] = fn; return quad("marker-" + name.lower().replace(" ", "-"), "garden", w, h, 2.8, .6)(lambda q: fn(q, marker(q, name)))
     return deco
 
 
@@ -196,14 +199,15 @@ def bird(q, crest=0, tail=1., belly=0, back=3, wing=1, head=1, bib=None, cheek=N
     q.mag = (-1, -1)
 
 
-for id, set_, kw in (("bird-chickadee", "birds", dict(belly=0, breast=0, back=3, wing=3, head=1, cheek=0, bib=1, bars=1, beak_l=2.2)),
+BIRDS = (("bird-chickadee", "birds", dict(belly=0, breast=0, back=3, wing=3, head=1, cheek=0, bib=1, bars=1, beak_l=2.2)),
                      ("bird-robin", "birds", dict(belly=0, breast=2, back=3, wing=3, head=1, beak=2, bib=2)),
                      ("bird-varied-thrush", "birds", dict(belly=0, breast=2, back=3, wing=1, head=1, brow=2, collar=1, bib=2, bars=2, beak_l=3.4)),
-                     ("bird-junco", "birds", dict(belly=0, breast=0, back=2, wing=2, head=1, bib=1, beak=0, beak_l=2.4, tail_k=1)),
+                     ("bird-junco", "birds", dict(belly=0, breast=0, back=2, wing=2, head=1, bib=1, beak=2, beak_l=2.4, tail_k=1)),
                      ("bird-stellers-jay", "jays", dict(crest=1.1, belly=2, breast=2, back=2, wing=2, head=1, bib=1, beak_l=4.4, tail=1.25)),
-                     ("bird-goldfinch", "jays", dict(belly=0, breast=3, back=3, wing=1, head=3, bib=3, bars=2, beak=0, beak_l=2.4, tail=.7, tail_k=1, brow=1)),
-                     ("bird-nuthatch", "birds", dict(belly=2, breast=2, back=3, wing=3, head=1, cheek=0, brow=0, bib=0, beak_l=4.4, tail=.45)),
-                     ("bird-bluebird", "jays", dict(belly=0, breast=3, back=2, wing=2, head=2, bib=2, beak_l=3.0))):
+                     ("bird-goldfinch", "jays", dict(belly=0, breast=3, back=3, wing=1, head=3, bib=3, bars=2, beak=1, beak_l=2.4, tail=.7, tail_k=1, brow=1)),
+                     ("bird-nuthatch", "birds", dict(belly=2, breast=2, back=3, wing=3, head=1, cheek=0, brow=0, bib=0, beak_l=4.4, tail=.7)),
+                     ("bird-bluebird", "jays", dict(belly=0, breast=3, back=2, wing=2, head=2, bib=2, beak_l=3.0)))
+for id, set_, kw in BIRDS:
     quad(id, set_, 66, 66, 3.2, .8)(lambda q, kw=kw: bird(q, **kw))
 
 

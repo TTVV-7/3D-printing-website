@@ -7,6 +7,7 @@ OrcaSlicer repositories into .profiles/.
 import json, os, re, subprocess, sys, urllib.parse, zipfile
 from magnets3 import *
 from quads2 import QUADS, PAL4
+from relief import RELIEF
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COL = ["#F5F5F2", "#1E1E1E"]                                # filament 1 light, 2 dark
@@ -46,13 +47,14 @@ def settings(P, plates, COL):
     part = {k: {a: b for a, b in L.flat(k, P[k]).items() if a not in drop} for k in ("machine", "process", "filament")}
     fid, n = part["filament"].pop("filament_id", ""), len(COL)
     fil = {k: v * n if isinstance(v, list) else v for k, v in part["filament"].items()}
-    return part["machine"] | part["process"] | fil | {
+    iron = {"ironing_type": "top"} if n > 2 else {}          # smooth top surfaces on the four-colour pieces
+    return part["machine"] | part["process"] | fil | iron | {
         "from": "project", "name": "project_settings", "version": "02.00.00.00",
         "printer_settings_id": P["machine"], "print_settings_id": P["process"], "filament_settings_id": [P["filament"]] * n,
         "filament_ids": [fid] * n, "filament_colour": COL, "inherits_group": [""] * (n + 2),
         "filament_self_index": [str(i + 1) for i in range(n) for _ in part["filament"].get("filament_extruder_variant", [0])],   # Bambu Studio drops every setting without it
         **({"enable_prime_tower": "0", "different_settings_to_system": ["enable_prime_tower"] + [""] * (n + 1)} if n < 3 else         # one swap by layer needs no tower
-           {"enable_prime_tower": "1", "wipe_tower_x": ["100"] * plates, "wipe_tower_y": ["222"] * plates, "different_settings_to_system": [""] * (n + 2)}),
+           {"enable_prime_tower": "1", "wipe_tower_x": ["100"] * plates, "wipe_tower_y": ["222"] * plates, "different_settings_to_system": ["ironing_type"] + [""] * (n + 1)}),
         "flush_volumes_matrix": ["0" if i == j else "280" for i in range(n) for j in range(n)], "flush_volumes_vector": ["140"] * (2 * n),
         "curr_bed_type": "Textured PEI Plate"}
 
@@ -76,7 +78,7 @@ def plan(id):
         ids, col = MAGNET_FILES[id]; t = [(i, [(k + 1, m) for k, (_, m) in enumerate(MAGNETS[i]["build"]()[0])]) for i in ids]
         return "bambu-p1s-0.2", col, [("All of them", t)] + [(title(i), [o]) for i, o in zip(ids, t)]
     if id in SETS4:
-        ids, pal, n = SETS4[id]; t = [(i, QUADS[i]["build"]()) for i in ids]
+        ids, pal, n = SETS4[id]; t = [(i, (RELIEF.get(i) or QUADS[i])["build"]()) for i in ids]          # sculpted, except the bookmarks
         return "snapmaker-u1", PAL4[pal], [("Set" if len(t) <= n else f"Set {k // n + 1}", t[k:k + n]) for k in range(0, len(t), n)] + [(title(i), [o]) for i, o in zip(ids, t)]
     if id == "screw-gauge-card":
         card = DESIGNS[id]["build"]()[2][id]; return "bambu-p1s-0.2", COL, [("Gauge card", [("gauge-card", [(1, card[0][1]), (2, card[1][1])])])]
