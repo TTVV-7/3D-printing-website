@@ -505,3 +505,10 @@ export const gridfinity = {
   ],
   magnetsFitted: 0.25, // $ per magnet, glued in
 };
+
+// The World Drive magnets at /magnets/ (CAD each, before tax). Dec 2026:
+// proposals, awaiting Tom's OK. Tiers count every piece in the order.
+export const magnets = {
+  magnet: [{ from: 1, price: 9 }, { from: 3, price: 8 }, { from: 10, price: 7 }],
+  coaster: [{ from: 1, price: 14 }, { from: 4, price: 12 }],
+};

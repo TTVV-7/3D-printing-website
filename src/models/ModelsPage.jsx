@@ -322,6 +322,14 @@ export function ModelsPage() {
 
       <section className="bg-paper py-12 sm:py-16">
         <div className="container-page">
+          <a href="/magnets/" className="mb-10 grid items-center gap-5 overflow-hidden rounded-2xl bg-white shadow-sm transition hover:shadow-md sm:grid-cols-[1fr_1.1fr]">
+            <span className="px-5 pt-5 sm:py-6 sm:pl-7 sm:pr-0">
+              <span className="block font-display text-xl font-bold sm:text-2xl">World Drive fridge magnets</span>
+              <span className="mt-2 block text-ink/70">Cars, diggers, rovers, planets and landmarks, about 5 to 7 cm each. Pick as many as you like.</span>
+              <span className="mt-3 block font-semibold text-flame-600">See all the magnets</span>
+            </span>
+            <img src="/magnets/door.jpg" width="1600" height="1050" loading="lazy" alt="" className="h-44 w-full object-cover sm:h-52" />
+          </a>
           {collections.length > 1 && (
             // One row that scrolls sideways on phones (eleven collections would
             // otherwise wrap onto six rows); wraps from sm up.

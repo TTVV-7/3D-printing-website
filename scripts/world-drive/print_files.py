@@ -1,0 +1,154 @@
+"""Print files for the Snapmaker U1 with its 0.2 mm nozzle.
+
+python3 print_files.py <World Drive checkout> <captures> <out> <id ...>        one 3MF per piece
+python3 print_files.py ... --plate <name> <id ...>                              all of them on one plate (4 filaments at most between them)
+
+The 3MF is an OrcaSlicer / Snapmaker Orca project: printer, 0.10 mm layers and filament colours are already set.
+"""
+import json, math, subprocess, sys, urllib.parse, zipfile
+from pathlib import Path
+import numpy as np
+from manifold3d import CrossSection, Manifold
+from scipy import ndimage as nd
+from skimage.measure import find_contours
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE)); sys.path.insert(1, str(HERE / "../shop-models"))
+import relief, worlds
+from relief import COLOURS, EDGE_H, MAG_H, MAG_R, P
+from lib import heightfield
+
+BED = 270
+
+
+def outline(f, eps=.025):
+    """Where a map is above zero, as polygons in mm (y up)."""
+    f = np.pad(f, 1, constant_values=-1); h = f.shape[0]
+    loops = [np.c_[(c[:, 1] - 1) * P, (h - 2 - c[:, 0]) * P] for c in find_contours(f, 0) if len(c) > 5]
+    return CrossSection.even_odd(loops).simplify(eps) if loops else CrossSection()
+
+
+def signed(m):
+    return nd.gaussian_filter(nd.distance_transform_edt(m) - nd.distance_transform_edt(~m), 1.2)
+
+
+def surface(H, inside):
+    """A height map of one region, carried on past its edge so the edge itself is cut clean."""
+    near = nd.distance_transform_edt(~inside, return_distances=False, return_indices=True)
+    H = H[tuple(near)]; ny, nx = H.shape
+    ys, xs = np.arange(0, ny - 1, 2.), np.arange(0, nx - 1, 2.)
+    Z = nd.map_coordinates(nd.gaussian_filter(H, .6), np.meshgrid(ys, xs, indexing="ij"), order=1)[::-1]
+    w, d = xs[-1] * P, ys[-1] * P
+    return heightfield(Z, w, d).translate([w / 2, d / 2 + (ny - 1 - ys[-1]) * P, 0])
+
+
+def solids(p):
+    """[(filament, solid)]: each colour from 2 mm up, the base and border under and round them. They share faces and never overlap."""
+    H, m, out, names = p["H"], p["model"], p["out"], p["names"]
+    whole, face = outline(signed(out)), outline(signed(m)); face ^= whole
+    pins = sum((CrossSection.circle(MAG_R, 72).translate([x, (m.shape[0] - 1) * P - y]) for x, y in p["pockets"]), CrossSection())
+    hole = Manifold.extrude(pins, MAG_H + 1).translate([0, 0, -1]) if p["pockets"] else Manifold()
+    top = surface(H, m); tall = Manifold.extrude(face, 20).translate([0, 0, EDGE_H]) ^ top
+    votes = np.stack([nd.gaussian_filter((p["idx"] == i).astype(float) * 1, .7) for i in range(len(names))])
+    near = nd.distance_transform_edt(~m, return_distances=False, return_indices=True); votes = votes[:, near[0], near[1]]
+    parts, left = {}, face
+    for i, n in enumerate(names):
+        if n == p["base"] or not (p["idx"] == i).any(): continue
+        others = np.delete(votes, i, 0).max(0) if len(names) > 1 else np.full(m.shape, -1.)
+        mine = outline(votes[i] - others) ^ left if len(names) > 1 else left
+        left -= mine
+        parts[n] = (Manifold.extrude(mine, 20).translate([0, 0, EDGE_H]) ^ tall) - hole
+    edge = out & ~m
+    base = Manifold.extrude(whole, EDGE_H) + (Manifold.extrude(whole - face, 20) ^ surface(H, edge)) + (Manifold.extrude(left, 20) ^ top)
+    res = [(p["base"], base - hole)] + [(n, s) for n, s in parts.items() if s.volume() > .05]
+    assert len(res) <= 4, (p["id"], "needs more than four filaments")
+    x, y = whole.bounds()[0], whole.bounds()[1]
+    return [(n, s.simplify(.012).translate([-x, -y, 0])) for n, s in res]
+
+
+class Presets:
+    """The printer maker's own settings, from OrcaSlicer's repository, kept in .profiles/."""
+    BASE = "https://raw.githubusercontent.com/OrcaSlicer/OrcaSlicer/main/resources/profiles/"
+    MACHINE, PROCESS, FILAMENT = "Snapmaker U1 (0.2 nozzle)", "0.10 Standard @Snapmaker U1 (0.2 nozzle)", "Snapmaker PLA Matte @U1 0.2 nozzle"
+
+    def __init__(s):
+        idx = s.get("Snapmaker.json")
+        s.path = {(k.split("_")[0], e["name"]): e["sub_path"] for k in ("machine_list", "process_list", "filament_list") for e in idx[k]}
+
+    def get(s, sub):
+        f = HERE / ".profiles" / sub
+        if not f.exists():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["curl", "-sSf", "-m", "60", "-o", str(f), s.BASE + urllib.parse.quote(sub)], check=True)
+        return json.loads(f.read_text())
+
+    def flat(s, kind, name):
+        d, out = s.get("Snapmaker/" + s.path[(kind, name)]), {}
+        for p in [d.get("inherits")] + d.get("include", []): out |= s.flat(kind, p) if p else {}
+        return out | {k: v for k, v in d.items() if k not in ("inherits", "include")}
+
+    def settings(s, colours):
+        drop = ("name", "type", "from", "instantiation", "setting_id", "compatible_printers", "compatible_prints", "description", "renamed_from")
+        part = {k: {a: b for a, b in s.flat(k, n).items() if a not in drop} for k, n in (("machine", s.MACHINE), ("process", s.PROCESS), ("filament", s.FILAMENT))}
+        fid, n = part["filament"].pop("filament_id", ""), len(colours)
+        return part["machine"] | part["process"] | {k: v * n if isinstance(v, list) else v for k, v in part["filament"].items()} | {
+            "from": "project", "name": "project_settings", "version": "02.00.00.00", "printer_settings_id": s.MACHINE, "print_settings_id": s.PROCESS,
+            "filament_settings_id": [s.FILAMENT] * n, "filament_ids": [fid] * n, "filament_colour": [COLOURS[c] for c in colours], "inherits_group": [""] * (n + 2),
+            "filament_self_index": [str(i + 1) for i in range(n) for _ in part["filament"].get("filament_extruder_variant", [0])],
+            "different_settings_to_system": [""] * (n + 2), "curr_bed_type": "Textured PEI Plate"}
+
+
+def shelves(sizes, wide=BED - 50, gap=4):
+    """Rows of pieces, tallest first; the rest of the bed is for the wipe tower."""
+    at, x, y, row = {}, 0, 0, 0
+    for i in sorted(range(len(sizes)), key=lambda i: -sizes[i][1]):
+        w, d = sizes[i]
+        if x and x + w > wide: x, y, row = 0, y + row + gap, 0
+        at[i] = (x, y); x += w + gap; row = max(row, d)
+    W, D = max(at[i][0] + sizes[i][0] for i in at), y + row
+    assert D < BED - 12, "does not fit on one plate"
+    return [(at[i][0] + (BED - 30 - W) / 2, at[i][1] + (BED - D) / 2) for i in range(len(sizes))]
+
+
+def write(path, title, pieces, presets):
+    """pieces: [(name, [(filament, solid)])]."""
+    colours = list(dict.fromkeys(c for _, ps in pieces for c, _ in ps))
+    assert len(colours) <= 4, (title, colours)
+    size = [tuple(max(s.bounding_box()[3 + k] for _, s in ps) for k in (0, 1)) for _, ps in pieces]
+    res, items, objs, inst, n = [], [], [], [], 0
+    for (name, ps), (x, y) in zip(pieces, shelves(size)):
+        comps = parts = ""
+        for c, s in ps:
+            n += 1; k = s.to_mesh(); V, F = np.asarray(k.vert_properties)[:, :3], np.asarray(k.tri_verts)
+            res.append(f'<object id="{n}" type="model"><mesh><vertices>' + "".join('<vertex x="%.3f" y="%.3f" z="%.3f"/>' % tuple(v) for v in V.tolist())
+                       + "</vertices><triangles>" + "".join('<triangle v1="%d" v2="%d" v3="%d"/>' % tuple(t) for t in F.tolist()) + "</triangles></mesh></object>")
+            comps += f'<component objectid="{n}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>'
+            parts += f'<part id="{n}" subtype="normal_part"><metadata key="name" value="{c}"/><metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/><metadata key="extruder" value="{colours.index(c) + 1}"/></part>'
+        n += 1
+        res.append(f'<object id="{n}" type="model"><components>{comps}</components></object>')
+        items.append(f'<item objectid="{n}" transform="1 0 0 0 1 0 0 0 1 {x + .5:.3f} {y + 1:.3f} 0" printable="1"/>')
+        objs.append(f'<object id="{n}"><metadata key="name" value="{name}"/><metadata key="extruder" value="{colours.index(ps[0][0]) + 1}"/>{parts}</object>')
+        inst.append(f'<model_instance><metadata key="object_id" value="{n}"/><metadata key="instance_id" value="0"/><metadata key="identify_id" value="{1000 + n}"/></model_instance>')
+    head = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>')
+        z.writestr("_rels/.rels", head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
+        z.writestr("3D/3dmodel.model", head + '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">'
+                   f'<metadata name="Application">BambuStudio-02.00.00.00</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><metadata name="Title">{title}</metadata>'
+                   f'<resources>{"".join(res)}</resources><build>{"".join(items)}</build></model>')
+        z.writestr("Metadata/model_settings.config", head + "<config>" + "".join(objs) + f'<plate><metadata key="plater_id" value="1"/><metadata key="plater_name" value="{title}"/><metadata key="locked" value="false"/>{"".join(inst)}</plate></config>')
+        z.writestr("Metadata/project_settings.config", json.dumps(presets.settings(colours), indent=1))
+    return colours
+
+
+def load(id, cap):
+    items = {i["id"]: i for i in json.loads((HERE / "items.json").read_text())}
+    return relief.plan(items[id], cap) if id in items else worlds.plan(id)
+
+
+if __name__ == "__main__":
+    repo, cap, out, *ids = sys.argv[1:]; worlds.start(repo); out = Path(out); out.mkdir(parents=True, exist_ok=True); presets = Presets()
+    one = lambda id: (id, solids(load(id, cap)))
+    if ids[0] == "--plate": print(ids[1], write(out / f"{ids[1]}.3mf", ids[1], [one(i) for i in ids[2:]], presets))
+    else:
+        for id in ids: print(id, write(out / f"{id}.3mf", id, [one(id)], presets), flush=True)

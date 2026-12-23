@@ -2,7 +2,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
-import { site, reviews, pricing, stickers, gridfinity } from "./site.config.js";
+import { site, reviews, pricing, stickers, gridfinity, magnets } from "./site.config.js";
+import magnetCatalog from "./src/magnets/catalog.json" with { type: "json" };
 import { FAQ as gridfinityFaq } from "./src/gridfinity/faq.js";
 import { models } from "./src/models/catalog.js";
 
@@ -185,6 +186,26 @@ const pageData = {
     },
     breadcrumbs("Gridfinity", "/gridfinity/"),
   ],
+  "/magnets/index.html": [
+    {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: "World Drive fridge magnets",
+      description: `Small 3D-printed fridge magnets in up to four solid colours, ${magnetCatalog.pieces.length} designs to pick from: ${magnetCatalog.collections.join(", ")}.`,
+      image: [`${url}/magnets/door.jpg`],
+      brand: { "@type": "Brand", name: site.name },
+      offers: {
+        "@type": "AggregateOffer",
+        priceCurrency: "CAD",
+        lowPrice: magnets.magnet.at(-1).price,
+        highPrice: magnets.coaster[0].price,
+        offerCount: magnetCatalog.pieces.length,
+        availability: "https://schema.org/MadeToOrder",
+        seller: { "@id": `${url}/#business` },
+      },
+    },
+    breadcrumbs("Magnets", "/magnets/"),
+  ],
   "/design/index.html": [
     {
       "@context": "https://schema.org",
@@ -262,6 +283,7 @@ function llmsTxt() {
     `- [Home](${url}/): services, pricing, recent work, materials and the quote form`,
     `- [Custom stickers](${url}/stickers/)`,
     `- [Gridfinity](${url}/gridfinity/): 3D-printed Gridfinity baseplates and spacers made to fit a drawer (enter its size for the grid and price; $${gridfinity.perCell.toFixed(2)} a baseplate cell, $${gridfinity.spacer.toFixed(2)} a spacer), bins in standard sizes from $${gridfinity.bins[0].prices[0]}, up to four colours and a label, icon, pattern or logo inlaid inside or under each bin at no extra cost, and custom bins quoted on request`,
+    `- [World Drive magnets](${url}/magnets/): ${magnetCatalog.pieces.length} small fridge magnets and coasters to pick from (${magnetCatalog.collections.join(", ")}), in up to four colours, from $${magnets.magnet.at(-1).price} each; anything else on request`,
     `- [3D models shop](${url}/models/): ready-made designs printed to order in any colours, with prices${collections.length ? ` (${collections.join(", ")})` : ""}`,
     `- [Designer](${url}/design/): free parametric CAD in the browser, no account needed. Every step stays in an editable history, so changing one size rebuilds the part. Sketch with constraints and driving dimensions, extrude, fillet and chamfer edges, add names in 48 typefaces, threads, dowels, inserts, magnet pockets, Gridfinity bins and screw-top jars, in up to four colours (by part, painted face or layer height); import STL, 3MF or STEP files, download STL or 3MF, share designs in a public [gallery](${url}/gallery/), or send one for a print quote. A lightweight free alternative to apps like Shapr3D for simple printable parts (no lofts, sweeps or STEP export, and fillets only on straight edges and round rims).`,
     ...(site.designerUrl ? [`- [Classic designer](${site.designerUrl}): light-up signs, NFC fobs and phone cases`] : []),
@@ -308,6 +330,7 @@ function seo() {
           `  <url><loc>${url}/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>\n` +
           `  <url><loc>${url}/stickers/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
           `  <url><loc>${url}/gridfinity/</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>\n` +
+          `  <url><loc>${url}/magnets/</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>\n` +
           `  <url><loc>${url}/design/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
           `  <url><loc>${url}/gallery/</loc><lastmod>${lastmod}</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>\n` +
           // /bike/ is parked (still served, not listed).
@@ -351,6 +374,7 @@ export default defineConfig({
         design: fileURLToPath(new URL("./design/index.html", import.meta.url)),
         gallery: fileURLToPath(new URL("./gallery/index.html", import.meta.url)),
         gridfinity: fileURLToPath(new URL("./gridfinity/index.html", import.meta.url)),
+        magnets: fileURLToPath(new URL("./magnets/index.html", import.meta.url)),
       },
     },
   },
