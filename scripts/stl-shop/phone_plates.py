@@ -1,11 +1,12 @@
-"""python phone_plates.py <out>: one project file per design, for the printer that suits it.
+"""python phone_plates.py <out> [design ...]: one project file per design, for the printer that suits it.
 
 Uploaded as PRIVATE models (MakerWorld for the Bambu), they can be started from the phone app.
 Slicer settings are the makers' own presets, downloaded from the public Bambu Studio and
 OrcaSlicer repositories into .profiles/.
 """
 import json, os, re, subprocess, sys, urllib.parse, zipfile
-from magnets import *
+from magnets3 import *
+from quads2 import QUADS, PAL4
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COL = ["#F5F5F2", "#1E1E1E"]                                # filament 1 light, 2 dark
@@ -40,7 +41,7 @@ PRINTERS = {
 }
 
 
-def settings(P, plates):
+def settings(P, plates, COL):
     L, drop = Presets(*P["repo"]), ("name", "type", "from", "instantiation", "setting_id", "compatible_printers", "compatible_prints", "description", "renamed_from")
     part = {k: {a: b for a, b in L.flat(k, P[k]).items() if a not in drop} for k in ("machine", "process", "filament")}
     fid, n = part["filament"].pop("filament_id", ""), len(COL)
@@ -50,31 +51,44 @@ def settings(P, plates):
         "printer_settings_id": P["machine"], "print_settings_id": P["process"], "filament_settings_id": [P["filament"]] * n,
         "filament_ids": [fid] * n, "filament_colour": COL, "inherits_group": [""] * (n + 2),
         "filament_self_index": [str(i + 1) for i in range(n) for _ in part["filament"].get("filament_extruder_variant", [0])],   # Bambu Studio drops every setting without it
-        "enable_prime_tower": "0", "different_settings_to_system": ["enable_prime_tower"] + [""] * (n + 1),    # one swap by layer needs no tower
+        **({"enable_prime_tower": "0", "different_settings_to_system": ["enable_prime_tower"] + [""] * (n + 1)} if n < 3 else         # one swap by layer needs no tower
+           {"enable_prime_tower": "1", "wipe_tower_x": ["100"] * plates, "wipe_tower_y": ["222"] * plates, "different_settings_to_system": [""] * (n + 2)}),
         "flush_volumes_matrix": ["0" if i == j else "280" for i in range(n) for j in range(n)], "flush_volumes_vector": ["140"] * (2 * n),
         "curr_bed_type": "Textured PEI Plate"}
 
 
-def library():
-    """{printer: {design: plates}}. A plate is (name, [(object, [(filament, solid), ...])])."""
-    d = DESIGNS["stacking-parts-drawers"]["build"]()[0]
-    get = lambda name, n=1: [(name, [(2, d[name])])] * n
-    card = DESIGNS["screw-gauge-card"]["build"]()[2]["screw-gauge-card"]
-    names = {"m2-m2.5": "M2 and M2.5", "m3": "M3", "m4": "M4", "m5-m6": "M5 and M6", "words": "Words"}
-    mags = {}
-    for fam, ids in FAMILIES.items():                        # all four on plate 1, then each on its own
-        t = [(i, [(k + 1, m) for k, (_, m) in enumerate(MAGNETS[i]["build"]()[0])]) for i in ids]
-        mags[fam] = [("All four", t)] + [(i.replace("-", " ").capitalize(), [o]) for i, o in zip(ids, t)]
-    return {
-        "bambu-p1s-0.2": mags | {
-            "screw-gauge-card": [("Gauge card", [("gauge-card", [(1, card[0][1]), (2, card[1][1])])])],
-            "hardware-drawer-labels": [(names[n], [(w, [(1, a), (2, b)]) for w, (a, b) in ls]) for n, ls in label_sets().items()],
-        },
-        "snapmaker-u1": {
-            "stacking-parts-drawers": [("Case and one wide drawer", get("case-1-drawer") + get("drawer-wide") + get("divider-wide", 2)),
-                                       ("Case and two half drawers", get("case-2-drawers") + get("drawer-half", 2) + get("divider-half", 4))],
-        },
-    }
+MAGNET_FILES = {**{k: (v, COL) for k, v in FAMILIES.items()},           # design file: (magnets, suggested colours)
+    "nature-magnets": (ORDER2[:6], ["#E9DFC8", "#1E1E1E"]), "block-print-magnets-2": (ORDER2[6:12], ["#F1E9D6", "#22375A"]),
+    "kitchen-magnets": (["ramen-bowl", "pickle-jar", "popcorn", "toaster"], ["#F1E9D6", "#B4402F"]),
+    "retro-magnets": (["boombox", "record-player", "handheld-game", "typewriter", "old-tv", "arcade-cabinet", "rotary-phone", "camper-van"], ["#F1E9D6", "#1F6F73"]),
+    "kitchen-chart-magnets": (CHARTS[:6], ["#F1E9D6", "#22375A"]), "workshop-chart-magnets": (CHARTS[6:], COL), "cat-magnets": (CATS, ["#F1E9D6", "#1E1E1E"])}
+SETS4 = {"herb-markers": (["marker-" + i for i in ("basil", "mint", "rosemary", "thyme", "cilantro", "chives", "parsley", "dill", "sage", "oregano")], "garden", 5),
+         "vegetable-markers": (["marker-" + i for i in ("tomato", "peppers", "strawberry", "carrots", "lettuce", "cucumber", "beans", "sunflower")], "garden", 4),
+         "houseplant-magnets": ([i for i in QUADS if i.startswith("houseplant-")], "garden", 6), "fruit-magnets": ([i for i in QUADS if i.startswith("fruit-")], "fruit", 6),
+         "butterfly-magnets": ([i for i in QUADS if i.startswith("butterfly-")], "wings", 5), "bird-magnets": ([i for i in QUADS if i in ("bird-chickadee", "bird-robin", "bird-varied-thrush", "bird-junco", "bird-nuthatch")], "birds", 5),
+         "blue-and-gold-bird-magnets": (["bird-stellers-jay", "bird-goldfinch", "bird-bluebird"], "jays", 3), "dusk-bookmarks": (["bookmark-mountain-dusk", "bookmark-planets", "bookmark-desert"], "dusk", 3), "sea-bookmarks": (["bookmark-whale", "bookmark-tide-pool"], "sea", 2)}
+
+
+def plan(id):
+    """(printer, colours, plates) of one design file. A plate is (name, [(object, [(filament, solid), ...])])."""
+    title = lambda i: i.replace("marker-", "").replace("bird-", "").replace("bookmark-", "").replace("houseplant-", "").replace("fruit-", "").replace("butterfly-", "").replace("-chart", "").replace("-", " ").capitalize()
+    if id in MAGNET_FILES:                                   # all of them on plate 1, then each on its own
+        ids, col = MAGNET_FILES[id]; t = [(i, [(k + 1, m) for k, (_, m) in enumerate(MAGNETS[i]["build"]()[0])]) for i in ids]
+        return "bambu-p1s-0.2", col, [("All of them", t)] + [(title(i), [o]) for i, o in zip(ids, t)]
+    if id in SETS4:
+        ids, pal, n = SETS4[id]; t = [(i, QUADS[i]["build"]()) for i in ids]
+        return "snapmaker-u1", PAL4[pal], [("Set" if len(t) <= n else f"Set {k // n + 1}", t[k:k + n]) for k in range(0, len(t), n)] + [(title(i), [o]) for i, o in zip(ids, t)]
+    if id == "screw-gauge-card":
+        card = DESIGNS[id]["build"]()[2][id]; return "bambu-p1s-0.2", COL, [("Gauge card", [("gauge-card", [(1, card[0][1]), (2, card[1][1])])])]
+    if id == "hardware-drawer-labels":
+        names = {"m2-m2.5": "M2 and M2.5", "m3": "M3", "m4": "M4", "m5-m6": "M5 and M6", "words": "Words"}
+        return "bambu-p1s-0.2", COL, [(names[n], [(w, [(1, a), (2, b)]) for w, (a, b) in ls]) for n, ls in label_sets().items()]
+    d = DESIGNS["stacking-parts-drawers"]["build"]()[0]; get = lambda name, n=1: [(name, [(2, d[name])])] * n
+    return "snapmaker-u1", COL, [("Case and one wide drawer", get("case-1-drawer") + get("drawer-wide") + get("divider-wide", 2)),
+                                 ("Case and two half drawers", get("case-2-drawers") + get("drawer-half", 2) + get("divider-half", 4))]
+
+
+FILES = [*MAGNET_FILES, *SETS4, "screw-gauge-card", "hardware-drawer-labels", "stacking-parts-drawers"]
 
 
 def place(objs, bed):
@@ -111,7 +125,7 @@ def arrays(m):
     return np.asarray(k.vert_properties)[:, :3], np.asarray(k.tri_verts)
 
 
-def write(path, P, plan):
+def write(path, P, plan, col):
     title = os.path.basename(path)[:-4].replace("-", " ").capitalize()
     bed, cols = P["bed"], math.ceil(math.sqrt(len(plan)))
     res, items, objs, plate_xml, n = [], [], [], [], 0
@@ -141,12 +155,20 @@ def write(path, P, plan):
                    f'<metadata name="Application">BambuStudio-02.00.00.00</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><metadata name="Title">{title}</metadata>'
                    f'<resources>{"".join(res)}</resources><build>{"".join(items)}</build></model>')
         z.writestr("Metadata/model_settings.config", head + "<config>" + "".join(objs) + "".join(plate_xml) + "</config>")
-        z.writestr("Metadata/project_settings.config", json.dumps(settings(P, len(plan)), indent=1))
+        z.writestr("Metadata/project_settings.config", json.dumps(settings(P, len(plan), col), indent=1))
+
+
+def export(a):
+    """Write the project file, and with a third argument each plate as STL too (for a check in PrusaSlicer)."""
+    id, out, stl = a; pr, col, plates = plan(id); os.makedirs(f"{out}/{pr}", exist_ok=True); write(f"{out}/{pr}/{id}.3mf", PRINTERS[pr], plates, col)
+    for i, (_, t) in enumerate(plates if stl else [], 1):
+        at = place(t, PRINTERS[pr]["bed"]); V, F = arrays(union([m.translate([*at[k], 0]) for k, (_, ps) in enumerate(t) for _, m in ps]))
+        tri = np.zeros(len(F), np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")])); tri["v"] = V[F]
+        with open(f"{stl}/{pr[0]}-{id}-{i}.stl", "wb") as f: f.write(b"\0" * 80 + np.uint32(len(F)).tobytes() + tri.tobytes())
+    return pr, id, [(n, len(t)) for n, t in plates]
 
 
 if __name__ == "__main__":
-    for name, lib in library().items():
-        out = f"{sys.argv[1]}/{name}"; os.makedirs(out, exist_ok=True)
-        for id, plan in lib.items():
-            write(f"{out}/{id}.3mf", PRINTERS[name], plan)
-            print(name, id, [(n, len(t)) for n, t in plan])
+    from multiprocessing import Pool
+    with Pool(4) as p:
+        for r in p.imap_unordered(export, [(i, sys.argv[1], os.environ.get("STL")) for i in sys.argv[2:] or FILES], 1): print(*r, flush=True)

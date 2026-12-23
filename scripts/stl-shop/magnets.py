@@ -86,7 +86,8 @@ def groove(d, w, depth):
 def words(X, Y, s, size, x=0, y=0, font="Poppins-Bold", rot=0):
     d = np.full(X.shape, 1e3); inside = np.zeros(X.shape, bool)
     for p in text(s, size, font).rotate(rot).translate([x, y]).to_polygons():
-        q = blob(X, Y, p, False); inside ^= q < 0; d = np.minimum(d, abs(q))
+        p = np.asarray(p); near = (X > p[:, 0].min() - 2) & (X < p[:, 0].max() + 2) & (Y > p[:, 1].min() - 2) & (Y < p[:, 1].max() + 2)
+        q = blob(X[near], Y[near], p, False); inside[near] ^= q < 0; d[near] = np.minimum(d[near], abs(q))
     return np.where(inside, -d, d)
 
 
@@ -120,7 +121,7 @@ def magnet(id, w, h, colours, at=None):
             cs = max(cs.decompose(), key=lambda c: c.area())
             m = chamfer_ext(cs, 12, .35, top=False, bottom=True) ^ solid
             room = float(deep[np.unravel_index(np.hypot(X - hx, Y - hy).argmin(), X.shape)])
-            m = biggest(m - cyl(MAG_R, MAG_H + .01, -.01).translate([hx, hy, 0])).simplify(.012)
+            m = biggest(m - cyl(MAG_R, MAG_H + .01, -.01).translate([hx, hy, 0])).simplify(.02)
             if len(colours) == 1: res = [(colours[0], m)]
             else:
                 hi, lo = m.split_by_plane([0, 0, 1], SWAP)
