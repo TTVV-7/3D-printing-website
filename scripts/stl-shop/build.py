@@ -2,7 +2,7 @@
 import json, os, struct, sys, traceback
 from multiprocessing import Pool
 import numpy as np
-from designs import DESIGNS
+from organizers import DESIGNS
 from lib import union
 import importlib.util
 spec = importlib.util.spec_from_file_location("shopbuild", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../shop-models/build.py"))
@@ -60,7 +60,7 @@ def one(a):
             if max(s[:2]) > 250 or s[2] > 250: bad.append(f"{n} too big")
             if abs(bb[2]) > .02: bad.append(f"{n} off bed {bb[2]:.2f}")
             if m.is_empty() or m.volume() <= 0: bad.append(f"{n} empty")
-            if pcs > 1 and not n.startswith("colour"): bad.append(f"{n} {pcs} pieces")
+            if pcs > 1 and not D.get("pieces") and not n.startswith("colour"): bad.append(f"{n} {pcs} pieces")
             if over > D.get("bridges", 25): bad.append(f"{n} overhang {over:.0f}mm2")
             stl(f"{out}/{id}/files/{n}.stl", m)
             rep.append(dict(file=n, size=[round(x, 1) for x in s], grams=round(g, 1), hours=round(h, 1), overhang=round(over), bed=round(bed)))

@@ -67,71 +67,6 @@ def coin_sorter():
     return parts, shown
 
 
-# --- trading cards -----------------------------------------------------------
-def slot(y, z, w, depth, tilt):
-    """Slot opening at (y, z), leaning back `tilt` degrees."""
-    return rect(w, 2 * depth).rotate(-tilt).translate([y, z])
-
-
-@design("graded-card-riser", view=dict(az=-52, el=20))
-def card_riser():
-    WIDTH, D, TILT, W = 176, 34, 10, 9.4
-    pts = [(0, 0), (3 * D, 0)]
-    for i in (2, 1, 0):
-        z = 20 + 27 * i
-        pts += [((i + 1) * D, z), (i * D, z)]
-    prof = grow(grow(poly(pts), -1.5), 1.5)
-    for i in range(3):
-        prof -= slot(i * D + 15, 20 + 27 * i, W, 13, TILT)
-    hollow = grow(prof, -2.4)
-    part = ext(prof, WIDTH) - ext(hollow, WIDTH, 2.4)
-    use = part.rotate([90, 0, 90])
-    shown = [("charcoal", use)]
-    for i in range(3):
-        for k, x in enumerate((44, 132)):
-            slab = box(81, 6.3, 135, 1.5).translate([0, 0, 0])
-            face = box(63, .4, 88).translate([0, -3.3, 8])
-            lab = box(70, .4, 20).translate([0, -3.3, 108])
-            for c, m in (("white", slab), (["red", "blue", "green", "orange", "purple", "teal"][i * 2 + k], face), ("grey", lab)):
-                shown.append((c, m.rotate([-TILT, 0, 0]).translate([x, i * D + 13.2, 20 + 27 * i - 12.2])))
-    return {"riser-2-wide": part}, shown
-
-
-@design("graded-card-stand", view=dict(az=-50, el=18))
-def card_stand():
-    TILT = 12
-    parts, shown = {}, []
-    for n, (name, w) in enumerate((("toploader-3mm", 3.2), ("psa-7mm", 7.0), ("cgc-8mm", 8.3), ("bgs-sgc-9mm", 9.4))):
-        prof = grow(grow(poly([(0, 0), (64, 0), (64, 7), (42, 25), (16, 25), (0, 9)]), -3), 3)
-        prof -= slot(27, 25, w, 16, TILT)
-        prof -= grow(poly([(43, 6), (54, 6), (43, 15)]), -.5)
-        parts[f"stand-{name}"] = ext(prof, 58)
-        if n == 1:
-            shown.append(("black", upright(prof, 58)))
-            for c, m in (("white", box(81, 6.3, 135, 1.5)), ("orange", box(63, .4, 88).translate([0, -3.3, 8])), ("grey", box(70, .4, 20).translate([0, -3.3, 108]))):
-                shown.append((c, m.rotate([-TILT, 0, 0]).translate([29, 24, 10])))
-    return parts, shown
-
-
-@design("toploader-dispenser", view=dict(az=-60, el=26))
-def dispenser():
-    IW, ID, H, T, GAP = 80, 106, 75, 2.4, 3.2
-    ow, od = IW + 2 * T, ID + 2 * T
-    body = box(ow, od, H, 3) - box(IW, ID, 3 * H, .8, -H)
-    front = box(IW, 10, GAP, z=0).translate([0, -od / 2, 0])
-    window = Manifold.extrude(rect(34, 100, 17), 20).rotate([90, 0, 0]).translate([0, -od / 2 + 10, 0])
-    body = body - front - window
-    base = box(ow + 5.4, od + 5.4, T, 4.5)
-    lip = box(ow + 5.4, od + 5.4, 6, 4.5) - box(ow + .5, od + .5, 20, 3, -5) - box(400, 60, 40, z=-9).translate([0, -od / 2 - 12, 0])
-    base += lip
-    thumb = ext(rect(30, 44, 15), 20, -5).translate([0, -od / 2 - 2.7, 0])
-    base -= thumb
-    parts = {"box-print-upside-down": body.rotate([180, 0, 0]).translate([0, 0, H]), "base": base}
-    shown = [("blue", body.translate([0, 0, T])), ("charcoal", base)]
-    shown += [("white" if i % 2 else "grey", box(76, 102, 1.8, 2).translate([0, -14 if i == 0 else 0, T + .1 + i * 1.95])) for i in range(24)]
-    return parts, shown
-
-
 # --- soda can covers ----------------------------------------------------------
 def can_cover(outline, regions, base):
     """A face plate with press-in colour pieces, and a clip that fits the can rim."""
@@ -250,64 +185,6 @@ def rollers():
     made = {"roller-cobblestone": roller(cobble), "roller-brick": roller(bricks(8, 11), depth=.8), "roller-planks": roller(planks, depth=1.0)}
     shown = [(c, m.translate([x, y, 0])) for (c, x, y), m in zip((("tan", -40, 0), ("terracotta", 0, -14), ("brown", 40, 0)), made.values())]
     return made, shown
-
-
-# --- plant trellis --------------------------------------------------------------
-@design("stackable-vine-trellis", view=dict(az=-68, el=14))
-def trellis():
-    X, H, T = 40, 150, 4.4
-    def tongue(g=0.0):
-        return grow(poly([(-2.6, 1), (2.6, 1), (4.2, -7), (-4.2, -7)]), g) if g else poly([(-2.6, 1), (2.6, 1), (4.2, -7), (-4.2, -7)])
-    def rail(x, y0, y1):
-        return rect(5.5, y1 - y0).translate([x, (y0 + y1) / 2])
-    def pad(x, y):
-        return rect(15, 14, 4).translate([x, y - 7])
-    def leaf(x, y, rot, s=1.0):
-        a = circle(9 * s).translate([5.4 * s, 0]) ^ circle(9 * s).translate([-5.4 * s, 0])
-        return a.translate([0, 8.2 * s]).rotate(rot).translate([x, y])
-    def vine(y0, y1, phase, amp=17):
-        ys = np.linspace(y0, y1, 90)
-        xs = amp * np.sin((ys - y0) / (y1 - y0) * TAU + phase)
-        return CrossSection.batch_boolean([CrossSection.batch_hull([circle(1.7, 16).translate([xs[i], ys[i]]), circle(1.7, 16).translate([xs[i + 1], ys[i + 1]])]) for i in range(89)], OpType.Add)
-    sides = lambda f: f(-X) + f(X)
-    sock = sides(lambda x: tongue(.2).translate([x, H]))
-    mod = sides(lambda x: rail(x, 0, H) + pad(x, H) + tongue().translate([x, 0]))
-    for y in (4, 52, 100, H - 5):
-        mod += rect(2 * X, 4).translate([0, y])
-    mod += vine(4, H - 5, 0) + vine(4, H - 5, math.pi)
-    for x, y, r in ((17, 40, -60), (-17, 40, 60), (17, 112, -120), (-17, 112, 120), (0, 75, -50), (0, 75, 50)):
-        mod += leaf(x, y, r)
-    mod -= sock
-    stake = lambda x: rail(x, -60, 0) + pad(x, 0) + poly([(x - 2.75, -59), (x + 2.75, -59), (x, -78)])
-    foot = sides(stake) + rect(2 * X, 5).translate([0, -7]) - sides(lambda x: tongue(.2).translate([x, 0]))
-    arch = (circle(X + 2.75, 160) - circle(X - 2.75, 160)) ^ rect(200, 100).translate([0, 50])
-    arch += sides(lambda x: tongue().translate([x, 0]) + rect(5.5, 2).translate([x, 0])) + rect(3.6, X).translate([0, X / 2 + 1]) + rect(2 * X, 4).translate([0, 2])
-    for x, y, r in ((0, 14, 55), (0, 14, -55), (0, 24, 35), (0, 24, -35)):
-        arch += leaf(x, y, r, .95)
-    low = lambda cs: ext(cs, T)
-    parts = {"module": low(mod), "stakes": low(foot), "arch-top": low(arch)}
-    up = lambda m, z: m.rotate([90, 0, 0]).translate([0, T / 2, z])
-    pot = revolve([(0, 0), (38, 0), (56, 88), (60, 88), (60, 100), (54, 100), (52, 90), (0, 90)])
-    shown = [("terracotta", pot), ("brown", cyl(52, 2, 89)), ("forest", up(low(foot), 101)), ("green", up(low(mod), 101)), ("forest", up(low(mod), 101 + H)), ("green", up(low(arch), 101 + 2 * H))]
-    return parts, shown
-
-
-# --- sewing -------------------------------------------------------------------
-@design("sewing-bobbin-tray", view=dict(az=-62, el=38))
-def bobbins():
-    NX, NY, P, H = 6, 4, 24, 9
-    w, d = NX * P + 4, NY * P + 4
-    tray = chamfer_ext(rect(w, d, 7), H, 1.0)
-    at = [((i - (NX - 1) / 2) * P, (j - (NY - 1) / 2) * P) for j in range(NY) for i in range(NX)]
-    tray -= union([(cyl(10.9, H, 2) + cyl(10.9, 1, H - .8, r2=11.8)).translate([x, y, 0]) for x, y in at])
-    cols = ["red", "blue", "green", "purple", "orange", "teal", "pink", "yellow"]
-    shown = [("cream", tray)]
-    for k, (x, y) in enumerate(at):
-        if k in (5, 16):
-            continue
-        ring = cyl(10.15, 1) + cyl(10.15, 1, 10.7) + cyl(4.5, 11.7) - cyl(3, 30, -5)
-        shown += [("white", ring.translate([x, y, 2.05])), (cols[(k * 3 + k // 6) % 8], (cyl(9.2, 9.6, 1.05) - cyl(4.6, 30, -5)).translate([x, y, 2.05]))]
-    return {"tray-24-bobbins": tray}, shown
 
 
 # --- tiling -------------------------------------------------------------------
