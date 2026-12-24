@@ -1,6 +1,6 @@
 """python trees.py <pnw-tree-magnets/stl> <out>: Tom's six painted tree magnets as ready-to-slice project files.
 
-Plate 1 holds all six with their magnet lids, then one plate a tree. The paint is copied as it is from the
+The set with its magnet lids comes first (all six on the U1, three a plate on the Bambu), then one plate a tree. The paint is copied as it is from the
 half-tree 3MFs (Weave-Trial repo). One file for the Snapmaker U1, one for a Bambu P1S with a 0.4 nozzle and an AMS.
 Also writes check-<id>.3mf, the same paint under PrusaSlicer's name.
 """
@@ -12,7 +12,7 @@ TREES = {"sitka-spruce": "Sitka spruce", "douglas-fir": "Douglas fir", "western-
 PAL = ["#294329", "#486843", "#5D341E", "#BA7426"]
 TARGET = {"snapmaker-u1": PRINTERS["snapmaker-u1"] | {"process": FINE},
           "bambu-p1s-0.4": PRINTERS["bambu-p1s-0.2"] | {"machine": "Bambu Lab P1S 0.4 nozzle", "process": "0.12mm Fine @BBL X1C", "filament": "Bambu PLA Basic @BBL X1C"}}
-SUPPORT = {"enable_support": "1", "support_type": "tree(auto)", "support_on_build_plate_only": "1"}
+SUPPORT = {"enable_support": "1", "support_type": "normal(auto)", "support_style": "snug", "support_on_build_plate_only": "1"}      # tree supports can run into the next piece
 HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n'
 
 
@@ -36,8 +36,16 @@ def layout(parts, bed):
     """Plates of (name, mesh xml, x, y)."""
     def at(i, x, y): b = parts[i][1].mean(0); return (TREES[i], parts[i][0], x - b[0], y - b[1])
     mid, ids = bed / 2, list(TREES); lids = [(f"{TREES[i]} lid", l) for i in ids for l in parts[i][2]]
-    first = [at(i, mid + (k % 3 - 1) * 78, 52 + k // 3 * 82) for k, i in enumerate(ids)] + [(n, l, mid + (k - (len(lids) - 1) / 2) * 12, 188) for k, (n, l) in enumerate(lids)]
-    return [("All six", first)] + [(TREES[i], [at(i, mid, 110)] + [(f"{TREES[i]} lid", l, mid + (k - (len(parts[i][2]) - 1) / 2) * 12, 165) for k, l in enumerate(parts[i][2])]) for i in ids]
+    row = lambda ls, y: [(n, l, mid + (k - (len(ls) - 1) / 2) * 12, y) for k, (n, l) in enumerate(ls)]
+    if bed > 260:                                            # the U1 takes all six, with the wipe tower at the back
+        sets = [("All six", [at(i, mid + (k % 3 - 1) * 78, 52 + k // 3 * 82) for k, i in enumerate(ids)] + row(lids, 188))]
+    else:                                                    # Bambu: three a plate with wide gaps, or MakerWorld's own slicing finds collisions
+        sets = []
+        for name, three in (("Sitka spruce, cedar and Douglas fir", ("sitka-spruce", "western-red-cedar", "douglas-fir")), ("Madrone, hemlock and maple", ("pacific-madrone", "western-hemlock", "bigleaf-maple"))):
+            w = [parts[i][1][1, 0] - parts[i][1][0, 0] for i in three]; x = mid - (sum(w) + 36) / 2; t = []
+            for i, q in zip(three, w): t.append(at(i, x + q / 2, 90)); x += q + 18
+            sets.append((name, t + row([(f"{TREES[i]} lid", l) for i in three for l in parts[i][2]], 32)))
+    return sets + [(TREES[i], [at(i, mid, 90)] + row([(f"{TREES[i]} lid", l) for l in parts[i][2]], 32)) for i in ids]
 
 
 def write(path, P, plates, prusa=False):
@@ -61,6 +69,7 @@ def write(path, P, plates, prusa=False):
                    + f'<resources>{"".join(res)}</resources><build>{"".join(items)}</build></model>')
         if not prusa:
             s = {k: v for k, v in settings(P, len(plates), PAL).items() if k != "ironing_type"} | SUPPORT; s["different_settings_to_system"] = [";".join(SUPPORT)] + [""] * (len(PAL) + 1)
+            if bed < 260: s["wipe_tower_x"] = ["98"] * len(plates); s["wipe_tower_y"] = ["170"] * len(plates)
             z.writestr("Metadata/model_settings.config", HEAD + "<config>" + "".join(objs) + "".join(px) + "</config>"); z.writestr("Metadata/project_settings.config", json.dumps(s, indent=1))
 
 
