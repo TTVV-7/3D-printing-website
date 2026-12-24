@@ -68,9 +68,9 @@ def solids(p):
 
 
 class Presets:
-    """The printer maker's own settings, from OrcaSlicer's repository, kept in .profiles/."""
-    BASE = "https://raw.githubusercontent.com/OrcaSlicer/OrcaSlicer/main/resources/profiles/"
-    MACHINE, PROCESS, FILAMENT = "Snapmaker U1 (0.2 nozzle)", "0.10 Standard @Snapmaker U1 (0.2 nozzle)", "Snapmaker PLA Matte @U1 0.2 nozzle"
+    """The printer maker's own settings, from the repository of the Snapmaker Orca app (its G-code needs that app), kept in .profiles/."""
+    BASE = "https://raw.githubusercontent.com/Snapmaker/OrcaSlicer/v2.4.1/resources/profiles/"
+    MACHINE, PROCESS, FILAMENT = "Snapmaker U1 (0.2 nozzle)", "0.10mm High Quality @Snapmaker U1 (0.2 nozzle)", "Snapmaker PLA Matte @U1 0.2 nozzle"
 
     def __init__(s):
         idx = s.get("Snapmaker.json")
@@ -91,12 +91,14 @@ class Presets:
     def settings(s, colours):
         drop = ("name", "type", "from", "instantiation", "setting_id", "compatible_printers", "compatible_prints", "description", "renamed_from")
         part = {k: {a: b for a, b in s.flat(k, n).items() if a not in drop} for k, n in (("machine", s.MACHINE), ("process", s.PROCESS), ("filament", s.FILAMENT))}
+        for k, v in part["machine"].items():                       # the app's files keep line breaks and quotes escaped
+            if k.endswith("gcode") and isinstance(v, str): part["machine"][k] = v.replace("\\n", "\n").replace('\\"', '"'); assert "\\" not in part["machine"][k], k
         fid, n = part["filament"].pop("filament_id", ""), len(colours)
         return part["machine"] | part["process"] | {k: v * n if isinstance(v, list) else v for k, v in part["filament"].items()} | {
             "from": "project", "name": "project_settings", "version": "02.00.00.00", "printer_settings_id": s.MACHINE, "print_settings_id": s.PROCESS,
             "filament_settings_id": [s.FILAMENT] * n, "filament_ids": [fid] * n, "filament_colour": [COLOURS[c] for c in colours], "inherits_group": [""] * (n + 2),
             "filament_self_index": [str(i + 1) for i in range(n) for _ in part["filament"].get("filament_extruder_variant", [0])],
-            "ironing_type": "top", "different_settings_to_system": ["ironing_type"] + [""] * (n + 1), "curr_bed_type": "Textured PEI Plate"}
+            "ironing_type": "top", "wall_generator": "arachne", "different_settings_to_system": ["ironing_type;wall_generator"] + [""] * (n + 1), "curr_bed_type": "Textured PEI Plate"}
 
 
 def shelves(sizes, wide=BED - 50, gap=4):
