@@ -6,6 +6,7 @@
 // Tapping a photo opens it full screen (src/components/WorkViewer.jsx) with a
 // "Get one like this" button. Add an optional `story` (a sentence or two: who
 // it was for, what it fixed, how long it took) to show under the photo there.
+// `gallery: true` also shows the photo on /gallery/, under "Off our printers".
 export const work = [
   {
     title: "Good Kid figurine",
@@ -51,6 +52,7 @@ export const work = [
     kind: "Multi-colour batch, one plate",
     photo: "/work/tree-magnets-plate.webp",
     alt: "A printer bed full of 3D-printed tree magnets in greens and browns: spruces, firs, maples, madrones and drooping hemlocks",
+    gallery: true,
   },
   {
     title: "Tree magnet on the fridge",
@@ -58,6 +60,7 @@ export const work = [
     photo: "/work/tree-magnet-fridge.webp",
     focus: "center 55%",
     alt: "A green and brown 3D-printed hemlock tree magnet holding a drawing on a stainless steel fridge",
+    gallery: true,
   },
   {
     title: "Pocket capybaras",
