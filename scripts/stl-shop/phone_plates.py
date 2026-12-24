@@ -8,6 +8,7 @@ import json, os, re, subprocess, sys, urllib.parse, zipfile
 from magnets3 import *
 from quads2 import QUADS, PAL4
 from relief import RELIEF
+from u1_code import code
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COL = ["#F5F5F2", "#1E1E1E"]                                # filament 1 light, 2 dark
@@ -56,7 +57,7 @@ def settings(P, plates, COL):
         **({"enable_prime_tower": "0", "different_settings_to_system": ["enable_prime_tower"] + [""] * (n + 1)} if n < 3 else         # one swap by layer needs no tower
            {"enable_prime_tower": "1", "wipe_tower_x": ["100"] * plates, "wipe_tower_y": ["222"] * plates, "different_settings_to_system": ["ironing_type"] + [""] * (n + 1)}),
         "flush_volumes_matrix": ["0" if i == j else "280" for i in range(n) for j in range(n)], "flush_volumes_vector": ["140"] * (2 * n),
-        "curr_bed_type": "Textured PEI Plate"}
+        "curr_bed_type": "Textured PEI Plate"} | (code() if P["machine"] == "Snapmaker U1 (0.4 nozzle)" else {})
 
 
 MAGNET_FILES = {**{k: (v, COL) for k, v in FAMILIES.items()},           # design file: (magnets, suggested colours)
