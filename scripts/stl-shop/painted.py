@@ -147,13 +147,13 @@ def lines(words, cap):
     m = (y + .4 * cap) / 2; return out.translate([0, -m]), [(a, b - m, c, d - m) for a, b, c, d in boxes]
 
 
-def label(T, name):
+def label(T, name, least=3.2):
     """The name as large and as level as the back allows, leaving a place for the magnet. Outline in the piece's own mm, mirrored to read from behind."""
     from scipy.signal import fftconvolve
     q = 3; G = PX * q; on = nd.binary_erosion(T > 0, disc(1.1))[::q, ::-1][:, ::q].astype(float); W = (T.shape[1] - 1) * PX
     room = pocket(T, all=True)[::q, ::-1][:, ::q].astype(float)
     mid = W - nd.center_of_mass(T)[1] * PX; best = (0,); w = name.split(); splits = [[name]] + [[" ".join(w[:i]), " ".join(w[i:])] for i in range(1, len(w))]
-    for cap in np.arange(6.4, 2.9, -.3):
+    for cap in np.arange(6.4, least - .3, -.3):
         for ang in (0, 10, -10, 20, -20, 30, -30, 40, -40, 50, -50):
             score = cap * (1 - abs(ang) / 130)
             if score <= best[0]: continue

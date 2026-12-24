@@ -60,7 +60,7 @@ def settings(P, plates, COL):
 
 
 MAGNET_FILES = {**{k: (v, COL) for k, v in FAMILIES.items()},           # design file: (magnets, suggested colours)
-    "nature-magnets": (ORDER2[:6], ["#E9DFC8", "#1E1E1E"]), "block-print-magnets-2": (ORDER2[6:12], ["#F1E9D6", "#22375A"]),
+    "fossil-magnets": (FAMILIES["fossil-magnets"], ["#E9DFC8"]), "nature-magnets": (ORDER2[:6], ["#E9DFC8"]), "block-print-magnets-2": (ORDER2[6:12], ["#F1E9D6", "#22375A"]),
     "kitchen-magnets": (["ramen-bowl", "pickle-jar", "popcorn", "toaster"], ["#F1E9D6", "#B4402F"]),
     "retro-magnets": (["boombox", "record-player", "handheld-game", "typewriter", "old-tv", "arcade-cabinet", "rotary-phone", "camper-van"], ["#F1E9D6", "#1F6F73"]),
     "kitchen-chart-magnets": (CHARTS[:6], ["#F1E9D6", "#22375A"]), "workshop-chart-magnets": (CHARTS[6:], COL), "cat-magnets": (CATS, ["#F1E9D6", "#1E1E1E"])}
