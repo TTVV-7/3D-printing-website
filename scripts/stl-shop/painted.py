@@ -8,11 +8,13 @@ triangle carries its filament, the way the slicer's own paint tool stores it.
 import os, sys, zipfile, numpy as np
 from scipy import ndimage as nd
 from phone_plates import PRINTERS, settings
+from lib import text
 import manifold3d as mf
 
 PX = .1                                                     # mm per height map pixel
 POCKET, DEPTH, ROOF, WALL = 5.15, 2.4, 1.0, 1.2              # 10 x 2 mm disc magnet, glued in from the back
 FINE = "0.12 Fine @Snapmaker U1 (0.4 nozzle)"
+CUT = .44                                                   # the name on the back is engraved this deep, its floor in the palest filament
 CODE = ["4", "8", "0C", "1C"]                               # paint codes of filaments 1 to 4
 
 #   size: longest side; tall: thickness at the highest point; edge: least thickness; turn: degrees about (up, view, sideways)
@@ -28,6 +30,8 @@ WOODS = dict(size=72, tall=9.5, edge=2.6, pal=["#2B2E35", "#B5512E", "#64788A", 
 MEADOW = dict(size=72, tall=9.5, edge=2.6, pal=["#26272B", "#2A5CB0", "#E3AE2B", "#EFE3C8"], 
               see=[["#2A2C30", "#131519", "#1D232B", "#45474B", "#5A4F45"], ["#26508F", "#1B3560", "#1E2F50", "#2D3FB8", "#24459A"], ["#D9A52F", "#A87C1E", "#E8BE50"], ["#E0CDA6", "#B7A483", "#F0E3C4"]], line=[3])
 PIECES |= {k: v | dict(src=k) for ids, v in ((("bird-chickadee", "bird-varied-thrush", "bird-junco", "bird-nuthatch"), WOODS), (("bird-stellers-jay", "bird-goldfinch"), MEADOW)) for k in ids}
+NAMES = {"robin": "American robin", "robin-relief": "American robin", "monarch": "Monarch butterfly", "cactus": "Saguaro cactus", "bird-chickadee": "Black-capped chickadee",
+         "bird-varied-thrush": "Varied thrush", "bird-junco": "Dark-eyed junco", "bird-nuthatch": "Red-breasted nuthatch", "bird-stellers-jay": "Steller's jay", "bird-goldfinch": "American goldfinch"}
 PIECES["bird-chickadee"]["tile"] = True                      # the picture came back on a tile: cut the bird out of it
 
 
@@ -135,15 +139,56 @@ def clean(L, n, line):
     return np.stack([nd.gaussian_filter((L == k).astype(float), 1.2) for k in range(n)]).argmax(0)
 
 
-def pocket(T):
-    """Where the magnets go: the spot nearest the middle with room around and plastic over it."""
+def lines(words, cap):
+    """Lines of text one above the other, centred: the outline and each line's box."""
+    out, boxes, y = mf.CrossSection(), [], 0
+    for w in words:
+        t = text(w, cap); a, b, c, d = t.bounds(); t = t.translate([-(a + c) / 2, y - d]); boxes.append((-(c - a) / 2, y - d + b, (c - a) / 2, y)); y -= d - b + .4 * cap; out += t
+    m = (y + .4 * cap) / 2; return out.translate([0, -m]), [(a, b - m, c, d - m) for a, b, c, d in boxes]
+
+
+def label(T, name):
+    """The name as large and as level as the back allows, leaving a place for the magnet. Outline in the piece's own mm, mirrored to read from behind."""
+    from scipy.signal import fftconvolve
+    q = 3; G = PX * q; on = nd.binary_erosion(T > 0, disc(1.1))[::q, ::-1][:, ::q].astype(float); W = (T.shape[1] - 1) * PX
+    room = pocket(T, all=True)[::q, ::-1][:, ::q].astype(float)
+    mid = W - nd.center_of_mass(T)[1] * PX; best = (0,); w = name.split(); splits = [[name]] + [[" ".join(w[:i]), " ".join(w[i:])] for i in range(1, len(w))]
+    for cap in np.arange(6.4, 2.9, -.3):
+        for ang in (0, 10, -10, 20, -20, 30, -30, 40, -40, 50, -50):
+            score = cap * (1 - abs(ang) / 130)
+            if score <= best[0]: continue
+            for ws in splits:
+                _, boxes = lines(ws, cap); n = int(max(np.hypot(b[2], max(abs(b[1]), abs(b[3]))) for b in boxes) / G) + int((POCKET + 2) / G) + 3
+                v, u = np.mgrid[-n:n + 1, -n:n + 1] * G; co, si = np.cos(np.radians(ang)), np.sin(np.radians(ang)); a, b = u * co + v * si, -u * si + v * co
+                k = np.any([(a > x0) & (a < x1) & (b > y0) & (b < y1) for x0, y0, x1, y1 in boxes], 0); far = nd.distance_transform_edt(~k) * G < POCKET + .85 + 1
+                hit = lambda M, K: fftconvolve(np.pad(M, n), K[::-1, ::-1].astype(float), "same")[n:-n, n:-n]
+                ok = (hit(1 - on, k) < .5) & (hit(np.ones_like(on), k) > k.sum() - .5) & (room.sum() - hit(room, far) > 4)
+                if ok.any():
+                    j, i = np.where(ok); d = nd.distance_transform_edt(ok)[j, i]; f = np.minimum(d * G, 1) - .2 * abs(i * G - mid); e = np.argmax(f)      # in line with the magnet if it can be
+                    if score > best[0] or f[e] > best[6]: best = (score, cap, ang, ws, i[e] * G, j[e] * G, f[e])
+    if len(best) == 1: raise ValueError(f"no room for the name {name}")
+    _, cap, ang, ws, x, y, _ = best; return lines(ws, cap)[0].rotate(ang).translate([x, y]).mirror([1, 0]).translate([W, 0]), (round(float(cap), 1), ang, " / ".join(ws))
+
+
+def pocket(T, name=None, all=False):
+    """Where the magnet goes: the spot nearest the middle with room around, plastic over it and clear of the name."""
     room = nd.binary_erosion(T > 0, disc(POCKET + WALL)) & (nd.minimum_filter(T, footprint=disc(POCKET)) >= DEPTH + ROOF)
+    y, x = np.mgrid[:T.shape[0], :T.shape[1]]; c = np.array(nd.center_of_mass(T))          # held above its weight and in line with it, a piece hangs straight
+    for side, low in ((2.5, 1), (4.5, 3), (8, 6), (99, 99)):
+        near = room & (abs(x - c[1]) * PX < side) & ((y - c[0]) * PX > -low)
+        if near.any(): room = near; break
+    if all: return room
+    if name is not None:
+        from skimage.draw import polygon
+        m = np.zeros(T.shape, bool)
+        for q in name.to_polygons(): m[polygon(q[:, 1] / PX, q[:, 0] / PX, T.shape)] = True
+        room &= nd.distance_transform_edt(~m) * PX > POCKET + .85 + .8
     if not room.any(): return None, 0
-    y, x = np.where(room); c = np.array(nd.center_of_mass(T)); i = np.argmin((y - c[0]) ** 2 + (x - c[1]) ** 2); return (x[i], y[i]), room.sum() * PX ** 2
+    y, x = np.where(room); i = np.argmin((y - c[0]) ** 2 + 4 * (x - c[1]) ** 2); off = np.array([x[i] - c[1], y[i] - c[0]]) * PX; return (x[i], y[i]), (off.round(1).tolist())
 
 
-def mesh(T, L, at, faces=200_000):
-    """Closed solid under the height map, then the pocket. Back to vertices, triangles and a filament for each."""
+def mesh(T, L, at, name, pale, faces=200_000):
+    """Closed solid under the height map, then the pocket and the name. Back to vertices, triangles and a filament for each."""
     import fast_simplification
     on = T > 0; on = on & ~pinch(on); h, w = on.shape
     cell = on[:-1, :-1] & on[1:, :-1] & on[:-1, 1:] & on[1:, 1:]; cell &= ~pinch(cell); use = np.zeros_like(on)
@@ -164,10 +209,12 @@ def mesh(T, L, at, faces=200_000):
     s -= (mf.Manifold.cylinder(DEPTH + .64, POCKET, POCKET, 96).translate([at[0] * PX, at[1] * PX, -1])
           + mf.Manifold.cylinder(.36, POCKET, POCKET - .65, 96).translate([at[0] * PX, at[1] * PX, DEPTH - .36]))      # the roof steps in, so its bridges land on something
     s -= mf.Manifold.cylinder(1.2, POCKET + .8, POCKET, 96).translate([at[0] * PX, at[1] * PX, -.8 - 1e-3])
+    s -= name.extrude(CUT + 1).translate([0, 0, -1])
     s = s.trim_by_plane([0, 0, 1], 0); s = max(s.decompose(), key=lambda q: q.volume())
     g = s.to_mesh(); V, F = np.asarray(g.vert_properties)[:, :3], np.asarray(g.tri_verts); c = V[F].mean(1)
     k = L[(c[:, 1] / PX).round().astype(int).clip(0, h - 1), (c[:, 0] / PX).round().astype(int).clip(0, w - 1)].copy()
     k[c[:, 2] < .01] = 0; r = np.hypot(c[:, 0] - at[0] * PX, c[:, 1] - at[1] * PX) < POCKET + .85; k[r & (c[:, 2] <= DEPTH + .01)] = 0      # back and pocket in filament 1
+    n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])[:, 2]; low = V[F][:, :, 2].max(1) < CUT + .01; k[low & ~r & (c[:, 2] > .01)] = 0; k[low & ~r & (c[:, 2] > CUT - .01) & (n < 0)] = pale
     return s, V, F, k
 
 
@@ -205,11 +252,11 @@ def write(path, title, things, pal, prusa=False):
 
 
 def make(a):
-    src, out, id = a; T, L, p = maps(src, id); at, room = pocket(T); assert at is not None, (id, "no room for the magnet")
-    s, V, F, k = mesh(T, L, at); area = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1) / 2; up = V[F].mean(1)[:, 2] > .02
+    src, out, id = a; T, L, p = maps(src, id); name, how = label(T, NAMES[id]); at, room = pocket(T, name); assert at is not None, (id, "no room for the magnet")
+    s, V, F, k = mesh(T, L, at, name, len(p["pal"]) - 1); area = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1) / 2; up = V[F].mean(1)[:, 2] > .02
     np.savez_compressed(f"{out}/{id}.npz", V=V, F=F, k=k, pal=p["pal"]); title = id.replace("-", " ").capitalize() + " magnet"
     write(f"{out}/{id}-magnet.3mf", title, [(title, V, F, k)], p["pal"]); write(f"{out}/check-{id}.3mf", title, [(title, V, F, k)], p["pal"], prusa=True)
-    return id, len(F), np.ptp(V, axis=0).round(1).tolist(), f"{s.volume() / 1000:.1f} cm3", "genus", s.genus(), "pocket room", round(room), "shares", (np.bincount(k[up], area[up], 4) / area[up].sum()).round(2).tolist()
+    return id, how, len(F), np.ptp(V, axis=0).round(1).tolist(), f"{s.volume() / 1000:.1f} cm3", "genus", s.genus(), "magnet off centre (right, up)", room, "shares", (np.bincount(k[up], area[up], 4) / area[up].sum()).round(2).tolist()
 
 
 SETS4 = {"woodland-birds": ["robin", "bird-chickadee", "bird-varied-thrush", "bird-junco", "bird-nuthatch"], "blue-and-gold-birds": ["bird-stellers-jay", "bird-goldfinch"]}
