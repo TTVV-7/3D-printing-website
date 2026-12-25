@@ -91,6 +91,8 @@ class Presets:
     def settings(s, colours):
         drop = ("name", "type", "from", "instantiation", "setting_id", "compatible_printers", "compatible_prints", "description", "renamed_from")
         part = {k: {a: b for a, b in s.flat(k, n).items() if a not in drop} for k, n in (("machine", s.MACHINE), ("process", s.PROCESS), ("filament", s.FILAMENT))}
+        app = json.loads((HERE / "u1-0.2-nozzle.json").read_text())  # from the installed app (2.4.2), newer than the published 2.4.1
+        part["machine"] |= {k: v for k, v in app.items() if k.endswith("gcode")}
         for k, v in part["machine"].items():                       # the app's files keep line breaks and quotes escaped
             if k.endswith("gcode") and isinstance(v, str): part["machine"][k] = v.replace("\\n", "\n").replace('\\"', '"'); assert "\\" not in part["machine"][k], k
         fid, n = part["filament"].pop("filament_id", ""), len(colours)
