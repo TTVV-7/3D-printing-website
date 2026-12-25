@@ -6,10 +6,12 @@ Drawn by hand from looking at photos of the real places (City Hall, the 1911 cou
 """
 from magnets import *
 import painted as pt
+import manifold3d as mf
 COAL, RED, CREAM, GREEN = range(4)
 PAL = ["#26272B", "#A8402F", "#EFE6D0", "#2F6B45"]
 TWO = ["#F4F3EE", "#1F4A34"]
 SCALE = 1.25
+FLOOR = 3.4                                                 # where the U1's colours start
 TITLES = {"gf-city-hall": "City Hall", "gf-black-bridge": "Black Train Bridge", "gf-courthouse": "Old Courthouse", "gf-observation-mountain": "Observation Mountain", "gf-borscht": "Borscht"}
 NAMES.update(TITLES)
 DRAW = {}
@@ -255,15 +257,15 @@ def borscht(X, Y):
     c.put(words(X, v, "GRAND FORKS", 3.1), CREAM, 7.0, False)
     for y0 in (-11.6,):
         w = f(y0); u = (X + 1.5) % 3 - 1.5
-        c.put(np.maximum(abs(abs(u) + abs(w) - .95) * .7 - .22, bowl + 1.1), RED, 6.2, True); c.put(np.maximum(abs(abs(u) - 1.5) + abs(w) - .36, bowl + 1.1), RED, 6.2, True)
+        c.put(np.maximum(abs(abs(u) + abs(w) - .95) * .7 - .22, bowl + 2.6), RED, 6.2, True); c.put(np.maximum(abs(abs(u) - 1.5) + abs(w) - .36, bowl + 2.6), RED, 6.2, True)
     # soup, a spoon of sour cream, dill
     c.body(el(23.2, 8.6)); c.put(el(23.2, 8.6), CREAM, 6.2, False); c.put(abs(el(23.2, 8.6) + .3) - .28, COAL, 6.4, True); soup = el(20.6, 6.9); c.put(soup, RED, 5.0, True)
     c.put(abs(soup + 1.1) - .17, None, 5.2, False, clip=np.minimum(np.sin(3.1 * np.arctan2(Y - cy, X / 3)) - .1, 1))
-    for x, y, a in ((-13.6, 5.6, 20), (-9.6, 8.4, -30), (12.4, 3.0, 40), (8.4, .9, -15), (-12, 2.4, -20), (3.6, 9.6, 10)):   # cabbage, carrot, potato
+    for x, y, a in ((-9.6, 8.6, -30), (12.4, 3.0, 40), (8.4, .9, -15), (-12, 2.4, -20), (3.6, 9.6, 10)):   # cabbage, carrot, potato
         d = disc(X, Y, x, y, 1.75, .85, a); c.put(d, CREAM, 5.5, False, round=.7)
     cream = c.poly((-6.4, 4.6), (-5.4, 7.6), (-1.6, 8.6), (2.2, 7.9), (5.6, 6.8), (6.2, 4.2), (3.4, 2.4), (-.6, 1.7), (-4.4, 2.5), smooth=True); c.put(cream, CREAM, 6.0, False, round=2.2)
     c.put(stroke(X, Y, [(-3.8, 4.6), (-1.4, 3.6), (1.8, 4.0), (2.6, 5.6), (.4, 6.4), (-1.2, 5.6)], [.1, .22, .27, .25, .2, .08]), None, 6.0, True)
-    for x, y, a, l in ((-1.4, 6.9, 18, 5.2), (10.2, 7.4, -25, 4.6), (-16.4, 4.0, 65, 3.6)):
+    for x, y, a, l in ((-1.4, 6.9, 18, 5.2), (10.2, 7.4, -25, 4.6), (-15.4, 5.6, 65, 3.8)):
         co, si = math.cos(math.radians(a)), math.sin(math.radians(a)); q = lambda u, v_: (x + u * co - v_ * si, y + u * si + v_ * co)
         on = y == 6.9; d = c.line(q(-l / 2, 0), q(l / 2, 0), w=.5)
         for i in range(4):
@@ -281,16 +283,20 @@ def flat(id):
     return draw
 
 
+def arrays_(m):
+    g = m.to_mesh(); return tidy(np.asarray(g.vert_properties)[:, :3], np.asarray(g.tri_verts))
+
+
 def tidy(V, F, k=None):
     """Points on 0.001 mm with no flat triangles and no doubled points: those crash Snapmaker Orca."""
     from manifold3d import Error, Manifold, Mesh; from scipy.spatial import cKDTree
     M = Manifold(Mesh(np.asarray(V, "f4"), np.asarray(F, "u4"))); assert M.status() == Error.NoError; g = M.to_mesh()
-    for _ in range(12):
+    for n in range(24):
         W, G = np.asarray(g.vert_properties)[:, :3].astype(float).round(3) + 0., np.asarray(g.tri_verts).astype(int)
         flat = np.linalg.norm(np.cross(W[G[:, 1]] - W[G[:, 0]], W[G[:, 2]] - W[G[:, 0]]), axis=1) < 1e-9
-        if not flat.any() and len(np.unique(W, axis=0)) == len(W): break
-        M = Manifold(Mesh(W.astype("f4"), G.astype("u4"))); assert M.status() == Error.NoError; g = M.simplify(.0012).to_mesh()
-    else: raise SystemExit("still has flat triangles")
+        if not flat.any() and (n > 7 or len(np.unique(W, axis=0)) == len(W)): break         # two corners may touch at one point where colours meet
+        M = Manifold(Mesh(W.astype("f4"), G.astype("u4"))); assert M.status() == Error.NoError; g = M.simplify(.0012 + .0004 * n).to_mesh()
+    else: raise ValueError("still has flat triangles")
     if k is None: return W, G
     def key(V, F): n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); return np.hstack([V[F].mean(1), .4 * n / (np.linalg.norm(n, axis=1)[:, None] + 1e-12)])
     return W, G, k[cKDTree(key(V, F)).query(key(W, G))[1]]
@@ -305,9 +311,16 @@ def four(id):
     fn, w, h = DRAW[id]; X, Y = grid(w * SCALE, h * SCALE); c = fn(X / SCALE, Y / SCALE)
     i = distance_transform_edt(c.out > -.12, return_distances=False, return_indices=True); H = gaussian_filter(c.Z[tuple(i)], .8); L = pt.clean(c.L[tuple(i)], 4, [COAL, CREAM])
     T = np.where(c.out < 0, H, 0); name, how = pt.label(T, TITLES[id], 3.); at, off = pt.pocket(T, name); assert at is not None, id
-    s, V, F, k = pt.mesh(T, L, at, name, CREAM, faces=150_000); V, F, k = tidy(V, F, k); b = s.bounding_box()
-    print(f"{id} U1: {b[3] - b[0]:.1f} x {b[4] - b[1]:.1f} x {b[5]:.1f} mm, {s.volume() / 1000 * 1.24:.1f} g, name {how}, magnet off centre {off}, over it {T[at[1], at[0]] - DISC_H:.1f} mm, bodies {len(s.decompose())}", flush=True)
-    return V, F, k
+    s, V, F, k = pt.mesh(T, np.zeros_like(L), at, name, COAL, faces=200_000); b = s.bounding_box()
+    # the base is one filament; from FLOOR up the piece is cut into its colours, so their edges are exact and only the top needs four filaments
+    base, left = s.split_by_plane([0, 0, 1], FLOOR)[::-1]; parts = {}
+    for q in (COAL, GREEN, RED):
+        m = gaussian_filter(np.pad(L == q, 1).astype(float), .8); cs = CrossSection([l[:-1].astype(np.float32) - PITCH_XY for l in contourpy.contour_generator(np.arange(m.shape[1]) * PITCH_XY, np.arange(m.shape[0]) * PITCH_XY, m).lines(.5) if len(l) > 6]).simplify(.015)
+        got = [p for p in (left ^ cs.extrude(20)).decompose() if p.volume() > .05]; parts[q] = union(got); left -= parts[q]
+    parts[CREAM] = union([p for p in left.decompose() if p.volume() > .02])
+    inlay = base ^ name.extrude(.36).translate([0, 0, CUT + .04]); base -= inlay
+    print(f"{id} U1: {b[3] - b[0]:.1f} x {b[4] - b[1]:.1f} x {b[5]:.1f} mm, {s.volume() / 1000 * 1.24:.1f} g, name {how}, magnet off centre {off}, over it {T[at[1], at[0]] - DISC_H:.1f} mm, bodies {len(s.decompose())}, lost {s.volume() - base.volume() - inlay.volume() - sum(m.volume() for m in parts.values()):.2f} mm3", flush=True)
+    return [(f + 1, *arrays_(m)) for f, m in ((COAL, base), (CREAM, inlay), *parts.items())]
 
 
 def shot(a):
@@ -371,11 +384,12 @@ def pack(got, ids, out):
     solid = lambda V, F: Manifold(Mesh(np.asarray(V, np.float32), np.asarray(F, np.uint32)))
     os.makedirs(out + "/pictures", exist_ok=True); os.makedirs(out + "/check", exist_ok=True); jobs, files = [], []
     if len(ids) == len(DRAW):
-        t = [(TITLES[i] + " magnet", *got["u1", i]) for i in ids]; f = f"{out}/grand-forks-magnets-U1-0.4-nozzle-4-colours.3mf"
-        pt.write(f, U1_LABEL, t, PAL); pt.write(out + "/check/u1.3mf", "check", t, PAL, prusa=True)
-        flat_ = []
-        for n, (_, V, F, k) in enumerate(t): m = (V.min(0) + V.max(0)) / 2; flat_.append((V + [(n % 3 - (1 if n < 3 else .5)) * 80 - m[0], -(n // 3) * 72 - m[1], 0], F, k))
-        jobs.append((flat_, PAL, 1600, 32, out + "/pictures/u1-all-five.png")); files.append((f, [jobs[-1][-1]], U1_LABEL, dict(wipe_tower_x=["120"], wipe_tower_y=["198"])))
+        import phone_plates; t = [(TITLES[i] + " magnet", [(f, solid(V, F)) for f, V, F in got["u1", i]]) for i in ids]; f = f"{out}/grand-forks-magnets-U1-0.4-nozzle-4-colours.3mf"
+        spot = lambda o, bed: {i: (x, y - 34) for i, (x, y) in place(o, bed).items()}      # room for the wipe tower at the back
+        phone_plates.place = spot; write_parts(f, PRINTERS["snapmaker-u1"] | {"process": pt.FINE}, [(U1_LABEL, t)], PAL); phone_plates.place = place
+        at = spot(t, 270); jobs.append(([(V + [*at[j], 0], F, k) for j, (_, ps) in enumerate(t) for V, F, k in [merged(ps)]], PAL, 1600, 32, out + "/pictures/u1-all-five.png"))
+        files.append((f, [jobs[-1][-1]], U1_LABEL, dict(wipe_tower_x=["120"], wipe_tower_y=["200"])))
+        low = max(at[j][1] + m.bounding_box()[4] for j, (_, ps) in enumerate(t) for _, m in ps); print("highest magnet edge on the U1 plate", round(low, 1), "wipe tower from 200")
     for name, (these, every, col, say) in P1S_FILES.items():
         if not set(these) <= set(ids): continue
         one_ = [(TITLES[i] + " magnet", [(f, solid(V, F)) for f, V, F in got["p1s", i]]) for i in these]
@@ -393,7 +407,7 @@ def pack(got, ids, out):
 
 
 def build(a):
-    kind, id = a; return (kind, id, four(id) if kind == "u1" else [(f, *tidy(np.asarray(m.to_mesh().vert_properties)[:, :3], np.asarray(m.to_mesh().tri_verts))) for f, m in two(id)])
+    kind, id = a; return (kind, id, four(id) if kind == "u1" else [(f, *arrays_(m)) for f, m in two(id)])
 
 
 if __name__ == "__main__":
