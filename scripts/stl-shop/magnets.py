@@ -1,8 +1,9 @@
 """Small fridge magnets for a 0.2 mm nozzle, drawn as height maps and cut like a carving.
 
 Each design returns (height, outline): height in mm over the grid, and a signed distance that is
-negative inside the piece. Two-colour pieces change filament at Z = SWAP: anything carved below it
-shows the light base. A 10 x 2 mm disc magnet goes in the back.
+negative inside the piece. Two-colour pieces change filament at Z = SWAP + LIFT: anything carved below it
+shows the light base. A 6 x 3 mm disc magnet goes in the back
+(the size in Tom's tree magnets), so the finished piece stands LIFT mm higher than it is drawn.
 """
 from organizers import *
 import contourpy
@@ -10,7 +11,8 @@ from scipy.ndimage import binary_opening, distance_transform_edt, gaussian_filte
 
 SWAP = 3.0                          # colour change
 ROOF = 2.7                          # nothing over the magnet is lower than this
-MAG_R, MAG_H = 5.15, 2.2            # 10 x 2 disc magnet, glued in
+MAG_R, MAG_H = 5.15, 2.2            # 10 x 2 disc magnet of the U1 pieces in quads.py and relief.py
+DISC_R, DISC_H, LIFT = 3.15, 3.2, 1.  # 6 x 3 disc magnet of the pieces here, glued in
 PITCH_XY = .1
 CUT = .4                            # the name on the back is engraved this deep
 NAMES = {"ammonite": "Ammonite", "trilobite": "Trilobite", "sand-dollar": "Sand dollar", "fern-fossil": "Fern fossil", "salmon": "Salmon", "moth": "Moth", "mushrooms": "Mushrooms",
@@ -120,13 +122,14 @@ def magnet(id, w, h, colours, at=None):
                 s = np.minimum(deep, 9) - .06 * np.hypot(X, Y); k = np.unravel_index(s.argmax(), s.shape); hx, hy = X[k], Y[k]
             name = None
             if id in NAMES:                                    # the name on the back, and the magnet where the piece hangs straight and clear of it
-                from painted import label, pocket
+                import painted; from painted import label, pocket
+                painted.POCKET = DISC_R; painted.DEPTH, painted.ROOF, painted.WALL = 2.4, 1.0, 1.2
                 for z in (ROOF - .05, 0):                      # first try to leave the front as drawn
                     T = np.where(out < 0, np.where(H >= z, 3.5, 3.3), 0)
                     try: name, said = label(T, NAMES[id], 2.3); spot, off = pocket(T, name); hx, hy = X[0, spot[0]], Y[spot[1], 0]; break
                     except (ValueError, TypeError): name = None
                 print(f"{id}: {said + (off,) if name else 'NO ROOM for the name'}", flush=True)
-            H = np.where(np.hypot(X - hx, Y - hy) < MAG_R + .8, np.maximum(H, ROOF), H)
+            H = np.where(np.hypot(X - hx, Y - hy) < DISC_R + .8, np.maximum(H, ROOF), H) + LIFT
             H = np.where(out < .8, H, .4)
             solid = heightfield(H, w, h)
             bb = solid.bounding_box(); solid = solid.translate([-w / 2 - bb[0], -h / 2 - bb[1], -bb[2]])
@@ -136,11 +139,11 @@ def magnet(id, w, h, colours, at=None):
             cs = max(cs.decompose(), key=lambda c: c.area())
             m = chamfer_ext(cs, 12, .35, top=False, bottom=True) ^ solid
             room = float(deep[np.unravel_index(np.hypot(X - hx, Y - hy).argmin(), X.shape)])
-            m = biggest(m - cyl(MAG_R, MAG_H + .01, -.01).translate([hx, hy, 0])).simplify(.02)
+            m = biggest(m - cyl(DISC_R, DISC_H + .01, -.01).translate([hx, hy, 0])).simplify(.02)
             if name: m = biggest(m - name.translate([-w / 2, -h / 2]).extrude(CUT + 1).translate([0, 0, -1]))
             if len(colours) == 1: res = [(colours[0], m)]
             else:
-                hi, lo = m.split_by_plane([0, 0, 1], SWAP)
+                hi, lo = m.split_by_plane([0, 0, 1], SWAP + LIFT)
                 hi = union([p for p in hi.decompose() if p.volume() > .04])     # no loose specks
                 res = [(colours[0], lo), (colours[1], hi)]
             return res, room
@@ -540,7 +543,7 @@ def one(a):
     res, room = MAGNETS[id]["build"]()
     whole = union([m for _, m in res]); bb = whole.bounding_box(); pcs = len(res[0][1].decompose())
     B.picture(out, id, res, dict(view=dict(az=-90, el=58, flat=False)))
-    return f"{id:16s} {bb[3]-bb[0]:.1f} x {bb[4]-bb[1]:.1f} x {bb[5]-bb[2]:.1f} mm  room round the magnet {room - MAG_R:.1f}  {whole.volume()/1000*1.24:.1f} g  {whole.num_tri()} faces  {'ok' if room > MAG_R + .8 and pcs == 1 else 'CHECK'}"
+    return f"{id:16s} {bb[3]-bb[0]:.1f} x {bb[4]-bb[1]:.1f} x {bb[5]-bb[2]:.1f} mm  room round the magnet {room - DISC_R:.1f}  {whole.volume()/1000*1.24:.1f} g  {whole.num_tri()} faces  {'ok' if room > DISC_R + .8 and pcs == 1 else 'CHECK'}"
 
 
 HEX = dict(bone="#E9DFC8", stone="#8A8F94", cream="#F1E9D6", red="#B4402F", navy="#22375A", pine="#1F4A3D", ink="#23252A", silver="#C9CCCF", blue="#2F5F8C")
