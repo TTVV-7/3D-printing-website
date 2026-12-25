@@ -37,8 +37,8 @@ def layout(parts, bed):
     def at(i, x, y): b = parts[i][1].mean(0); return (TREES[i], parts[i][0], x - b[0], y - b[1])
     mid, ids = bed / 2, list(TREES); lids = [(f"{TREES[i]} lid", l) for i in ids for l in parts[i][2]]
     row = lambda ls, y: [(n, l, mid + (k - (len(ls) - 1) / 2) * 12, y) for k, (n, l) in enumerate(ls)]
-    if bed > 260:                                            # the U1 takes all six, with the wipe tower at the back
-        sets = [("All six", [at(i, mid + (k % 3 - 1) * 78, 52 + k // 3 * 82) for k, i in enumerate(ids)] + row(lids, 188))]
+    if bed > 260:                                            # the U1 takes all six, with the lids at the back right and the wipe tower at the back left, well clear of the edge
+        sets = [("All six", [at(i, mid + (k % 3 - 1) * 78, 52 + k // 3 * 82) for k, i in enumerate(ids)] + [(n, l, 138 + k % 8 * 12, 186 + k // 8 * 13) for k, (n, l) in enumerate(lids)])]
     else:                                                    # Bambu: three a plate with wide gaps, or MakerWorld's own slicing finds collisions
         sets = []
         for name, three in (("Sitka spruce, cedar and Douglas fir", ("sitka-spruce", "western-red-cedar", "douglas-fir")), ("Madrone, hemlock and maple", ("pacific-madrone", "western-hemlock", "bigleaf-maple"))):
@@ -69,7 +69,8 @@ def write(path, P, plates, prusa=False):
                    + f'<resources>{"".join(res)}</resources><build>{"".join(items)}</build></model>')
         if not prusa:
             s = {k: v for k, v in settings(P, len(plates), PAL).items() if k != "ironing_type"} | SUPPORT; s["different_settings_to_system"] = [";".join(SUPPORT)] + [""] * (len(PAL) + 1)
-            if bed < 260: s["wipe_tower_x"] = ["98"] * len(plates); s["wipe_tower_y"] = ["170"] * len(plates)
+            if bed > 260: s["wipe_tower_x"] = ["42"] + ["120"] * (len(plates) - 1); s["wipe_tower_y"] = ["200"] + ["185"] * (len(plates) - 1)      # Snapmaker Space rejects a tower near the edge
+            else: s["wipe_tower_x"] = ["98"] * len(plates); s["wipe_tower_y"] = ["170"] * len(plates)
             z.writestr("Metadata/model_settings.config", HEAD + "<config>" + "".join(objs) + "".join(px) + "</config>"); z.writestr("Metadata/project_settings.config", json.dumps(s, indent=1))
 
 
