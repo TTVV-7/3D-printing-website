@@ -128,7 +128,9 @@ def arrays(m):
     return np.asarray(k.vert_properties)[:, :3], np.asarray(k.tri_verts)
 
 
-def write(path, P, plan, col):
+def write(path, P, plan, col, once=False):
+    """once: a solid that is on several plates is stored a single time."""
+    have = {}
     title = os.path.basename(path)[:-4].replace("-", " ").capitalize()
     bed, cols = P["bed"], math.ceil(math.sqrt(len(plan)))
     res, items, objs, plate_xml, n = [], [], [], [], 0
@@ -138,12 +140,13 @@ def write(path, P, plan, col):
         for i, (name, ps) in enumerate(things):
             comps, parts = "", ""
             for s, m in ps:
-                n += 1
-                V, F = arrays(m)
-                res.append(f'<object id="{n}" type="model"><mesh><vertices>' + "".join('<vertex x="%.4f" y="%.4f" z="%.4f"/>' % tuple(v) for v in V)
-                           + "</vertices><triangles>" + "".join('<triangle v1="%d" v2="%d" v3="%d"/>' % tuple(t) for t in F) + "</triangles></mesh></object>")
-                comps += f'<component objectid="{n}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>'
-                parts += f'<part id="{n}" subtype="normal_part"><metadata key="name" value="{name}"/><metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/><metadata key="extruder" value="{s}"/></part>'
+                q = have.get(id(m)) if once else None
+                if q is None:
+                    n += 1; q = have[id(m)] = n; V, F = arrays(m)
+                    res.append(f'<object id="{n}" type="model"><mesh><vertices>' + "".join('<vertex x="%.4f" y="%.4f" z="%.4f"/>' % tuple(v) for v in V)
+                               + "</vertices><triangles>" + "".join('<triangle v1="%d" v2="%d" v3="%d"/>' % tuple(t) for t in F) + "</triangles></mesh></object>")
+                comps += f'<component objectid="{q}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>'
+                parts += f'<part id="{q}" subtype="normal_part"><metadata key="name" value="{name}"/><metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/><metadata key="extruder" value="{s}"/></part>'
             n += 1
             res.append(f'<object id="{n}" type="model"><components>{comps}</components></object>')
             items.append(f'<item objectid="{n}" transform="1 0 0 0 1 0 0 0 1 {at[i][0] + ox:.4f} {at[i][1] + oy:.4f} 0" printable="1"/>')

@@ -8,6 +8,12 @@ import grand_forks as gf
 from grand_forks import *
 from manifold3d import Manifold as Mf
 gf.SCALE = 1.
+PLAIN = False                                               # True: no "Grand Forks" on the front
+ABOUT = {"gf-city-hall": "Built as the post office, with a copper clock tower from 1914.",
+         "gf-black-bridge": "The 1913 steel railway bridge is now a walking trail.",
+         "gf-courthouse": "Known for its stained glass windows. Now home to Gallery 2.",
+         "gf-observation-mountain": "It looks over the town where the Kettle and Granby rivers meet.",
+         "gf-borscht": "Doukhobor cabbage and tomato soup, a Grand Forks favourite."}
 BASE = 5.                                                   # the lowest a scene goes; colours start at FLOOR
 
 
@@ -92,10 +98,45 @@ def scene(c, s, bodies=True):
 
 
 def sign(c, x0, y0, x1, y1, t, cap, z):
-    """The name on a rounded plaque that stands in front."""
+    """The name on a rounded plaque that stands in front: green letters on cream, a red edge."""
+    if PLAIN: return
     back = c.rect(x0 + 2, y1 - 2, x1 - 2, y1 + 7, 1); m = (back < 0) & ~c.on; m &= np.cumsum(c.on[::-1], 0)[::-1] > 0; c.L[m] = COAL; c.Z[m] = BASE; c.body(np.where(m, back, 1e3))      # joins it to the scene
     d = c.body(c.rect(x0, y0, x1, y1, 1.6)); e = np.clip(-d / 1.6, 0, 1); m = d < 0; c.L[m] = RED; c.Z[m] = (z - 1.6 * (1 - np.sqrt(1 - (1 - e) ** 2)))[m]
-    c.put(np.maximum(abs(d + 1.3) - .3, d), CREAM, z + .35); c.put(c.words(t, cap, (x0 + x1) / 2, (y0 + y1) / 2), CREAM, z + .9)
+    c.put(d + 1.5, CREAM, z - .3); c.put(c.words(t, cap, (x0 + x1) / 2, (y0 + y1) / 2), GREEN, z + .6)
+
+
+def back_text(T, name, about):
+    """What the back says: the name, then a line or two about it, wrapped to the outline, with the magnet above or among the lines.
+    Gives the outline mirrored to read from behind, a note, and the magnet's place in pixels."""
+    PX = pt.PX; h, w = T.shape; W = (w - 1) * PX; on = distance_transform_edt(np.pad(T > 0, 1))[1:-1, 1:-1][:, ::-1] * PX; room = pt.pocket(T, all=True)[:, ::-1]; cy, cx = np.array(np.argwhere(T > 0).mean(0)) * PX; cx = W - cx; ink = on > 1.5
+    if not room.any(): raise ValueError("no room for the magnet")
+    from functools import lru_cache
+    size = lru_cache(None)(lambda s, c: (lambda b: b[2] - b[0])(text(s, c).bounds())); best = None; i = round(cx / PX); spots = [(cx, y) for y in np.arange(cy - 1, cy + 22, 1.5) if round(y / PX) < h and room[round(y / PX), i]]
+    side = [0 if not q[i] else min(i - max(np.flatnonzero(~q[:i]), default=0), min(np.flatnonzero(~q[i:]), default=w - i)) * PX for q in ink]      # width free either side of the middle, row by row
+    def half(y0, y1, m):
+        a, b = round(y0 / PX), round(y1 / PX); return 0 if a < 0 or b >= h or max(y0 - m[1], m[1] - y1) < pt.POCKET + 1.7 else min(side[a:b + 1])
+    for cap in np.arange(3.6, 2.45, -.1):
+        cap = round(float(cap), 1); head = round(cap * 1.35, 1); words_ = [(q, head) for q in name.split()] + [None] + [(q, cap) for q in about.split()]
+        for m in spots:
+            for top in np.arange(h * PX - 2, cy - 8, -1.):
+                y, rows, k, ok = top, [], 0, True
+                while k < len(words_):
+                    if words_[k] is None: k += 1; y -= .5 * cap; continue
+                    c = words_[k][1]; free = half(y - c * 1.38, y + .1, m); s, n = "", k
+                    while n < len(words_) and words_[n] is not None and size((s + " " + words_[n][0]).strip(), c) <= 2 * free: s = (s + " " + words_[n][0]).strip(); n += 1
+                    if n == k:
+                        y -= .5
+                        if y < 2: ok = False; break
+                        continue
+                    rows.append((s, c, y)); y -= c * 1.62; k = n
+                if ok and len([q for q in rows if q[1] == cap]) < 6:
+                    ends = [size(s, c) for s, c, _ in rows if c == cap]; gaps = sum(max(0, a[2] - b[2] - a[1] * 1.62 - 2.2) for a, b in zip(rows, rows[1:])); score = -gaps - .35 * abs((top + y) / 2 - cy) - .15 * abs(m[1] - cy - 6) - 6 * (min(ends) < .45 * max(ends)) - .5 * abs(m[0] - cx)
+                    if best is None or score > best[0]: best = (score, cap, rows, m)
+        if best: break
+    if best is None: raise ValueError(f"no room on the back for {name}")
+    _, cap, rows, m = best; o = CrossSection()
+    for s, c, y in rows: q = text(s, c); b = q.bounds(); o += q.translate([cx - (b[0] + b[2]) / 2, y - c])
+    return o.mirror([1, 0]).translate([W, 0]), (cap, [s for s, _, _ in rows]), (round((W - m[0]) / PX), round(m[1] / PX))
 
 
 @piece("gf-city-hall", 76, 76)
@@ -218,7 +259,9 @@ def bridge(X, Y):
 
 @piece("gf-observation-mountain", 68, 68)
 def mountain_badge(X, Y):
-    c = gf.mountain_badge(X / 1.25, Y / 1.25); R = 23.6; r = np.hypot(X, Y); c.X, c.Y = X, Y; c.out = r - 32.6; ring = np.clip((r - 28.3) / 4.4, -1, 1); c.Z = c.Z + 1.6 + 1.7 * np.sqrt(np.clip(1 - ring ** 2, 0, 1))
+    c = gf.mountain_badge(X / 1.25, Y / 1.25); R = 23.6; r = np.hypot(X, Y); c.X, c.Y = X, Y; c.out = r - 32.6; ring = np.clip((r - 28.3) / 4.4, -1, 1); letters = c.L == CREAM; c.Z = c.Z + 1.6 + 1.7 * np.sqrt(np.clip(1 - ring ** 2, 0, 1))
+    letters &= (r > 25) & (r < 30.9); c.Z = np.where(letters, c.Z, 7.4 + 1.7 * np.sqrt(np.clip(1 - ring ** 2, 0, 1))); c.L = np.where(letters, GREEN, np.where((r > 24.8) & (r < 31.2), CREAM, RED))
+    if PLAIN: ring = np.clip((r - 26) / 2.4, -1, 1); c.L[:] = RED; c.Z = 6.4 + 2.4 * np.sqrt(np.clip(1 - ring ** 2, 0, 1)); c.out = r - 28.4
     s = Scene(0, 27, (0, .1, .22), (0, -6.8)); G = [(-30, -2), (-20, 3), (-11, 4), (-4, 9), (3, 13), (8, 19), (11, 28), (13, 46)]; K = [(27, -3.5), (17, 0), (18, 5), (12, 9), (6, 13)]
     water = lambda x, z: np.maximum(near_line(x, z, G, [2.4, 2.6, 2.8, 3.0, 4.2, 5, 5.6, 6.4]), near_line(x, z, K, [1.3, 1.6, 2, 2.4, 2.6]))
     def ground(x, z):
@@ -241,7 +284,10 @@ def borscht(X, Y):
     c = Canvas(X, Y); p = math.radians(27); k = .25; s = Scene(0, 27, (0, k * math.sin(p), k * math.cos(p)), (0, -13)); si, co = math.sin(p), math.cos(p); r = np.random.default_rng(4)
     prof = [(12, 0), (12.6, 2.6), (12, 3.2), (18, 5.6), (23.4, 9.6), (27.4, 15), (29.4, 21), (30, 25)]; P = np.array(spline(prof[2:])); rad = lambda y: np.interp(y, P[:, 1], P[:, 0])
     s.add(spin([(0, 0), (12, 0), (12.6, 2.6), (12, 3.2), *map(tuple, P[1:]), (27.4, 25), (26, 21), (0, 21)], 160), CREAM); band = lambda y0, y1, o: spin([(10, y0)] + [(rad(y) + o, y) for y in np.linspace(y0, y1, 12)] + [(10, y1)], 160)
-    s.add(band(12.6, 20.4, .15), RED, .2); s.add(Mf.revolve(CrossSection.circle(.95, 20).translate([28.7, 0]), 160).rotate([-90, 0, 0]).translate([0, 25, 0]), COAL, .3); s.add(spin([(0, .9), (12.7, .9), (12.7, 2), (0, 2)], 120), RED, .2)
+    
+    if PLAIN: s.add(band(12.6, 20.4, .15), RED, .2)
+    else: s.add(band(19.9, 21.2, .15), RED, .2); s.add(band(11.6, 12.8, .15), RED, .2)
+    s.add(Mf.revolve(CrossSection.circle(.95, 20).translate([28.7, 0]), 160).rotate([-90, 0, 0]).translate([0, 25, 0]), COAL, .3); s.add(spin([(0, .9), (12.7, .9), (12.7, 2), (0, 2)], 120), RED, .2)
     # soup with a slow swirl, vegetables, sour cream, dill and a spoon
     n = 160; ang, d = np.meshgrid(np.linspace(0, TAU, n), np.linspace(0, 27.2, 60)); y = 21.4 + .28 * np.sin(d * .9 - 2 * ang); V = np.column_stack([(d * np.cos(ang)).ravel(), y.ravel(), (d * np.sin(ang)).ravel()]); i = np.arange(n * 60).reshape(60, n); a, b, e, f = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel(); s.add((V, np.vstack([np.column_stack([a, b, e]), np.column_stack([a, e, f])])), RED)
     for x, z, q, col in ((-17, -8, 20, CREAM), (-8, -17, 50, CREAM), (15, -10, 10, CREAM), (17, 6, 35, CREAM), (-16, 9, 60, CREAM), (4, 17, 25, CREAM), (-21, 1, 15, RED), (7, -19, 40, RED), (-6, 17.5, 10, RED), (21, -2, 60, RED)):
@@ -257,7 +303,10 @@ def borscht(X, Y):
     scene(c, s)
     def round_front(y): R_ = rad(y); return R_ * np.arcsin(np.clip(X / R_, -1, 1)), (Y - (y * co - np.sqrt(np.clip(R_ ** 2 - X ** 2, 0, None)) * si) + 13) / co
     def paint(d, col, up): m = (d < 0) & c.on; c.L[m] = col; c.Z[m] += up
-    u, v = round_front(16.5); paint(words(u, v, "GRAND FORKS", 5.2), CREAM, .8)
+    u, v = round_front(16.5); 
+    if PLAIN:
+        q = (u + 4) % 8 - 4; paint(np.maximum(abs(q) + abs(v) * 1.1 - 3, abs(u) - 28), CREAM, .5); paint(np.maximum(abs(q) + abs(v) * 1.1 - 1.5, abs(u) - 28), GREEN, .3); paint(np.maximum(abs(abs(q) - 4) + abs(v) - .9, abs(u) - 28), CREAM, .5)
+    else: paint(words(u, v, "GRAND FORKS", 5.2), GREEN, .8)
     u, v = round_front(9.2); q = (u + 2.3) % 4.6 - 2.3; edge = abs(u) - 12.4; paint(np.maximum(abs(q) + abs(v) - 1.35, edge), RED, .4); paint(np.maximum(abs(abs(q) - 2.3) + abs(v) - .8, edge), GREEN, .4); return c
 
 
@@ -269,30 +318,48 @@ def shade(c, path, k=1):
 
 
 gf.DRAW = DRAW3 = {k: DRAW[k] for k in TITLES}
-U1_LABEL = "Grand Forks BC 3D magnets - U1, 0.4 nozzle - 1 charcoal, 2 brick red, 3 cream, 4 green"
+SETS = {False: ("grand-forks-3D-magnets-with-name-U1-0.4-nozzle-4-colours", "with Grand Forks on the front", "3d-name"),
+        True: ("grand-forks-3D-magnets-picture-only-U1-0.4-nozzle-4-colours", "picture only, no words on the front", "3d-plain")}
 
 
-def pack3(got, out):
-    """One project file: all five on the first plate, then each alone. Named, with plate pictures."""
-    from multiprocessing import get_context
+def solid(V, F): return Mf(mf.Mesh(np.asarray(V, np.float32), np.asarray(F, np.uint32)))
+
+
+def pack3(got, out, plain):
+    """One project file: all five on the first plate, then each alone. Named, with plate pictures. Gives the pictures still to take."""
     import phone_plates; from phone_plates import PRINTERS, place, write as write_parts
-    solid = lambda V, F: Mf(mf.Mesh(np.asarray(V, np.float32), np.asarray(F, np.uint32))); os.makedirs(out + "/pictures", exist_ok=True)
-    t = [(TITLES[i] + " 3D magnet", [(f, solid(V, F)) for f, V, F in got[i]]) for i in got]; say = "U1, 0.4 nozzle - 1 charcoal, 2 brick red, 3 cream, 4 green"
-    plates = [("All five 3D magnets - " + say, t)] + [(f"{n} - {say}", [(n, ps)]) for n, ps in t]; spot = lambda o, bed: {i: (x, y - (34 if len(o) > 1 else 30)) for i, (x, y) in place(o, bed).items()}
-    f = out + "/grand-forks-3D-magnets-U1-0.4-nozzle-4-colours.3mf"; phone_plates.place = spot; write_parts(f, PRINTERS["snapmaker-u1"] | {"process": pt.FINE}, plates, PAL); phone_plates.place = place; jobs = []
+    name, what, pic = SETS[plain]; os.makedirs(out + "/pictures", exist_ok=True); say = "U1, 0.4 nozzle - 1 charcoal, 2 brick red, 3 cream, 4 green"
+    t = [(TITLES[i] + " 3D magnet", [(f, solid(V, F)) for f, V, F in got[i, plain]]) for i in TITLES]
+    plates = [(f"All five 3D magnets, {what} - {say}", t)] + [(f"{n}, {what} - {say}", [(n, ps)]) for n, ps in t]; spot = lambda o, bed: {i: (x, y - (34 if len(o) > 1 else 30)) for i, (x, y) in place(o, bed).items()}
+    f = f"{out}/{name}.3mf"; phone_plates.place = spot; write_parts(f, PRINTERS["snapmaker-u1"] | {"process": pt.FINE}, plates, PAL, once=True); phone_plates.place = place; jobs = []
     for q, (_, things) in enumerate(plates):
-        at = spot(things, 270); jobs.append(([(V + [*at[j], 0], F, k) for j, (_, ps) in enumerate(things) for V, F, k in [merged(ps)]], PAL, 1600 if q == 0 else 1100, 32, f"{out}/pictures/3d-{'all-five' if q == 0 else list(got)[q - 1][3:]}.png"))
-        P = np.vstack([V for V, _, _ in jobs[-1][0]]); print("plate", q + 1, "x", P[:, 0].min().round(1), P[:, 0].max().round(1), "y", P[:, 1].min().round(1), P[:, 1].max().round(1))
-    with get_context("spawn").Pool(4, maxtasksperchild=1) as pool: pool.map(shot, jobs, 1)
-    n = len(plates); finish(f, [j[-1] for j in jobs], U1_LABEL, wipe_tower_x=["120"] * n, wipe_tower_y=["215"] * n)
+        at = spot(things, 270); jobs.append(([(V + [*at[j], 0], F, k) for j, (_, ps) in enumerate(things) for V, F, k in [merged(ps)]], PAL, 1600 if q == 0 else 900, 24, f"{out}/pictures/{pic}-{'all-five' if q == 0 else list(TITLES)[q - 1][3:]}.png"))
+        P = np.vstack([V for V, _, _ in jobs[-1][0]]); assert P[:, :2].min() > 5 and P[:, 0].max() < 265 and P[:, 1].max() < 205, "too close to the edge or the wipe tower"
+    return f, jobs, f"Grand Forks BC 3D magnets, {what} - {say}"
 
 
-def build3(i): return i, four(i)
+def back_shot(got, out):
+    """All five backs, seen from behind."""
+    things, x = [], 0
+    for i in TITLES:
+        V, F, k = merged([(f, solid(V, F)) for f, V, F in got[i, False]]); V = V * [-1, 1, -1]; V = V - V.min(0); things.append((V + [x % 225, -80 * (x // 225), 0], F, k)); x += 75
+    return things, PAL, 1600, 24, out + "/pictures/3d-backs.png"
+
+
+def build3(a):
+    global PLAIN
+    id, PLAIN = a; keep = pt.label, pt.pocket; spot = []
+    def label(T, name, least): o, how, at = back_text(T, name, ABOUT[id]); spot.append(at); return o, how
+    pt.label = label; pt.pocket = lambda T, name=None, all=False: keep[1](T, all=True) if all else (spot[-1], (np.array(spot[-1]) - np.argwhere(T > 0).mean(0)[::-1]).round() * pt.PX)
+    try: return a, four(id)
+    finally: pt.label, pt.pocket = keep
 
 
 if __name__ == "__main__":
     from multiprocessing import get_context
     import pickle
-    out = sys.argv[1]; os.makedirs(out, exist_ok=True); ids = sys.argv[2:] or list(DRAW3)
-    with get_context("spawn").Pool(4, maxtasksperchild=1) as pool: got = dict(pool.imap_unordered(build3, ids, 1))
-    got = {i: got[i] for i in ids}; pickle.dump(got, open(out + "/built.pkl", "wb")); pack3(got, out)
+    out = sys.argv[1]; os.makedirs(out, exist_ok=True); p = out + "/built.pkl"; got = pickle.load(open(p, "rb")) if os.path.exists(p) else {}; todo = [(i, q) for q in (False, True) for i in TITLES if (i, q) not in got or i in sys.argv[2:]]
+    with get_context("spawn").Pool(4, maxtasksperchild=1) as pool:
+        for a, r in pool.imap_unordered(build3, todo, 1): got[a] = r
+        pickle.dump(got, open(p, "wb")); files = [pack3(got, out, q) for q in (False, True)]; pool.map(shot, [j for j in [j for _, jobs, _ in files for j in jobs] + [back_shot(got, out)] if todo or not os.path.exists(j[-1])], 1)
+    for f, jobs, note in files: finish(f, [j[-1] for j in jobs], note, wipe_tower_x=["120"] * len(jobs), wipe_tower_y=["215"] * len(jobs))
