@@ -787,7 +787,7 @@ function FacePaint({ id, face }) {
   return (
     <div className="space-y-1.5">
       <p className="text-xs font-medium text-ink/60">This face's colour</p>
-      <Swatches label="This face's colour" filaments={editor.filaments} value={painted?.colour ?? info?.colour} onChange={(key) => editor.paintFace(id, face, key)} allowed={(key) => paintAllowed(doc, id, face, key, live.includes(id) ? live : [...live, id])} />
+      <Swatches label="This face's colour" filaments={editor.filaments} value={painted?.colour ?? (info?.bands?.length ? null : info?.colour)} onChange={(key) => editor.paintFace(id, face, key)} allowed={(key) => paintAllowed(doc, id, face, key, live.includes(id) ? live : [...live, id])} />
       {painted ? (
         <button type="button" className="text-[11px] font-medium text-ink/60 underline decoration-flame underline-offset-2" onClick={() => editor.paintFace(id, face, null)}>Back to the part's colour</button>
       ) : (

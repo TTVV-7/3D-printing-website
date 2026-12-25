@@ -667,6 +667,10 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
   function startRevolve(sketchId, regions = null) {
     const s = get();
     if (s.sketch) finishSketch({ extrude: false });
+    // The extrude a finished sketch opened by itself, on this sketch: Revolve
+    // is picked instead of it, so it goes (it would leave a second part).
+    const open = s.extrude && findFeature(get().doc, s.extrude.id);
+    if (open?.sketch === sketchId) cancelExtrude();
     const sk = findFeature(get().doc, sketchId);
     if (!sk) return;
     const found = sketchRegions(sk.entities ?? []);
@@ -934,7 +938,10 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     if (!b || b.empty) return toast("That part has nothing to copy yet.");
     const { min, max } = b.bbox;
     const round = (v) => Math.round(v * 100) / 100;
-    const base = { type: "pattern", target: bodyId, kind, axis: kind === "circular" ? "z" : "x", count: kind === "circular" ? 6 : 3 };
+    // The part's box before the copies: sizes for the panel's later
+    // changes come from it, not from the part with its copies joined.
+    const box = { min: min.map(round), max: max.map(round) };
+    const base = { type: "pattern", target: bodyId, kind, axis: kind === "circular" ? "z" : "x", count: kind === "circular" ? 6 : 3, box };
     const extra = kind === "mirror" ? { at: round(max[0]) } : kind === "circular" ? { angle: 360, centre: [0, 0, round(min[2])] } : { spacing: round(max[0] - min[0] + 5) };
     const [doc, f] = addFeature(s.doc, { ...base, ...extra });
     commit(doc);
@@ -949,10 +956,13 @@ export function createEditor({ kernel, filaments, storage = globalThis.localStor
     let next = { ...f, ...patch };
     // Round an axis means round the bed's upright axis, unless told otherwise.
     if (patch.kind === "circular" && f.kind !== "circular" && !patch.axis) next.axis = "z";
-    // A kind it hasn't had yet gets the sizes it needs, from the part.
+    // The axis it has already: nothing to change.
+    if (patch.axis !== undefined && patch.axis === f.axis && Object.keys(patch).length === 1) return;
+    // A kind it hasn't had yet gets the sizes it needs, from the part (its
+    // box before the copies).
     const b = s.built?.bodies.find((x) => x.id === f.target);
-    if (b && !b.empty) {
-      const { min, max } = b.bbox;
+    if (f.box || (b && !b.empty)) {
+      const { min, max } = f.box ?? b.bbox;
       const k = { x: 0, y: 1, z: 2 }[next.axis] ?? 0;
       const round = (v) => Math.round(v * 100) / 100;
       if (next.kind === "linear" && next.spacing === undefined) next.spacing = round(max[k] - min[k] + 5);
