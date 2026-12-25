@@ -4,7 +4,7 @@ The set with its magnet lids comes first (all six on the U1, three a plate on th
 half-tree 3MFs (Weave-Trial repo). One file for the Snapmaker U1, one for a Bambu P1S with a 0.4 nozzle and an AMS.
 Also writes check-<id>.3mf, the same paint under PrusaSlicer's name.
 
-Kept under 10 MB (the most Chrome's file tool takes): half the triangles, each shape stored once, 0.01 mm coordinates. The plates
+Kept under 10 MB (the most Chrome's file tool takes): half the triangles, each shape stored once, 0.001 mm coordinates. The plates
 carry preview pictures, because Snapmaker Space rejects files without them.
 """
 import io, json, re, sys, zipfile, numpy as np, trimesh
@@ -37,7 +37,13 @@ def lighter(xml, keep=.6):
     for tol in (.02, .03, .04, .05, .06):                    # mm; stops at the first that is light enough
         g = M.simplify(tol).to_mesh()
         if len(g.tri_verts) <= keep * len(F): break
-    W, G = np.asarray(g.vert_properties)[:, :3].astype(float).round(2) + 0., np.asarray(g.tri_verts).astype(int); m = trimesh.Trimesh(W, G, process=False)
+    for _ in range(6):                                       # rounding can squash a sliver flat: collapse those until every triangle has an area and every point is its own
+        W, G = np.asarray(g.vert_properties)[:, :3].astype(float).round(3) + 0., np.asarray(g.tri_verts).astype(int); W[:, 2] = W[:, 2].clip(0)
+        flat = np.linalg.norm(np.cross(W[G[:, 1]] - W[G[:, 0]], W[G[:, 2]] - W[G[:, 0]]), axis=1) < 1e-9
+        if not flat.any() and len(np.unique(W, axis=0)) == len(W): break
+        g = Manifold(Mesh(W.astype("f4"), G.astype("u4"))).simplify(.0008).to_mesh()
+    else: raise SystemExit("still has flat triangles")
+    m = trimesh.Trimesh(W, G, process=False)
     n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-12
     k = cKDTree(np.hstack([V[F].mean(1), n * .4])).query(np.hstack([W[G].mean(1), m.face_normals * .4]))[1]; a = a[k]; old = trimesh.Trimesh(V, F, process=False)
     print(tol, len(F), "->", len(G), "faces, volume", round(old.volume), "->", round(m.volume), "mm3", flush=True)
