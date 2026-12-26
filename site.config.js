@@ -233,6 +233,14 @@ export const estimate = {
   // Snapmaker U1 build volume (270 mm cube; the Bambu's is 256). Bigger
   // parts are flagged.
   maxSizeMm: 270,
+  // The firm price, once the real slicer (slicer/) has been over the files.
+  // Same rates as above on the sliced grams and hours.
+  firm: {
+    maxTotal: 200, // $ -- bigger orders stay an estimate until you've looked
+    // Outside this many times the estimate, it stays an estimate too.
+    farLow: 0.4,
+    farHigh: 2.5,
+  },
 };
 
 // Shipping on quote requests (src/lib/quoteShipping.js): a guide price and

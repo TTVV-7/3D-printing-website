@@ -26,7 +26,13 @@
   "kv_namespaces": [{ "binding": "AI_LIMITS", "id": "1d97c22d17824be8b483fa63c36273e7" }],
   // Analytics events (cloudflare/events.js); tables in cloudflare/schema.sql.
   "d1_databases": [{ "binding": "DB", "database_name": "printyours", "database_id": "707d8a22-1761-466f-81d3-9ad1b0286eaa" }],
+  // Firm prices from the real slicer (slicer/README.md). Comment this out to
+  // turn them off; quotes then keep the instant estimate. The printyours-slicer
+  // Worker has to exist while it's here, or this one won't deploy.
+  "services": [{ "binding": "SLICER", "service": "printyours-slicer" }],
   "vars": {
+    // "on": firm prices for multi-colour files too, colour changes and waste included.
+    "COLOUR_PRICES": "off",
     "AI_PER_VISITOR": "5",
     "AI_PER_DAY": "60"
   },

@@ -1,0 +1,22 @@
+// The slicer's own Worker, apart from the site's (../wrangler.jsonc), so that
+// nothing here can stop the site from deploying. Needs the Workers Paid plan.
+// See README.md for how it's deployed and turned on.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "printyours-slicer",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-01",
+  // Only the site's Worker can call it, through its SLICER binding.
+  "workers_dev": false,
+  "preview_urls": false,
+  "containers": [
+    {
+      "class_name": "Slicer",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "./Dockerfile" } }
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "SLICER", "class_name": "Slicer" }] },
+  "exports": { "Slicer": { "type": "durable-object", "storage": "sqlite" } },
+  "observability": { "enabled": true }
+}

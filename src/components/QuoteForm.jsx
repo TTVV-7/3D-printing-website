@@ -3,6 +3,7 @@ import { Loader2, CheckCircle2, AlertCircle, ArrowRight, ChevronDown } from "luc
 import { clsx } from "clsx";
 import { FileDrop } from "./FileDrop.jsx";
 import { InstantEstimate, useInstantEstimate } from "./InstantEstimate.jsx";
+import { useFirmPrice } from "../lib/useFirmPrice.js";
 import { DELIVERY_EMPTY, Delivery, deliveryEntry, useDelivery } from "./Delivery.jsx";
 import { QuoteGolem } from "./QuoteGolem.jsx";
 import { track } from "@vercel/analytics";
@@ -57,8 +58,8 @@ function Submitted({ entry, onReset }) {
       <h3 className="text-2xl font-semibold">Request received</h3>
       <p className="mx-auto mt-2 max-w-sm leading-relaxed text-ink/65">
         Thanks {entry.name.split(" ")[0]}. I'll reply to{" "}
-        <span className="font-medium text-ink">{entry.email}</span> within one business day with
-        a quote and a realistic turnaround.
+        <span className="font-medium text-ink">{entry.email}</span> within one business day with{" "}
+        {entry.estimate?.firm ? <>a realistic turnaround. Your firm price is ${entry.estimate.price[0]} before tax and shipping.</> : "a quote and a realistic turnaround."}
       </p>
       <p className="mt-3 font-mono text-xs text-ink/40">Ref {entry.id.slice(0, 8).toUpperCase()}</p>
       {import.meta.env.VITE_ACCOUNTS === "1" && (
@@ -142,7 +143,13 @@ export function QuoteForm({
   const [more, setMore] = useState(false);
 
   const estimate = useInstantEstimate(files, form);
-  const delivery = useDelivery(form, estimate);
+  // Things the slicer can't put a price on keep the whole request an estimate.
+  const needsALook =
+    Boolean(form.url.trim()) ||
+    files.some((f) => ![...IMAGE_EXTENSIONS, ".stl", ".3mf"].some((x) => f.name.toLowerCase().endsWith(x))) ||
+    Object.values(personalise).some((v) => v?.items?.some((it) => !isEmpty(it)));
+  const firm = useFirmPrice(estimate, form, needsALook);
+  const delivery = useDelivery(form, firm.order ? { ...estimate, order: firm.order } : estimate);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -200,7 +207,7 @@ export function QuoteForm({
     // Each model gets its own price range and a still of it, for the admin
     // panel, your notification email and the customer's confirmation email.
     // A preview that fails is skipped quietly.
-    const est = estimate.order;
+    const est = firm.order ?? estimate.order;
     const models = estimate.parts.filter((p) => p.status === "ok" || p.status === "error");
     if (models.length) {
       const lib = await import("../lib/meshEstimate.js");
@@ -218,6 +225,7 @@ export function QuoteForm({
           grams: p.grams,
           hours: p.hours,
           price: [p.low, p.high],
+          inches: part.inches,
           tooBig: part.checks.tooBig,
         };
         try {
@@ -283,7 +291,7 @@ export function QuoteForm({
 
     // The instant estimate, if any, rides along in the cost fields so it
     // shows next to the request in the admin panel, and as a range in
-    // `estimate` for the emails. It's never binding.
+    // `estimate` for the emails. It only binds as a firm price.
     const firstMesh = estimate.parts[0]?.file.name ?? null;
     const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -315,6 +323,9 @@ export function QuoteForm({
       estimate: est
         ? {
             price: [est.low, est.high],
+            // The Worker prices the files again before this counts
+            // (cloudflare/firm-price.js).
+            firm: Boolean(firm.order),
             setupPerPart: estimateConfig.setupPerPart,
             minimumOrder: estimateConfig.orderMinimum,
             // Some of what was sent still needs pricing by hand.
@@ -345,6 +356,7 @@ export function QuoteForm({
         hasFiles: uploaded.length > 0,
         hasLink: Boolean(entry.url),
         hasEstimate: Boolean(est),
+        firmPrice: Boolean(firm.order),
       });
       setSubmitted(entry);
       setForm(EMPTY);
@@ -390,6 +402,7 @@ export function QuoteForm({
           estimate so the price visibly follows them. */}
       <InstantEstimate
         estimate={estimate}
+        firm={firm}
         material={form.material}
         quality={form.quality}
         onQuantity={(q) => setForm((f) => ({ ...f, quantity: String(q) }))}

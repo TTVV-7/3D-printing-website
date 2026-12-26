@@ -1,0 +1,24 @@
+// The private test copy (worker.js here). Separate from the live site in every
+// way: its own Worker, address and bucket, and none of the site's database,
+// secrets or email. It shares only the slicer, and so the slicer's cap.
+//
+//   npm run build:test && npx wrangler deploy -c test-site/wrangler.jsonc
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "printyours-test",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "../dist", "binding": "ASSETS", "run_worker_first": true },
+  "r2_buckets": [{ "binding": "UPLOADS", "bucket_name": "printyours-test-uploads" }],
+  "services": [{ "binding": "SLICER", "service": "printyours-slicer" }],
+  // The code only tries to email when it has a key; this one isn't real.
+  "vars": { "RESEND_API_KEY": "test-copy", "COLOUR_PRICES": "on" },
+  "alias": {
+    "@vercel/blob/client": "../cloudflare/blob-r2.js",
+    "@vercel/blob": "../cloudflare/blob-r2.js"
+  },
+  "observability": { "enabled": true }
+}

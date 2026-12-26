@@ -8,7 +8,8 @@
     "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-ssr && node scripts/prerender.js && node scripts/model-pages.js",
     "preview": "vite preview",
     "test": "node --test \"src/**/*.test.js\"",
-    "build:cf": "CF_BUILD=1 VITE_STICKER_AI=1 VITE_PRICE_CHAT=1 VITE_MODELS_API=1 VITE_ACCOUNTS=1 VITE_TURNSTILE_SITE_KEY=${VITE_TURNSTILE_SITE_KEY:-0x4AAAAAAFhKosioDHv2xsOm} npm run build && node cloudflare/write-headers.mjs",
+    "build:cf": "CF_BUILD=1 VITE_STICKER_AI=1 VITE_PRICE_CHAT=1 VITE_MODELS_API=1 VITE_ACCOUNTS=1 VITE_FIRM_PRICE=1 VITE_TURNSTILE_SITE_KEY=${VITE_TURNSTILE_SITE_KEY:-0x4AAAAAAFhKosioDHv2xsOm} npm run build && node cloudflare/write-headers.mjs",
+    "build:test": "VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA npm run build:cf",
     "dev:cf": "npm run build:cf && npx wrangler dev",
     "deploy:cf": "npm run build:cf && npx wrangler deploy"
   },
