@@ -2,5 +2,11 @@
  "orca": { "view": [ 1, 0.1, 0.12 ], "size": 80, "keep": 0.42 },
  "lunar-rover": { "view": [ -1, 0.2, -0.45 ], "size": 78 },
  "base-observatory": { "view": [ -0.85, 0.16, -1 ], "size": 58 },
- "science-world": { "view": [ 0.35, 0.2, 1 ], "size": 78 }
+ "science-world": { "view": [ 0.35, 0.2, 1 ], "size": 78 },
+ "astronaut": { "view": [ -0.3, 0.08, -1 ], "size": 72, "swap": { "#ffb62d": "#1c1c1e", "#ff7b20": "#9aa0a8", "#a8ffff": "#1c1c1e" } },
+ "flying-saucer": { "view": [ -0.3, 0.28, -1 ], "size": 76 },
+ "cow": { "view": [ 1, 0.1, 0.35 ], "size": 76 },
+ "semi-truck": { "view": [ -1, 0.18, -0.5 ], "size": 84 },
+ "ship-tug": { "view": [ -1, 0.18, 0.45 ], "size": 80 },
+ "planetarium": { "view": [ 0.35, 0.2, 1 ], "size": 78 }
 }

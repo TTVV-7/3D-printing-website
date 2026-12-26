@@ -105,10 +105,10 @@ def stand(z, m, fine, tall, keep):
     return np.maximum(H, FACE_H)
 
 
-def pocket(H, out, aside=0):
-    """The place for the magnet: near the middle (or `aside` mm to the right of it), with room round it, where the piece is tall enough to hide it."""
+def pocket(H, out, aside=0, down=0):
+    """The place for the magnet: near the middle (or `aside` mm to the right of it, `down` mm below it), with room round it, where the piece is tall enough to hide it."""
     deep = nd.distance_transform_edt(np.pad(out, 1))[1:-1, 1:-1] * P
-    yy, xx = np.mgrid[:H.shape[0], :H.shape[1]] * P; cy, cx = yy[out].mean(), xx[out].mean() + aside
+    yy, xx = np.mgrid[:H.shape[0], :H.shape[1]] * P; cy, cx = yy[out].mean() + down, xx[out].mean() + aside
     n = round((MAG_R + .8) / P); yx = np.hypot(*np.mgrid[-n:n + 1, -n:n + 1]) <= n
     high = nd.minimum_filter(np.where(out, H, 0), footprint=yx)
     score = np.minimum(deep, 6) - .05 * np.hypot(yy - cy, xx - cx) - 6 * np.clip(ROOF - high, 0, None)
@@ -118,8 +118,9 @@ def pocket(H, out, aside=0):
 
 
 def pair(H, out, apart=13):
-    """Two magnets, side by side, for the heavier pieces with real depth."""
-    a, r, H = pocket(H, out, -apart); b, s, H = pocket(H, out, apart)
+    """Two magnets, side by side (one above the other in a narrow piece), for the heavier pieces with real depth."""
+    x, y = (0, apart) if out.any(1).sum() > 1.2 * out.any(0).sum() else (apart, 0)
+    a, r, H = pocket(H, out, -x, -y); b, s, H = pocket(H, out, x, y)
     return a + b, min(r, s), H
 
 
@@ -162,6 +163,7 @@ def plan(item, cap):
     top = np.maximum(FACE_H + r, FACE_H)
     if o.get("tall"): top = stand(z, m, r, o["tall"], o.get("keep", .5))
     # colours
+    for a, b in o.get("swap", {}).items(): C[np.abs(C - rgb(a)).max(-1) < .12] = rgb(b)      # one of the model's colours for another
     px = C[m]; take = np.random.default_rng(1).choice(len(px), min(len(px), 20000), replace=False)
     if "bright" in o: C = np.clip(C * o["bright"], 0, 1); px = C[m]
     names = o.get("colours") or pick_colours(px[take], 4, o.get("allowed"), o.get("force", []), o.get("ban", ()))

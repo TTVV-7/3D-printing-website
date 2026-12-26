@@ -40,6 +40,7 @@ Magnets with real depth stand 15 to 19 mm off the fridge, like the front half of
 ```sh
 node capture.mjs --3d $WD /tmp/cap3
 python3 print_files.py --3d $WD /tmp/cap3 ./out --plate 3d moon lunar-rover base-observatory science-world orca
+python3 print_files.py --3d $WD /tmp/cap3 ./out --plate 3d-2 astronaut flying-saucer planetarium cow semi-truck ship-tug
 ```
 
 To add a piece: a line in `items.py`, run the steps, look at its picture, and fix its angle or colours in `tune.py`.
