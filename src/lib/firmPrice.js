@@ -49,3 +49,7 @@ export function firmPrice(slices, options, cfg) {
 export function farOff(price, estimate, cfg) {
   return price < estimate * cfg.firm.farLow || price > estimate * cfg.firm.farHigh;
 }
+
+// How long to wait for the slicer before keeping the estimate: it answers in
+// about 20 s when it has to wake up, then in 4 to 9 s a file.
+export const sliceLimitMs = (files) => 45_000 + 10_000 * (files - 1);

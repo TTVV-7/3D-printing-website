@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { estimate as cfg } from "../../site.config.js";
-import { farOff, firmPrice, sliceOptions, typeOf } from "./firmPrice.js";
+import { farOff, firmPrice, sliceLimitMs, sliceOptions, typeOf } from "./firmPrice.js";
 import { MAX_FILE_BYTES } from "./limits.js";
 import { turnstileHeaders, waitForToken } from "./turnstile.js";
 
 // Swaps the instant estimate for a firm price once the real slicer has been
 // over every file (/api/slice, cloudflare/slice.js). Only in the Cloudflare
-// build. Whatever goes wrong, a cap reached included, the estimate just stays.
+// build. Whatever goes wrong, a cap reached or a slow slicer included, the
+// estimate just stays.
 const ENABLED = import.meta.env.VITE_FIRM_PRICE === "1";
 const MAX_FILES = 10;
 const SETTLE_MS = 700; // wait for someone to finish choosing options
@@ -76,7 +77,13 @@ export function useFirmPrice(estimate, form, blocked) {
     const todo = jobs.filter((j) => !answers[j.key] || (!answers[j.key].ok && !FINAL.has(answers[j.key].reason)));
     if (!todo.length) return;
     const stop = new AbortController();
+    let limit;
+    let late = false;
     const timer = setTimeout(async () => {
+      limit = setTimeout(() => {
+        late = true;
+        stop.abort();
+      }, sliceLimitMs(todo.length));
       for (const job of todo) {
         let answer;
         try {
@@ -84,13 +91,16 @@ export function useFirmPrice(estimate, form, blocked) {
         } catch {
           answer = { ok: false, reason: "down" };
         }
-        if (stop.signal.aborted) return;
+        if (late) answer = { ok: false, reason: "slow" };
+        else if (stop.signal.aborted) return;
         setAnswers((a) => ({ ...a, [job.key]: answer }));
-        if (!answer.ok) return; // one file without an answer: no firm price
+        if (!answer.ok) break; // one file without an answer: no firm price
       }
+      clearTimeout(limit);
     }, SETTLE_MS);
     return () => {
       clearTimeout(timer);
+      clearTimeout(limit);
       stop.abort();
     };
     // Starts over only when the files or choices change, not on each answer.
