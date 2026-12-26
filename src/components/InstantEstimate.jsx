@@ -16,6 +16,8 @@ export const fileKey = (f) => `${f.name}-${f.size}`;
 const isMesh = (f) => MESH_EXTENSIONS.some((ext) => f.name.toLowerCase().endsWith(ext));
 
 // Measures every STL / 3MF in `files` once and works out the order estimate.
+// A part's status is "loading", "ok", "error" (can't be read) or "stale" (the
+// code didn't load: offline, or the site was updated since the page opened).
 // Returns { parts, order, toggleInches } where `order` is null until something
 // measurable is attached and each measured part carries its `geometries` for
 // the preview. three.js and the maths load on the first model only.
@@ -27,12 +29,13 @@ export function useInstantEstimate(files, options, colours = {}) {
   const meshes = files.filter(isMesh);
 
   useEffect(() => {
-    const todo = meshes.filter((f) => !measures[fileKey(f)]);
+    const todo = meshes.filter((f) => !measures[fileKey(f)] || measures[fileKey(f)].status === "stale");
     if (!todo.length) return;
     setMeasures((m) => ({ ...m, ...Object.fromEntries(todo.map((f) => [fileKey(f), { status: "loading" }])) }));
 
     (async () => {
-      const mod = lib || (await import("../lib/meshEstimate.js"));
+      const mod = lib || (await import("../lib/meshEstimate.js").catch(() => null));
+      if (!mod) return setMeasures((m) => ({ ...m, ...Object.fromEntries(todo.map((f) => [fileKey(f), { status: "stale" }])) }));
       setLib(mod);
       for (const f of todo) {
         let result;
@@ -190,6 +193,18 @@ function PartRow({ part, onToggleInches, selected, onSelect, colour, onColour, o
     return (
       <li className="flex items-center gap-2 text-ink/55">
         <Loader2 size={13} className="animate-spin" /> Measuring {part.file.name}…
+      </li>
+    );
+  }
+  if (part.status === "stale") {
+    return (
+      <li className="flex items-start gap-1.5 text-amber-700">
+        <AlertCircle size={13} className="mt-0.5 flex-shrink-0" />
+        <span>
+          The instant estimate didn't load for {part.file.name}.{" "}
+          <button type="button" onClick={() => location.reload()} className="font-semibold underline underline-offset-4">Refresh the page</button>{" "}
+          and add the file again, or send this as it is and I'll price it by hand.
+        </span>
       </li>
     );
   }
@@ -404,7 +419,7 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
                 <Loader2 size={13} className="mt-0.5 flex-shrink-0 animate-spin text-flame" />
                 <span>
                   <strong className="font-semibold">Working out your firm price.</strong> The slicer is going over your{" "}
-                  {parts.length === 1 ? "file" : "files"}, usually in under 30 seconds, or up to two minutes for very detailed ones.
+                  {parts.length === 1 ? "file" : "files"}, usually in under 30 seconds. If it takes much longer, this estimate stays and I'll confirm the price by email.
                   You can carry on or send this now.
                 </span>
               </>

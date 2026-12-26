@@ -6,6 +6,7 @@ import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { unzipSync, strFromU8 } from "three/examples/jsm/libs/fflate.module.js";
 
 import { partUsage, partEstimate, estimateOrder } from "./estimateMath.js";
+import { readModel } from "./read3mf.js";
 
 // The price maths lives in estimateMath.js (no three.js), so the server's
 // price chat can use it too.
@@ -30,11 +31,6 @@ function parseTransform(attr) {
   return m;
 }
 
-// Children and attributes by local name, so namespace prefixes don't matter.
-const kids = (node, name) => Array.from(node?.children || []).filter((c) => c.localName === name);
-const kid = (node, name) => kids(node, name)[0];
-const attr = (node, name) => Array.from(node.attributes).find((a) => a.localName === name)?.value;
-
 // Reads a 3MF into one geometry per build item, in millimetres. Handles plain
 // 3MFs and Bambu Studio / Orca projects, which keep each part in its own
 // 3D/Objects/*.model file behind p:path components -- three's 3MFLoader
@@ -53,55 +49,66 @@ export function parse3mf(buffer, seen = {}) {
   const models = {};
   let rels = null;
   for (const [name, bytes] of Object.entries(zip)) {
-    const text = strFromU8(bytes);
-    if (/_rels\/\.rels$/i.test(name)) rels = text;
+    if (/_rels\/\.rels$/i.test(name)) rels = strFromU8(bytes);
     else if (CONFIG.test(name)) {
-      if (new Set(Array.from(text.matchAll(/key="extruder" value="([1-9]\d*)"/g), (m) => m[1])).size > 1) seen.coloured = true;
+      if (new Set(Array.from(strFromU8(bytes).matchAll(/key="extruder" value="([1-9]\d*)"/g), (m) => m[1])).size > 1) seen.coloured = true;
     } else {
-      if (/ (paint_color|slic3rpe:mmu_segmentation)="[^"]/.test(text)) seen.coloured = true;
-      models["/" + name.replace(/^\//, "")] = new DOMParser().parseFromString(text, "application/xml").documentElement;
+      const model = readModel(bytes);
+      if (model.coloured) seen.coloured = true;
+      models["/" + name.replace(/^\//, "")] = model;
     }
   }
   const target = rels?.match(/Target="([^"]+\.model)"/i)?.[1];
   const rootPath = target ? "/" + target.replace(/^\//, "") : Object.keys(models).find((p) => /^\/3D\/3dmodel\.model$/i.test(p));
   const root = models[rootPath];
-  if (!root) throw new Error("No 3D model inside this 3MF");
+  if (!root?.found) throw new Error("No 3D model inside this 3MF");
 
-  const v = new Vector3();
-  function emit(out, path, id, matrix, depth) {
+  // Calls use(object, unit, matrix) for each mesh an object is made of.
+  function walk(path, id, matrix, depth, use) {
     const model = models[path];
-    const object = depth < 16 && kids(kid(model, "resources"), "object").find((o) => o.getAttribute("id") === id);
+    const object = depth < 16 && model?.objects[id];
     if (!object) return;
-    const unit = UNIT_MM[model.getAttribute("unit") || "millimeter"] ?? 1;
-
-    const mesh = kid(object, "mesh");
-    if (mesh) {
-      const coords = kids(kid(mesh, "vertices"), "vertex").map((n) => ["x", "y", "z"].map((k) => parseFloat(n.getAttribute(k)) * unit));
-      // A mirroring transform flips the winding; undo it so volumes don't cancel.
-      const corners = matrix.determinant() < 0 ? ["v1", "v3", "v2"] : ["v1", "v2", "v3"];
-      for (const t of kids(kid(mesh, "triangles"), "triangle")) {
-        const tri = corners.map((a) => coords[Number(t.getAttribute(a))]);
-        if (tri.some((c) => !c)) continue;
-        for (const c of tri) {
-          v.set(c[0], c[1], c[2]).applyMatrix4(matrix);
-          out.push(v.x, v.y, v.z);
-        }
-      }
-    }
-    for (const comp of kids(kid(object, "components"), "component")) {
-      const m = matrix.clone().multiply(parseTransform(comp.getAttribute("transform")));
-      emit(out, attr(comp, "path") || path, comp.getAttribute("objectid"), m, depth + 1);
+    if (object.vertices) use(object, UNIT_MM[model.unit] ?? 1, matrix);
+    for (const comp of object.components) {
+      walk(comp.path || path, comp.objectid, matrix.clone().multiply(parseTransform(comp.transform)), depth + 1, use);
     }
   }
 
+  // Writes a mesh's triangles into `out` from `n` on; returns the new end.
+  function write(out, n, { vertices, triangles }, unit, matrix) {
+    const m = matrix.elements;
+    const p = new Float64Array(vertices.n);
+    for (let i = 0; i < p.length; i += 3) {
+      const x = vertices.a[i] * unit, y = vertices.a[i + 1] * unit, z = vertices.a[i + 2] * unit;
+      p[i] = m[0] * x + m[4] * y + m[8] * z + m[12];
+      p[i + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+      p[i + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+    }
+    // A mirroring transform flips the winding; undo it so volumes don't cancel.
+    const [second, third] = matrix.determinant() < 0 ? [2, 1] : [1, 2];
+    const count = p.length / 3;
+    const t = triangles.a;
+    for (let i = 0; i < triangles.n; i += 3) {
+      if (t[i] >= count || t[i + 1] >= count || t[i + 2] >= count) continue;
+      for (const c of [t[i], t[i + second], t[i + third]]) {
+        out[n++] = p[c * 3];
+        out[n++] = p[c * 3 + 1];
+        out[n++] = p[c * 3 + 2];
+      }
+    }
+    return n;
+  }
+
   const geometries = [];
-  for (const item of kids(kid(root, "build"), "item")) {
-    if (item.getAttribute("printable") === "0") continue;
-    const out = [];
-    emit(out, attr(item, "path") || rootPath, item.getAttribute("objectid"), parseTransform(item.getAttribute("transform")), 0);
-    if (!out.length) continue;
+  for (const item of root.items) {
+    if (item.printable === "0") continue;
+    const meshes = [];
+    walk(item.path || rootPath, item.objectid, parseTransform(item.transform), 0, (...mesh) => meshes.push(mesh));
+    const out = new Float32Array(meshes.reduce((sum, [o]) => sum + o.triangles.n * 3, 0));
+    const n = meshes.reduce((at, mesh) => write(out, at, ...mesh), 0);
+    if (!n) continue;
     const g = new BufferGeometry();
-    g.setAttribute("position", new BufferAttribute(new Float32Array(out), 3));
+    g.setAttribute("position", new BufferAttribute(n === out.length ? out : out.slice(0, n), 3));
     geometries.push(g);
   }
   return geometries;

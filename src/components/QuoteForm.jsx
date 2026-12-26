@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, CheckCircle2, AlertCircle, ArrowRight, ChevronDown } from "lucide-react";
 import { clsx } from "clsx";
 import { FileDrop } from "./FileDrop.jsx";
@@ -33,6 +33,29 @@ const QUALITIES = [
   { value: "Extra fine 0.08mm", label: "Extra fine: 0.08 mm, smoothest, slowest" },
   { value: "Adaptive", label: "Adaptive: fine on curves, quick on straight walls" },
 ];
+
+// The code for measuring, previewing and uploading files, fetched as the form
+// comes near the screen: the first estimate is quicker, and the form keeps
+// working if the site is updated while the page is open.
+function useWarmUp() {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!ref.current || !window.IntersectionObserver) return;
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      seen.disconnect();
+      for (const load of [
+        () => import("../lib/meshEstimate.js"),
+        () => import("./PreviewScene.js"),
+        () => import("../colours/paint.js"),
+        () => import("@vercel/blob/client"),
+      ]) load().catch(() => {});
+    }, { rootMargin: "600px" });
+    seen.observe(ref.current);
+    return () => seen.disconnect();
+  }, []);
+  return ref;
+}
 
 const EMPTY = {
   name: "", email: "", details: "", url: "",
@@ -142,6 +165,7 @@ export function QuoteForm({
   const [submitted, setSubmitted] = useState(null);
   const [error, setError] = useState(null);
   const turnstile = useTurnstile();
+  const warmUp = useWarmUp();
   // Phones get the four fields that matter; the rest opens on request.
   // Wider screens always show everything.
   const [more, setMore] = useState(false);
@@ -249,12 +273,13 @@ export function QuoteForm({
     const est = firm.order ?? estimate.order;
     const models = estimate.parts.filter((p) => p.status === "ok" || p.status === "error");
     if (models.length) {
-      const lib = await import("../lib/meshEstimate.js");
+      // Without this code the request still goes, just without its own figures.
+      const lib = await import("../lib/meshEstimate.js").catch(() => null);
       const { snapshot } = await import("./PreviewScene.js").catch(() => ({ snapshot: null }));
-      const { paintOf } = await import("../colours/paint.js");
+      const { paintOf } = await import("../colours/paint.js").catch(() => ({ paintOf: () => null }));
       for (const [i, part] of models.entries()) {
         const item = uploaded[files.indexOf(part.file)];
-        if (!item) continue;
+        if (!item || !lib) continue;
         if (part.status !== "ok" || part.checks.unreliable) {
           item.estimate = { error: part.status === "ok" ? "measurements look off" : "couldn't read the file" };
           continue;
@@ -418,7 +443,7 @@ export function QuoteForm({
   if (submitted) return <Submitted entry={submitted} onReset={() => setSubmitted(null)} />;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form ref={warmUp} onSubmit={handleSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name" required>
           <input className="field" value={form.name} onChange={set("name")} autoComplete="name" required />
