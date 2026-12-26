@@ -180,7 +180,7 @@ def write(path, title, pieces, presets):
     for (name, ps), (x, y) in zip(pieces, at):
         comps = parts = ""
         for c, s in ps:
-            n += 1; k = s.to_mesh(); V, F = np.asarray(k.vert_properties)[:, :3], np.asarray(k.tri_verts)
+            n += 1; k = s.to_mesh(); V, F = np.array(k.vert_properties)[:, :3], np.asarray(k.tri_verts); V[V[:, 2] < .02, 2] = 0       # simplify() can push the underside a few microns below the plate, and Snapmaker Orca crashes on that
             res.append(f'<object id="{n}" type="model"><mesh><vertices>' + "".join('<vertex x="%.3f" y="%.3f" z="%.3f"/>' % tuple(v) for v in V.tolist())
                        + "</vertices><triangles>" + "".join('<triangle v1="%d" v2="%d" v3="%d"/>' % tuple(t) for t in F.tolist()) + "</triangles></mesh></object>")
             comps += f'<component objectid="{n}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>'
