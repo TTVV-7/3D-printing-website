@@ -1,0 +1,134 @@
+[
+ {
+  "id": "fossil-magnets",
+  "title": "Fossil fridge magnets (1 colour: bone or grey)",
+  "colours": "1 colour: bone or grey",
+  "text": "Ammonite, trilobite, sand dollar and fern fossil, carved in relief. Each one has a pocket in the back for a 6 x 3 mm disc magnet, which you glue in. Made for a 0.2 mm nozzle and 0.10 mm layers. Flat on the plate, no supports."
+ },
+ {
+  "id": "block-print-magnets",
+  "title": "Block print fridge magnets: salmon, moth, mushrooms, mountain (2 colours: light and dark)",
+  "colours": "2 colours: light and dark",
+  "text": "Small magnets that look like lino prints, with the tool marks left in. Each one has a pocket in the back for a 6 x 3 mm disc magnet, which you glue in. Made for a 0.2 mm nozzle and 0.10 mm layers. Flat on the plate, no supports. The dark colour starts at 4 mm, so there is one filament change by layer."
+ },
+ {
+  "id": "block-print-magnets-2",
+  "title": "Block print fridge magnets: bee, sunflower, wave, moon, snail, lighthouse (2 colours: light and dark)",
+  "colours": "2 colours: light and dark",
+  "text": "Six more magnets that look like lino prints. Each one has a pocket in the back for a 6 x 3 mm disc magnet, which you glue in. Made for a 0.2 mm nozzle and 0.10 mm layers. Flat on the plate, no supports. The dark colour starts at 4 mm, so there is one filament change by layer."
+ },
+ {
+  "id": "tiny-things-magnets",
+  "title": "Tiny things fridge magnets: mix tape, sardines, instant camera, moka pot (2 colours: light and dark)",
+  "colours": "2 colours: light and dark",
+  "text": "Everyday things, very small, with readable labels. Each one has a pocket in the back for a 6 x 3 mm disc magnet, which you glue in. Made for a 0.2 mm nozzle and 0.10 mm layers. Flat on the plate, no supports. The dark colour starts at 4 mm, so there is one filament change by layer."
+ },
+ {
+  "id": "nature-magnets",
+  "title": "Nature fridge magnets: shell, starfish, stag beetle, pinecone, monstera leaf, feather (1 colour: any)",
+  "colours": "1 colour: any",
+  "text": "Six carved magnets in relief. Each one has a pocket in the back for a 6 x 3 mm disc magnet, which you glue in. Made for a 0.2 mm nozzle and 0.10 mm layers. Flat on the plate, no supports."
+ },
+ {
+  "id": "kitchen-magnets",
+  "title": "Kitchen fridge magnets: ramen, pickles, popcorn, toaster (2 colours: cream and red)",
+  "colours": "2 colours: cream and red",
+  "text": "Four small food magnets. Each one has a pocket in the back for a 6 x 3 mm disc magnet, which you glue in. Made for a 0.2 mm nozzle and 0.10 mm layers. Flat on the plate, no supports. The dark colour starts at 4 mm, so there is one filament change by layer."
+ },
+ {
+  "id": "retro-magnets",
+  "title": "Retro tech fridge magnets: boombox, record player, handheld, typewriter, TV, arcade, phone, camper (2 colours: cream and teal)",
+  "colours": "2 colours: cream and teal",
+  "text": "Eight small machines from before phones did it all. Each one has a pocket in the back for a 6 x 3 mm disc magnet, which you glue in. Made for a 0.2 mm nozzle and 0.10 mm layers. Flat on the plate, no supports. The dark colour starts at 4 mm, so there is one filament change by layer."
+ },
+ {
+  "id": "kitchen-chart-magnets",
+  "title": "Kitchen chart magnets: cups to ml, egg times, coffee ratio, oven F to C, safe temperatures, dishwasher sign (2 colours: cream and navy)",
+  "colours": "2 colours: cream and navy",
+  "text": "The numbers you keep looking up, on the fridge. Oven temperatures are rounded to the nearest 10 C. Cooking temperatures are the USDA minimums (steak and pork need a 3 minute rest); other countries differ, so check your own. Turn the dishwasher sign round to switch from clean to dirty. Each one has a pocket in the back for a 6 x 3 mm disc magnet, which you glue in. Made for a 0.2 mm nozzle and 0.10 mm layers. Flat on the plate, no supports. The dark colour starts at 4 mm, so there is one filament change by layer."
+ },
+ {
+  "id": "workshop-chart-magnets",
+  "title": "Workshop chart magnets: inch to mm, metric tap and clearance drills, filament temperatures (2 colours: light and black)",
+  "colours": "2 colours: light and black",
+  "text": "For the tool chest or the printer. Drill sizes are for coarse threads in mm. Filament temperatures are starting points in C; follow the spool where it differs. Each one has a pocket in the back for a 6 x 3 mm disc magnet, which you glue in. Made for a 0.2 mm nozzle and 0.10 mm layers. Flat on the plate, no supports. The dark colour starts at 4 mm, so there is one filament change by layer."
+ },
+ {
+  "id": "cat-magnets",
+  "title": "Black cat fridge magnets: loaf, stretch, box, moonlit window (2 colours: cream and black)",
+  "colours": "2 colours: cream and black",
+  "text": "Four cats doing what cats do. Each one has a pocket in the back for a 6 x 3 mm disc magnet, which you glue in. Made for a 0.2 mm nozzle and 0.10 mm layers. Flat on the plate, no supports. The dark colour starts at 4 mm, so there is one filament change by layer."
+ },
+ {
+  "id": "screw-gauge-card",
+  "title": "Screw gauge card, M2 to M6, wallet size (2 colours: light and black)",
+  "colours": "2 colours: light and black",
+  "text": "Find a screw's size and length without calipers. Made for a 0.2 mm nozzle and 0.10 mm layers. Flat on the plate, no supports."
+ },
+ {
+  "id": "hardware-drawer-labels",
+  "title": "Hardware drawer labels, 112 metric screws, nuts and washers (2 colours: light and black)",
+  "colours": "2 colours: light and black",
+  "text": "36 x 11 mm labels with a drawing of each part. Made for a 0.2 mm nozzle and 0.10 mm layers. Flat on the plate, no supports."
+ },
+ {
+  "id": "herb-markers",
+  "title": "Herb garden markers: basil, mint, rosemary, thyme, cilantro, chives, parsley, dill, sage, oregano (4 colours: cream, dark green, leaf green, red)",
+  "colours": "4 colours: cream, dark green, leaf green, red",
+  "text": "Ten plant markers with a sculpted plant and a name you can read from standing height. About 135 mm tall. Print in PETG or ASA for outdoors. Made for the Snapmaker U1 with a 0.4 mm nozzle and 0.20 mm layers. Sculpted in relief, with the colours all over it. Lies flat on the plate, with ironing on for the top surfaces. No supports."
+ },
+ {
+  "id": "vegetable-markers",
+  "title": "Vegetable garden markers: tomato, peppers, strawberry, carrots, lettuce, cucumber, beans, sunflower (4 colours: cream, dark green, leaf green, red)",
+  "colours": "4 colours: cream, dark green, leaf green, red",
+  "text": "Eight plant markers with a sculpted plant and a name. About 135 mm tall. Print in PETG or ASA for outdoors. Made for the Snapmaker U1 with a 0.4 mm nozzle and 0.20 mm layers. Sculpted in relief, with the colours all over it. Lies flat on the plate, with ironing on for the top surfaces. No supports."
+ },
+ {
+  "id": "houseplant-magnets",
+  "title": "House plant fridge magnets: snake plant, cactus, monstera, aloe, pothos, fern (4 colours: cream, dark green, leaf green, terracotta)",
+  "colours": "4 colours: cream, dark green, leaf green, terracotta",
+  "text": "Six potted plants that never need water. Each one has a pocket in the back for a 10 x 2 mm disc magnet, which you glue in. Made for the Snapmaker U1 with a 0.4 mm nozzle and 0.20 mm layers. Sculpted in relief, with the colours all over it. Lies flat on the plate, with ironing on for the top surfaces. No supports."
+ },
+ {
+  "id": "bird-magnets",
+  "title": "Backyard bird fridge magnets: chickadee, robin, varied thrush, junco, nuthatch (4 colours: cream, black, rust, grey blue)",
+  "colours": "4 colours: cream, black, rust, grey blue",
+  "text": "Five birds of the Pacific Northwest on a branch. Each one has a pocket in the back for a 10 x 2 mm disc magnet, which you glue in. Made for the Snapmaker U1 with a 0.4 mm nozzle and 0.20 mm layers. Sculpted in relief, with the colours all over it. Lies flat on the plate, with ironing on for the top surfaces. No supports."
+ },
+ {
+  "id": "blue-and-gold-bird-magnets",
+  "title": "Blue and gold bird magnets: Steller's jay, goldfinch, bluebird (4 colours: white, black, blue, gold)",
+  "colours": "4 colours: white, black, blue, gold",
+  "text": "Three bright birds on a branch. Each one has a pocket in the back for a 10 x 2 mm disc magnet, which you glue in. Made for the Snapmaker U1 with a 0.4 mm nozzle and 0.20 mm layers. Sculpted in relief, with the colours all over it. Lies flat on the plate, with ironing on for the top surfaces. No supports."
+ },
+ {
+  "id": "fruit-magnets",
+  "title": "Fruit slice fridge magnets: orange, lemon, lime, watermelon, kiwi, papaya (4 colours: cream, green, coral, yellow)",
+  "colours": "4 colours: cream, green, coral, yellow",
+  "text": "Six slices of fruit, five of them with leaves and a blossom. Each one has a pocket in the back for a 10 x 2 mm disc magnet, which you glue in. Made for the Snapmaker U1 with a 0.4 mm nozzle and 0.20 mm layers. Sculpted in relief, with the colours all over it. Lies flat on the plate, with ironing on for the top surfaces. No supports."
+ },
+ {
+  "id": "butterfly-magnets",
+  "title": "Butterfly fridge magnets: monarch, blue morpho, swallowtail, painted lady, red admiral (4 colours: cream, black, orange, blue)",
+  "colours": "4 colours: cream, black, orange, blue",
+  "text": "Five butterflies with the spots along the wing edges. Each one has a pocket in the back for a 10 x 2 mm disc magnet, which you glue in. Made for the Snapmaker U1 with a 0.4 mm nozzle and 0.20 mm layers. Sculpted in relief, with the colours all over it. Lies flat on the plate, with ironing on for the top surfaces. No supports."
+ },
+ {
+  "id": "dusk-bookmarks",
+  "title": "Bookmarks: mountains at dusk, planets, desert (4 colours: cream, navy, orange, slate blue)",
+  "colours": "4 colours: cream, navy, orange, slate blue",
+  "text": "Three thin bookmarks, 138 x 38 x 1 mm, with a hole for a tassel. Made for the Snapmaker U1 with a 0.4 mm nozzle and 0.20 mm layers. The four colours are only in the top, so there is little swapping. Ironing is on for the top surfaces. No supports."
+ },
+ {
+  "id": "sea-bookmarks",
+  "title": "Bookmarks: whale and tide pool (4 colours: white, deep teal, teal, orange)",
+  "colours": "4 colours: white, deep teal, teal, orange",
+  "text": "Two thin bookmarks, 138 x 38 x 1 mm, with a hole for a tassel. Made for the Snapmaker U1 with a 0.4 mm nozzle and 0.20 mm layers. The four colours are only in the top, so there is little swapping. Ironing is on for the top surfaces. No supports."
+ },
+ {
+  "id": "stacking-parts-drawers",
+  "title": "Stacking parts drawers (1 colour: any)",
+  "colours": "1 colour: any",
+  "text": "Small-parts drawers that lock into a tower on dovetail rails. No supports. 0.4 mm nozzle, 0.20 mm layers."
+ }
+]
