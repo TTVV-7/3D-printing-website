@@ -18,7 +18,7 @@ if __name__ == "__main__":
     ids = [i["id"] for i in json.loads((f.HERE / "items.json").read_text())] + worlds.IDS
     with mp.Pool(4) as p: R = p.map(one, ids, chunksize=2)
     json.dump(R, open(out, "w"))
-    # A magnet needs 5.15 mm of pocket and a wall round it.
+    # A magnet needs 3.1 mm of pocket and a wall round it.
     for r in R:
-        if r.get("error") or r["bad"] or r["overlap"] > 1 or r["loose"] > .5 or (r["room"] < 6.3 and "coaster" not in r["id"]): print(r)
+        if r.get("error") or r["bad"] or r["overlap"] > 1 or r["loose"] > .5 or (r["room"] < 4.2 and "coaster" not in r["id"]): print(r)
     g = sorted(r["grams"] for r in R if "error" not in r and "coaster" not in r["id"]); print(len(R), "pieces; magnets", g[0], "to", g[-1], "g, half under", g[len(g) // 2])

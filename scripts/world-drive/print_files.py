@@ -107,8 +107,7 @@ class Presets:
             "from": "project", "name": "project_settings", "version": "02.00.00.00", "printer_settings_id": s.MACHINE, "print_settings_id": s.PROCESS,
             "filament_settings_id": [s.FILAMENT] * n, "filament_ids": [fid] * n, "filament_colour": [COLOURS[c] for c in colours], "inherits_group": [""] * (n + 2),
             "filament_self_index": [str(i + 1) for i in range(n) for _ in part["filament"].get("filament_extruder_variant", [0])],
-            "ironing_type": "top", "wall_generator": "arachne", "different_settings_to_system": ["ironing_type;wall_generator"] + [""] * (n + 1), "curr_bed_type": "Textured PEI Plate",
-            "wipe_tower_x": ["232"], "wipe_tower_y": ["100"]}                  # right of the pieces, see shelves()
+            "ironing_type": "top", "wall_generator": "arachne", "different_settings_to_system": ["ironing_type;wall_generator"] + [""] * (n + 1), "curr_bed_type": "Textured PEI Plate"}
 
 
 def shelves(sizes, wide=BED - 50, gap=4):
@@ -123,6 +122,17 @@ def shelves(sizes, wide=BED - 50, gap=4):
     return [(at[i][0] + (BED - 30 - W) / 2, at[i][1] + (BED - D) / 2) for i in range(len(sizes))]
 
 
+def tower(boxes, wide=36, brim=5):
+    """Where the prime tower goes: the spot farthest from the pieces and the edge of the plate. Boxes are (x, y, width, depth)."""
+    best = None
+    for x in range(10, BED - 10 - wide):
+        for y in range(10, BED - 10 - wide):
+            free = min([x, y, BED - x - wide, BED - y - wide] + [np.hypot(max(a - x - wide, x - a - w, 0), max(b - y - wide, y - b - d, 0)) for a, b, w, d in boxes])
+            if best is None or free > best[0]: best = free, x, y
+    assert best[0] >= brim + 5, "no room for the prime tower"
+    return best[1:]
+
+
 def write(path, title, pieces, presets):
     """pieces: [(name, [(filament, solid)])]."""
     colours = ["black", "grey", "white"] if MONO else list(dict.fromkeys(c for _, ps in pieces for c, _ in ps))
@@ -130,7 +140,8 @@ def write(path, title, pieces, presets):
     size = [tuple(max(s.bounding_box()[3 + k] for _, s in ps) for k in (0, 1)) for _, ps in pieces]
     res, items, objs, inst, n = [], [], [], [], 0
     plain = '<metadata key="ironing_type" value="no ironing"/>'
-    for (name, ps), (x, y) in zip(pieces, shelves(size)):
+    at = shelves(size); tx, ty = tower([(x + .5, y + 1, *s) for (x, y), s in zip(at, size)])
+    for (name, ps), (x, y) in zip(pieces, at):
         comps = parts = ""
         for c, s in ps:
             n += 1; k = s.to_mesh(); V, F = np.asarray(k.vert_properties)[:, :3], np.asarray(k.tri_verts)
@@ -151,7 +162,7 @@ def write(path, title, pieces, presets):
                    f'<metadata name="Application">BambuStudio-02.00.00.00</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><metadata name="Title">{title}</metadata>'
                    f'<resources>{"".join(res)}</resources><build>{"".join(items)}</build></model>')
         z.writestr("Metadata/model_settings.config", head + "<config>" + "".join(objs) + f'<plate><metadata key="plater_id" value="1"/><metadata key="plater_name" value="{title}"/><metadata key="locked" value="false"/>{"".join(inst)}</plate></config>')
-        z.writestr("Metadata/project_settings.config", json.dumps(presets.settings(colours), indent=1))
+        z.writestr("Metadata/project_settings.config", json.dumps(presets.settings(colours) | {"wipe_tower_x": [str(tx)], "wipe_tower_y": [str(ty)]}, indent=1))
     return colours
 
 

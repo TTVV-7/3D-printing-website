@@ -15,7 +15,8 @@ P = .1                                   # grid (mm)
 EDGE_H, FACE_H = 2.0, 3.0                # height of the border round the piece, lowest height of the model itself
 BORDER = 1.0                             # width of that border
 SKIN = .8                                # how deep each colour goes
-MAG_R, MAG_H = 5.15, 2.2                 # pocket for a 10 x 2 mm disc magnet
+MAG_R, MAG_H = 3.15, 3.2                 # pocket for a 6 x 3 mm disc magnet
+ROOF = MAG_H + .6                        # the least there is over the pocket, from the plate up
 
 
 def load_palette():
@@ -91,6 +92,18 @@ def clean(idx, mask, n, least, thin=1):
     return idx
 
 
+def pocket(H, out):
+    """The place for the magnet: near the middle, with room round it, where the piece is tall enough to hide it."""
+    deep = nd.distance_transform_edt(np.pad(out, 1))[1:-1, 1:-1] * P
+    yy, xx = np.mgrid[:H.shape[0], :H.shape[1]] * P; cy, cx = yy[out].mean(), xx[out].mean()
+    n = round((MAG_R + .8) / P); yx = np.hypot(*np.mgrid[-n:n + 1, -n:n + 1]) <= n
+    high = nd.minimum_filter(np.where(out, H, 0), footprint=yx)
+    score = np.minimum(deep, 6) - .05 * np.hypot(yy - cy, xx - cx) - 6 * np.clip(ROOF - high, 0, None)
+    i, j = np.unravel_index(score.argmax(), score.shape)
+    H = np.where(out & (np.hypot(yy - i * P, xx - j * P) < MAG_R + .8), np.maximum(H, ROOF), H)
+    return [(j * P, i * P)], float(deep[i, j]), H
+
+
 def plan(item, cap):
     cap = Path(cap); id = item["id"]; o = item.get("make", {}); coarse = item.get("nozzle", .2) > .3
     meta = json.loads((cap / f"{id}.json").read_text())
@@ -149,16 +162,8 @@ def plan(item, cap):
     if k > 1: out = parts == np.bincount(parts.ravel())[1:].argmax() + 1; m &= out
     base = o.get("base") or min(names, key=lambda n: LAB[n][0])
     H_ = np.where(m, top, EDGE_H); H_ = np.where(out, H_, 0)
-    # magnets: one in the middle of the deepest part, two on a long piece
-    deep = nd.distance_transform_edt(np.pad(out, 1))[1:-1, 1:-1] * P
-    yy, xx = np.mgrid[:m.shape[0], :m.shape[1]] * P
-    cy, cx = (yy[out].mean(), xx[out].mean())
-    score = np.minimum(deep, 7.5) - .05 * np.hypot(yy - cy, xx - cx)
-    pockets = []
-    k = np.unravel_index(score.argmax(), score.shape); room = deep[k]
-    pockets.append((k[1] * P, k[0] * P))
-    H_ = np.where(out & (np.hypot(yy - pockets[0][1], xx - pockets[0][0]) < MAG_R + .8), np.maximum(H_, MAG_H + .6), H_)
-    return dict(id=id, H=H_, idx=np.where(m, idx, -1), model=m, out=out, names=names, base=base, pockets=pockets, room=float(room), size=(m.shape[1] * P, m.shape[0] * P))
+    pockets, room, H_ = pocket(H_, out)
+    return dict(id=id, H=H_, idx=np.where(m, idx, -1), model=m, out=out, names=names, base=base, pockets=pockets, room=room, size=(m.shape[1] * P, m.shape[0] * P))
 
 
 def picture(p, px=760, bg=(240, 241, 243)):

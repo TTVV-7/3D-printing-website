@@ -2,7 +2,7 @@
 
 Turns World Drive's own 3D models and planet maps into small fridge magnets and coasters for a Snapmaker U1 with a
 0.2 mm nozzle: a carved relief in up to four solid filaments, a 1 mm border, and a pocket in the back for a
-10 x 2 mm disc magnet. They make the catalog at /magnets/.
+6 x 3 mm disc magnet. They make the catalog at /magnets/.
 
 **Nothing here has been test printed yet.** Slicing was checked in PrusaSlicer.
 

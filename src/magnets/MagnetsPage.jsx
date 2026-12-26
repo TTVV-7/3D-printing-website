@@ -152,7 +152,7 @@ export function MagnetsPage() {
             {[
               ["Size", "Most are 5 to 7 cm on the long side and 5 to 7 mm thick."],
               ["Colours", "Up to four solid filament colours each, printed with a fine 0.2 mm nozzle. No paint, no stickers. Swap any colour at no extra cost."],
-              ["Magnet", "One 10 × 2 mm magnet, glued into the back. Small magnets are dangerous if swallowed, so keep these away from young children."],
+              ["Magnet", "One 6 × 3 mm magnet, glued into the back. Small magnets are dangerous if swallowed, so keep these away from young children."],
               ["Pictures", "These are computer pictures of the print files, so the printed piece will show fine layer lines."],
               ["Ordering", `Pick your pieces and send the list. We confirm by email before anything is charged. Orders start at $${estimate.orderMinimum}.`],
             ].map(([t, d]) => (

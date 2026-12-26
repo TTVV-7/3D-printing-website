@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from skimage.color import rgb2lab
-from relief import LAB, P, clean, picture
+from relief import LAB, P, clean, picture, pocket
 
 # world: (name, radius m, metres a step, columns, view lat, lon, filaments dark to light, share of the ground each covers)
 WORLDS = {
@@ -175,14 +175,18 @@ def saturn():
 def mono(id, names):
     """A world in three greys, bigger and with bolder patches, for a 0.4 mm nozzle."""
     w = WORLDS[id]; WORLDS[id] = w[:6] + (names,) + w[7:]
-    try: return disc(id, wide=60)
+    try: return magnet(disc(id, wide=60))
     finally: WORLDS[id] = w
 
 
 def plan(id):
     """`mars` is a magnet, `mars-coaster` a coaster."""
     if id.endswith("-coaster"): return disc(id[:-8], True) | {"id": id}
-    return saturn() if id == "saturn" else lump(id) if id == "phobos" else disc(id)
+    return magnet(saturn() if id == "saturn" else lump(id) if id == "phobos" else disc(id))
+
+
+def magnet(p):
+    p["pockets"], p["room"], p["H"] = pocket(p["H"], p["out"]); return p
 
 
 IDS = ["earth", "moon", "mars", "saturn", "jupiter", "mercury", "venus", "uranus", "neptune", "pluto", "io", "phobos"] + list(PLACES) + [c + "-coaster" for c in COASTERS]
