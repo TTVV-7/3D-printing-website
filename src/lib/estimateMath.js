@@ -41,7 +41,8 @@ export function partEstimate(m, options, cfg) {
 
 // Prices a whole order: `parts` is [{ measure }] or, once the
 // slicer has been over a file, [{ sliced }] (see usageOf). Options are the form's
-// material / quality / quantity. Returns totals for the order.
+// material / quality / quantity, plus how many `colours` it's in. Returns
+// totals for the order.
 export function estimateOrder(parts, options, cfg) {
   const quantity = Math.max(1, Number(options.quantity) || 1);
   const discount = cfg.bulk.find((b) => quantity >= b.min)?.off ?? 0;
@@ -62,7 +63,11 @@ export function estimateOrder(parts, options, cfg) {
   };
 
   const raw = costFor(quantity);
-  const total = Math.max(cfg.orderMinimum, raw);
+  const base = Math.max(cfg.orderMinimum, raw);
+  // A flat fee on top of all that, so an extra colour always adds the same.
+  const colours = Math.max(1, Number(options.colours) || 1);
+  const colourFee = (colours - 1) * cfg.perExtraColour;
+  const total = base + colourFee;
 
   // Under the minimum the customer is paying for unused capacity: find how
   // many copies the same price would cover (capped so it stays sensible).
@@ -80,9 +85,11 @@ export function estimateOrder(parts, options, cfg) {
     hours,
     filamentCost,
     timeCost,
+    colours,
+    colourFee,
     total,
     // At the minimum the price is simply the minimum, no range.
-    low: raw < cfg.orderMinimum ? cfg.orderMinimum : Math.max(cfg.orderMinimum, Math.floor(total * cfg.low)),
-    high: raw < cfg.orderMinimum ? cfg.orderMinimum : Math.max(cfg.orderMinimum, Math.ceil(total * cfg.high)),
+    low: colourFee + (raw < cfg.orderMinimum ? cfg.orderMinimum : Math.max(cfg.orderMinimum, Math.floor(base * cfg.low))),
+    high: colourFee + (raw < cfg.orderMinimum ? cfg.orderMinimum : Math.max(cfg.orderMinimum, Math.ceil(base * cfg.high))),
   };
 }

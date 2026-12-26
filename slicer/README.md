@@ -22,10 +22,11 @@ emailed (`cloudflare/firm-price.js`), so a price can't be made up in the
 browser. If it can't be confirmed, the request arrives starting with "CHECK
 THE PRICE".
 
-A 3MF saved in colours from Bambu Studio, OrcaSlicer or Snapmaker Orca is sliced in
-them, so its price includes the prime tower and the time to swap toolheads.
-So is a model the customer coloured in the quote form, which becomes a 3MF of the
-same kind (`src/colours/paint3mf.js`).
+Every file is sliced in one colour. The slicer also counts the colours in a 3MF
+from Bambu Studio, OrcaSlicer or Snapmaker Orca, or in one the customer coloured in
+the quote form (`src/colours/paint3mf.js`), and each one after the first adds a flat
+`perExtraColour` to the order. That doesn't cover every slow swap: on six files in
+December 2026, two colours really took $1.07 to $3.71 more, and four $1.46 to $4.13.
 
 It stays an estimate, for a person to confirm, when:
 

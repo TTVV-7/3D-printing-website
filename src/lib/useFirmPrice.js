@@ -104,7 +104,7 @@ export function useFirmPrice(estimate, form, blocked) {
     if (got.some((a) => !a)) return { state: "working", order: null };
     const firm = firmPrice(got, form, cfg);
     if (!firm || farOff(firm.price, order.total, cfg)) return { state: "estimate", order: null };
-    return { state: "firm", order: { ...firm, colours: Math.max(...got.map((a) => a.colours || 1)) } };
+    return { state: "firm", order: firm };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobsKey, answers, order, form.quantity, form.material, form.quality]);
 }

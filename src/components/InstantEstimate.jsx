@@ -18,7 +18,7 @@ const isMesh = (f) => MESH_EXTENSIONS.some((ext) => f.name.toLowerCase().endsWit
 // Returns { parts, order, toggleInches } where `order` is null until something
 // measurable is attached and each measured part carries its `geometries` for
 // the preview. three.js and the maths load on the first model only.
-export function useInstantEstimate(files, options) {
+export function useInstantEstimate(files, options, colours = {}) {
   const [lib, setLib] = useState(null);
   const [measures, setMeasures] = useState({}); // key -> { status, measure, geometries }
   const [inches, setInches] = useState({}); // key -> true when the user says so
@@ -59,11 +59,11 @@ export function useInstantEstimate(files, options) {
       };
     });
     const priced = parts.filter((p) => p.status === "ok" && !p.checks.unreliable);
-    const order = lib && priced.length ? lib.estimateOrder(priced, options, cfg) : null;
+    const order = lib && priced.length ? lib.estimateOrder(priced, { ...options, colours: Math.max(...priced.map((p) => colourCount(p, colours[p.key]))) }, cfg) : null;
     const toggleInches = (key) => setInches((s) => ({ ...s, [key]: !s[key] }));
     return { parts, order, toggleInches };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [files, measures, inches, lib, options.material, options.quality, options.quantity]);
+  }, [files, measures, inches, lib, colours, options.material, options.quality, options.quantity]);
 }
 
 const fmtSize = (size) => size.map((d) => (d < 10 ? d.toFixed(1) : Math.round(d))).join(" × ") + " mm";
@@ -334,7 +334,7 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
 
       {onColour && shown && !several && (
         <div className="mt-4 border-t border-ink/10 pt-4">
-          <ColourPanel key={shown.key} part={shown} areas={areas} value={colour} isFirm={isFirm} claude={claude} onChange={setColour} onOpenStudio={openStudio} />
+          <ColourPanel key={shown.key} part={shown} areas={areas} value={colour} claude={claude} onChange={setColour} onOpenStudio={openStudio} />
         </div>
       )}
       {studioOpen && Studio && <Studio part={shown} areas={areas} value={colour} claude={claude} onDone={(v) => { setColour(v); setStudioOpen(false); }} />}
@@ -357,7 +357,7 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
             </span>
           </p>
           <p className="mt-1 text-xs leading-relaxed text-ink/55">
-            {materialName}{isFirm && order.colours > 1 ? ` in ${order.colours} colours` : nColours > 1 ? ` in ${nColours} colours` : ""}, {qualityName === "adaptive" ? "adaptive layer height" : `${qualityName} quality`}, {order.quantity} {order.quantity === 1 ? "copy" : "copies"}
+            {materialName}{isFirm && order.colours > 1 ? ` in ${order.colours} colours` : nColours > 1 ? ` in ${nColours} colours` : ""}{order.colourFee > 0 && ` (+${fmtMoney(order.colourFee)})`}, {qualityName === "adaptive" ? "adaptive layer height" : `${qualityName} quality`}, {order.quantity} {order.quantity === 1 ? "copy" : "copies"}
             {order.discount > 0 && ` (${Math.round(order.discount * 100)}% bulk discount)`}. CAD before tax and shipping.
           </p>
           {order.belowMinimum && (

@@ -16,7 +16,7 @@ const json = (obj, status = 200) => Response.json(obj, { status });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Raise this when slicer/profiles/ or the slicer change, so old answers go.
-const VERSION = 1;
+const VERSION = 2;
 
 export default {
   fetch(request, env) {

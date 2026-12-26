@@ -44,7 +44,7 @@ export function Materials() {
             <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Almost any colour. Up to {personalise.maxColours} in one print.</h2>
             <p className="mt-4 text-ink/65">
               If a filament comes in that colour, I can print it. Multi-colour parts come off the
-              printer finished, with no painting or gluing, and usually cost a few dollars more. Pick the
+              printer finished, with no painting or gluing. Each extra colour adds $1 to the order. Pick the
               colours in your quote, or tell me what the part has to do and I'll recommend a material.
             </p>
 
