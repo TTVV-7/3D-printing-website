@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { byMonth, salesByWeek } from "./money.js";
+import { byMonth, monthlyDue, salesByWeek } from "./money.js";
 
 const now = new Date("2026-03-10T20:00:00Z");
 const cost = (date, kind, cents) => ({ date, kind, cents });
@@ -14,9 +14,9 @@ test("adds up each month and keeps a running total, with and without printers", 
     now,
   );
   assert.deepEqual(months, [
-    { month: "2026-01", sales: 5000, supplies: 2000, printer: 60000, profit: 3000, net: -57000, runningProfit: 3000, runningNet: -57000 },
-    { month: "2026-02", sales: 0, supplies: 0, printer: 0, profit: 0, net: 0, runningProfit: 3000, runningNet: -57000 },
-    { month: "2026-03", sales: 10000, supplies: 0, printer: 0, profit: 10000, net: 10000, runningProfit: 13000, runningNet: -47000 },
+    { month: "2026-01", sales: 5000, supplies: 2000, other: 0, printer: 60000, profit: 3000, net: -57000, runningProfit: 3000, runningNet: -57000 },
+    { month: "2026-02", sales: 0, supplies: 0, other: 0, printer: 0, profit: 0, net: 0, runningProfit: 3000, runningNet: -57000 },
+    { month: "2026-03", sales: 10000, supplies: 0, other: 0, printer: 0, profit: 10000, net: 10000, runningProfit: 13000, runningNet: -47000 },
   ]);
 });
 
@@ -46,4 +46,24 @@ test("adds sales up by Vancouver week, Monday to Sunday, with empty weeks", () =
     { week: "2026-03-09", cents: 0 },
   ]);
   assert.deepEqual(salesByWeek({ payments: [], entries: [] }, now), []);
+});
+
+test("counts rent and other costs, with and without printers", () => {
+  const [m] = byMonth({ payments: [], entries: [cost("2026-03-01", "other", 47500), cost("2026-03-01", "cash", 50000)] }, now);
+  assert.equal(m.other, 47500);
+  assert.equal(m.profit, 2500);
+  assert.equal(m.net, 2500);
+});
+
+test("adds a monthly cost once it's due, catching up over a new year", () => {
+  const rent = { id: "rent", kind: "other", what: "Garage", cents: 47500, day: 1, next: "2026-12" };
+  assert.deepEqual(monthlyDue([rent], "2026-11-30"), { rows: [], moved: [] });
+  const { rows, moved } = monthlyDue([rent], "2027-01-01");
+  assert.deepEqual(rows.map((r) => [r.id, r.date, r.cents]), [["rent-2026-12", "2026-12-01", 47500], ["rent-2027-01", "2027-01-01", 47500]]);
+  assert.deepEqual(moved, [{ id: "rent", from: "2026-12", next: "2027-02" }]);
+});
+
+test("a monthly cost on the 31st falls on a short month's last day", () => {
+  const item = { id: "a", kind: "other", what: "x", cents: 1, day: 31, next: "2027-01" };
+  assert.deepEqual(monthlyDue([item], "2027-02-28").rows.map((r) => r.date), ["2027-01-31", "2027-02-28"]);
 });

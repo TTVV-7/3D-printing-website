@@ -102,9 +102,11 @@ CREATE TABLE IF NOT EXISTS unsubscribes (email TEXT PRIMARY KEY, created_at TEXT
 CREATE TABLE IF NOT EXISTS etransfers (id TEXT PRIMARY KEY, at TEXT NOT NULL, name TEXT NOT NULL, cents INTEGER NOT NULL, message TEXT, kind TEXT NOT NULL DEFAULT 'new');
 
 -- Costs and cash sales typed in on the Stats tab (cloudflare/money.js, which
--- also makes this table on first use). `kind` is supplies, printer, cash or
--- missing (a note about costs still to come).
+-- also makes this table on first use). `kind` is supplies, printer, other
+-- (rent, wifi), cash or missing (a note about costs still to come). `monthly` is
+-- costs that repeat: each adds a ledger row when its month (`next`) comes due.
 CREATE TABLE IF NOT EXISTS ledger (id TEXT PRIMARY KEY, date TEXT NOT NULL, kind TEXT NOT NULL, what TEXT NOT NULL, cents INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS monthly (id TEXT PRIMARY KEY, kind TEXT NOT NULL, what TEXT NOT NULL, cents INTEGER NOT NULL, day INTEGER NOT NULL, next TEXT NOT NULL);
 
 -- Filament and printers on the Stats tab (cloudflare/shop.js, which also makes
 -- these tables on first use). `filament` is spools bought; `filament_used` is

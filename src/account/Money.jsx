@@ -10,13 +10,15 @@ import { Card, Columns, Kpi, Legend, Segmented, niceMax, useTip, useWidth } from
 const INK = "#0c1a2e";
 const SALES = ["sales", "Sales", "#1baf7a"];
 const SUPPLIES = ["supplies", "Filament, tents, heaters", "#eb6834"];
+const OTHER = ["other", "Rent, wifi, other", "#2a78d6"];
 const PRINTERS = ["printer", "Printers", "#4a3aa7"];
 const KINDS = [
   ["supplies", "Filament, tent or heater"],
+  ["other", "Rent, wifi or other cost"],
   ["printer", "Printer"],
   ["cash", "Cash sale (money in)"],
 ];
-const KIND_NAME = { supplies: "Supplies", printer: "Printer", cash: "Cash sale" };
+const KIND_NAME = { supplies: "Supplies", other: "Other cost", printer: "Printer", cash: "Cash sale" };
 
 const dollars = (cents) => (cents / 100).toLocaleString("en-CA", { style: "currency", currency: "CAD" });
 const whole = (cents) => (cents / 100).toLocaleString("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });
@@ -67,6 +69,7 @@ export function Money({ refresh }) {
 
   const months = data?.months || [];
   const ledger = data?.ledger || [];
+  const monthly = data?.monthly || [];
   const sum = (k) => months.reduce((s, m) => s + m[k], 0);
   const notes = ledger.filter((e) => e.kind === "missing");
   const entries = ledger.filter((e) => e.kind !== "missing");
@@ -100,7 +103,7 @@ export function Money({ refresh }) {
               <>
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                   <Kpi label="Money in" value={whole(sum("sales"))} hint="all sales" />
-                  <Kpi label="Money out" value={whole(sum("supplies") + sum("printer"))} hint={`${whole(sum("printer"))} of it printers`} />
+                  <Kpi label="Money out" value={whole(sum("supplies") + sum("other") + sum("printer"))} hint={`${whole(sum("printer"))} of it printers`} />
                   <Kpi label="Without printers" value={whole(last.runningProfit)} hint={standing(last.runningProfit)} />
                   <Kpi label="With printers" value={whole(last.runningNet)} hint={standing(last.runningNet)} />
                 </div>
@@ -120,6 +123,7 @@ export function Money({ refresh }) {
               </>
             )}
             <AddRow busy={busy} onAdd={send} />
+            {monthly.length > 0 && <Monthly items={monthly} busy={busy} onSend={send} />}
             {entries.length > 0 && (
               <details className="mt-4">
                 <summary className="cursor-pointer text-sm font-medium">Costs and cash sales ({entries.length})</summary>
@@ -183,7 +187,7 @@ function Weeks({ weeks }) {
 // Sales above the line, costs below it, and the running total over both.
 function Chart({ months, printers }) {
   const t = useTip();
-  const costs = printers ? [SUPPLIES, PRINTERS] : [SUPPLIES];
+  const costs = printers ? [SUPPLIES, OTHER, PRINTERS] : [SUPPLIES, OTHER];
   const running = printers ? "runningNet" : "runningProfit";
   const net = printers ? "net" : "profit";
   const W = useWidth(t.box);
@@ -283,7 +287,7 @@ function Months({ months }) {
         <table className="w-full whitespace-nowrap text-right text-sm tabular-nums">
           <thead className="text-xs text-ink/50">
             <tr>
-              {["Month", "Sales", "Supplies", "Printers", "Without printers", "With printers"].map((h, i) => (
+              {["Month", "Sales", "Supplies", "Rent, other", "Printers", "Without printers", "With printers"].map((h, i) => (
                 <th key={h} className={clsx("py-1 pl-4 font-medium", !i && "pl-0 text-left")}>
                   {h}
                 </th>
@@ -294,7 +298,7 @@ function Months({ months }) {
             {[...months].reverse().map((m) => (
               <tr key={m.month} className="border-t border-ink/5">
                 <td className="py-1.5 text-left">{month(m.month, { year: "numeric" })}</td>
-                {[m.sales, m.supplies, m.printer, m.profit, m.net].map((v, i) => (
+                {[m.sales, m.supplies, m.other, m.printer, m.profit, m.net].map((v, i) => (
                   <td key={i} className="py-1.5 pl-4">
                     {dollars(v)}
                   </td>
@@ -308,14 +312,65 @@ function Months({ months }) {
   );
 }
 
+// Costs that add themselves every month, until they're stopped.
+function Monthly({ items, busy, onSend }) {
+  const [edit, setEdit] = useState(null); // { id, amount }
+  const save = async (e) => {
+    e.preventDefault();
+    if (await onSend({ monthly: edit.id, cents: Math.round(Number(edit.amount) * 100) })) setEdit(null);
+  };
+  const due = (m) => {
+    const [y, mo] = m.next.split("-").map(Number);
+    return dateName(`${m.next}-${String(Math.min(m.day, new Date(Date.UTC(y, mo, 0)).getUTCDate())).padStart(2, "0")}`);
+  };
+  const link = "flex-none text-xs font-medium underline disabled:opacity-50";
+  return (
+    <div className="mt-4">
+      <h3 className="text-sm font-medium">Every month ({dollars(items.reduce((s, m) => s + m.cents, 0))})</h3>
+      <ul className="mt-1 text-sm">
+        {items.map((m) => (
+          <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-ink/5 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{m.what}</span>
+              <span className="block text-xs text-ink/50">Next on {due(m)}</span>
+            </span>
+            {edit?.id === m.id ? (
+              <form onSubmit={save} className="flex items-center gap-3">
+                <input autoFocus aria-label={`New monthly amount for ${m.what}`} type="number" min="0.01" step="0.01" inputMode="decimal" required value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} className="field h-9 w-24 py-1" />
+                <button type="submit" disabled={busy} className={link}>
+                  Save
+                </button>
+                <button type="button" onClick={() => setEdit(null)} className={link}>
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <>
+                <span className="flex-none font-semibold tabular-nums">−{dollars(m.cents)}</span>
+                <button type="button" disabled={busy} aria-label={`Change ${m.what}`} onClick={() => setEdit({ id: m.id, amount: (m.cents / 100).toFixed(2) })} className={link}>
+                  Change
+                </button>
+                <button type="button" disabled={busy} aria-label={`Stop ${m.what}`} onClick={() => window.confirm(`Stop adding "${m.what}" every month? Months already added stay.`) && onSend({ stop: m.id })} className={link}>
+                  Stop
+                </button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function AddRow({ busy, onAdd }) {
-  const [row, setRow] = useState({ kind: "supplies", date: today(), what: "", amount: "" });
+  const [row, setRow] = useState({ kind: "supplies", date: today(), what: "", amount: "", monthly: false });
   const set = (k) => (e) => setRow({ ...row, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
     const cents = Math.round(Number(row.amount) * 100);
-    if (await onAdd({ kind: row.kind, date: row.date, what: row.what, cents })) setRow({ ...row, what: "", amount: "" });
+    if (await onAdd({ kind: row.kind, date: row.date, what: row.what, cents, monthly: repeats && row.monthly })) setRow({ ...row, what: "", amount: "", monthly: false });
   };
+  const repeats = row.kind !== "cash";
   const field = "field h-10 py-1";
   return (
     <form onSubmit={submit} className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-[1.3fr_1fr_1.6fr_0.8fr_auto]">
@@ -329,6 +384,12 @@ function AddRow({ busy, onAdd }) {
       <input aria-label="Date" type="date" required value={row.date} onChange={set("date")} className={field} />
       <input aria-label="Amount in dollars, tax included" type="number" min="0.01" step="0.01" inputMode="decimal" required placeholder="$ with tax" value={row.amount} onChange={set("amount")} className={clsx(field, "sm:order-1")} />
       <input aria-label="What it was" required maxLength={200} placeholder="What was it?" value={row.what} onChange={set("what")} className={clsx(field, "col-span-2 sm:col-span-1")} />
+      {repeats && (
+        <label className="col-span-2 flex items-center gap-2 text-sm sm:order-3 sm:col-span-full">
+          <input type="checkbox" checked={row.monthly} onChange={(e) => setRow({ ...row, monthly: e.target.checked })} className="h-4 w-4 accent-ink" />
+          Add this every month, starting on that date
+        </label>
+      )}
       <button type="submit" disabled={busy} className="col-span-2 h-10 rounded-full bg-ink px-5 text-sm font-semibold text-white disabled:opacity-50 sm:order-2 sm:col-span-1">
         Add
       </button>
