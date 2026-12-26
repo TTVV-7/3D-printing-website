@@ -104,19 +104,28 @@ test("copies share a number when Claude is asked", () => {
 });
 
 test("only the shop's colours come back from Claude", () => {
-  assert.deepEqual(readAnswer('Sure: {"areas":{"1":"Yellow","2":"black","9":"red"},"names":{"black":"tires","pink":"x"},"note":"Done."}', 2), {
-    areas: { 1: "yellow", 2: "black" }, names: { black: "tires" }, note: "Done.",
+  const read = (a, n = 2) => readAnswer(`Sure: ${JSON.stringify(a)}`, n);
+  const fill = (colour, ...areas) => ({ colour, fill: true, areas });
+  assert.deepEqual(read({ base: "Yellow", paint: [fill("black", 2, 9), fill("red", 9)], names: { black: "tires", pink: "x" }, note: "Done." }), {
+    base: "yellow", paint: [{ colour: "black", areas: [2], fill: true }], names: { black: "tires" }, note: "Done.",
   });
-  assert.equal(readAnswer('{"areas":{"1":"plaid"}}', 1), null);
-  assert.equal(readAnswer('{"areas":{"1":"red","2":"blue","3":"black","4":"white","5":"grey"}}', 5), null);
+  assert.equal(read({ base: "plaid", paint: [] }), null);
+  assert.equal(read({ base: "red", paint: ["blue", "black", "white", "grey"].map((k) => fill(k, 1)) }), null);
+  const path = "M0 0 L9 9 Z";
+  const step = (s) => read({ base: "red", paint: [{ colour: "black", ...s }] })?.paint[0] ?? null;
+  assert.deepEqual(step({ draw: { view: "left", path, through: true }, within: { front: path } }).within, { front: path });
+  assert.deepEqual(step({ stripes: { along: [0, 0, 1], width: 0.1, gap: 3, wavy: 5 } }).stripes, { along: [0, 0, 1], width: 0.8, gap: 3, wavy: 1 });
+  for (const bad of [{}, { draw: { view: "inside", path } }, { draw: { view: "left", path: "url(x)" } }, { draw: { view: "left", path }, within: { up: path } }, { spots: { size: "big", gap: 1 } }, { stripes: { along: [0, 0, 0], width: 2, gap: 2 } }]) {
+    assert.equal(step(bad), null, JSON.stringify(bad));
+  }
   assert.equal(readAnswer("I can't", 2), null);
 });
 
 const jpeg = "data:image/jpeg;base64,AAAA";
-const good = { ask: "yellow with black tires", areas: 2, parts: true, images: [jpeg] };
+const good = { ask: "yellow with black tires", areas: 2, parts: true, size: [80, 60, 68], images: [jpeg] };
 test("requests for Claude are checked", () => {
   assert.equal(readAsk(good).count, 2);
-  for (const bad of [{ ask: "" }, { areas: 1 }, { areas: 999 }, { images: [] }, { images: ["https://x/y.jpg"] }, { images: Array(5).fill(jpeg) }]) {
+  for (const bad of [{ ask: "" }, { areas: 0 }, { size: [1, 2] }, { areas: 999 }, { images: [] }, { images: ["https://x/y.jpg"] }, { images: Array(8).fill(jpeg) }]) {
     assert.equal(readAsk({ ...good, ...bad }), null);
   }
   assert.equal(readAsk(null), null);
@@ -135,15 +144,15 @@ test("Claude's colouring stays off without the switch and the key, and keeps to 
   let calls = 0;
   const reply = async () => {
     calls++;
-    return { stop_reason: "end_turn", usage: { input_tokens: 5000, output_tokens: 2000 }, content: [{ type: "text", text: '{"areas":{"1":"red","2":"black"}}' }] };
+    return { stop_reason: "end_turn", usage: { input_tokens: 5000, output_tokens: 2000 }, content: [{ type: "text", text: '{"base":"red","paint":[{"colour":"black","fill":true,"areas":[2]}]}' }] };
   };
   const post = (e, body = good) => colour(new Request("https://x/api/colour", { method: "POST", body: JSON.stringify(body) }), e, null, reply);
   assert.equal((await post(env({ CLAUDE_COLOURS: "off", ANTHROPIC_API_KEY: "k" }))).status, 503);
   assert.equal(calls, 0);
-  assert.deepEqual((await (await post(on)).json()).areas, { 1: "red", 2: "black" });
+  assert.deepEqual((await (await post(on)).json()).paint, [{ colour: "black", areas: [2], fill: true }]);
   const spent = Object.entries(kept).find(([k]) => k.endsWith("usd-micro"));
   assert.equal(spent[1], "30000"); // 5,000 in and 2,000 out: 3 US cents
-  assert.equal((await post({ ...on, COLOUR_DAY_USD: "0.1" })).status, 429);
+  assert.equal((await post({ ...on, COLOUR_DAY_USD: "0.15" })).status, 429);
   assert.equal((await post({ ...on, COLOUR_PER_VISITOR: "1" })).status, 429);
   assert.equal(calls, 1);
 });

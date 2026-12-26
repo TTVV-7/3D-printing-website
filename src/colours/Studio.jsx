@@ -3,8 +3,10 @@ import { X, Undo2, RotateCcw, Check, PaintBucket } from "lucide-react";
 import { colourFee } from "../lib/colourPrice.js";
 import { Swatches } from "./Swatches.jsx";
 import { ColoursUsed, ClaudeBox } from "./ColourPanel.jsx";
-import { MAX_COLOURS, areaColour, coloursOf, hexOf, nameOf, settle } from "./palette.js";
+import { MAX_COLOURS, areaColour, coloursOf, hexOf, isFree, nameOf, settle } from "./palette.js";
 import { mountStudio } from "./StudioScene.js";
+import { paintOf } from "./paint.js";
+import { freePaint } from "./free.js";
 
 // Full-screen colouring: pick a colour, tap the parts that should have it.
 // Works on a copy; `onDone` gets it when they close (any way they close), so
@@ -14,7 +16,7 @@ export default function Studio({ part, areas, value, claude, onDone }) {
   const stage = useRef(null);
   const tap = useRef(null);
   const [v, setV] = useState({ ...value, mode: value.mode === "one" ? "parts" : value.mode });
-  const [brush, setBrush] = useState(value.base === "red" ? "black" : "red");
+  const [brush, setBrush] = useState(value.free?.colours[0] ?? (value.base === "red" ? "black" : "red"));
   const [matching, setMatching] = useState(areas.kind === "parts");
   const [past, setPast] = useState([]);
   const [failed, setFailed] = useState(false);
@@ -29,6 +31,10 @@ export default function Studio({ part, areas, value, claude, onDone }) {
   tap.current = (id) => {
     if (!used.includes(brush) && full) return;
     const ids = matching ? areas.twins(id) : [id];
+    if (isFree(v)) {
+      const { base, steps, scale } = v.free;
+      return paint({ free: freePaint(part.geometries, areas, { base, scale, steps: [...steps, { colour: brush, fill: true, areas: ids }] }) });
+    }
     paint({ areas: { ...v.areas, ...Object.fromEntries(ids.map((i) => [i, brush])) } });
   };
   const close = useRef(null);
@@ -52,7 +58,7 @@ export default function Studio({ part, areas, value, claude, onDone }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => stage.current?.paint((id) => hexOf(areaColour(v, id))), [v]);
+  useEffect(() => stage.current?.paint(paintOf(v, areas) ?? { ids: areas.ids, hexFor: (id) => hexOf(areaColour(v, id)) }), [v, areas]);
 
   const pill = "flex items-center gap-1.5 rounded-full bg-white px-3 py-2 text-xs font-medium shadow ring-1 ring-ink/10 disabled:opacity-40";
   const blocked = full && !used.includes(brush);
@@ -75,10 +81,10 @@ export default function Studio({ part, areas, value, claude, onDone }) {
             <button type="button" disabled={!past.length} onClick={() => { setV(past.at(-1)); setPast((p) => p.slice(0, -1)); }} className={pill}>
               <Undo2 size={14} /> Undo
             </button>
-            <button type="button" onClick={() => paint({ areas: {}, base: brush })} className={pill}>
+            <button type="button" onClick={() => paint({ areas: {}, base: brush, free: null })} className={pill}>
               <PaintBucket size={14} /> Paint it all {nameOf(brush).toLowerCase()}
             </button>
-            <button type="button" onClick={() => paint({ areas: {}, base: "" })} className={pill}>
+            <button type="button" onClick={() => paint({ areas: {}, base: "", free: null })} className={pill}>
               <RotateCcw size={14} /> Start over
             </button>
           </div>
@@ -97,7 +103,9 @@ export default function Studio({ part, areas, value, claude, onDone }) {
             </div>
             {areas.count === 1 ? (
               <p className="rounded-xl bg-paper/70 p-3.5 text-xs leading-relaxed text-ink/70">
-                This model is one smooth piece, so it takes a single colour here. If you'd like more, say where in your description and I'll set it up.
+                {claude
+                  ? "This model is one smooth piece, so a tap colours all of it. Claude can paint stripes, patterns and details on it below."
+                  : "This model is one smooth piece, so it takes a single colour here. If you'd like more, say where in your description and I'll set it up."}
               </p>
             ) : (
               <label className="flex items-center gap-2.5">
@@ -111,7 +119,7 @@ export default function Studio({ part, areas, value, claude, onDone }) {
                 <ColoursUsed value={v} count={areas.count} />
               </div>
             )}
-            {claude && areas.count > 1 && (
+            {claude && (
               <div className="rounded-xl bg-paper/70 p-3.5">
                 <p className="mb-2 font-medium">Or let Claude colour it</p>
                 <ClaudeBox part={part} areas={areas} value={v} onChange={setV} />

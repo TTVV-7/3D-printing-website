@@ -5,7 +5,7 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { paintedGeometry } from "./paint.js";
+import { paintedShapes } from "./paint.js";
 
 export function mountStudio(canvas, { geometries, areas, onTap }) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -63,16 +63,20 @@ export function mountStudio(canvas, { geometries, areas, onTap }) {
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
     const hit = ray.intersectObjects(meshes)[0];
-    if (hit) onTap(areas.ids[meshes.indexOf(hit.object)][hit.faceIndex]);
+    if (!hit) return;
+    const i = meshes.indexOf(hit.object);
+    onTap(areas.ids[i][shown?.cut ? shown.cut[i].of[hit.faceIndex] : hit.faceIndex]);
   };
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("pointerup", onUp);
 
-  let owned = [];
+  let owned = [], shown = null;
   return {
-    paint(hexFor) {
+    paint(paint) {
+      shown = paint;
       const old = owned;
-      owned = geometries.map((g, i) => (meshes[i].geometry = paintedGeometry(g, areas.ids[i], hexFor)));
+      owned = paintedShapes(geometries, paint);
+      owned.forEach((g, i) => (meshes[i].geometry = g));
       old.forEach((g) => g.dispose());
       render();
     },

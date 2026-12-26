@@ -21,20 +21,32 @@ export function useClaudeColours(needed) {
   return on;
 }
 
+const triangles = (part) => part.geometries.reduce((n, g) => n + g.attributes.position.count / 3, 0);
+
 export async function askClaude({ part, areas, ask }) {
+  const [{ MAX_PAINT_TRIANGLES }, { frameOf }, { numberedPictures }] = await Promise.all([import("./paint3mf.js"), import("./freehand.js"), import("./pictures.js")]);
+  if (triangles(part) > MAX_PAINT_TRIANGLES) throw Object.assign(new Error("too detailed"), { say: "This model is too detailed for Claude to paint here. Describe the colours in your request instead." });
   const groups = groupAreas(areas);
-  const { numberedPictures } = await import("./pictures.js");
+  const scale = part.inches ? 25.4 : 1;
+  const { lo, hi } = frameOf(part.geometries.map((g) => g.attributes.position.array));
   const images = numberedPictures(part.geometries, areas.ids, groups);
   await waitForToken();
   const res = await fetch("/api/colour", {
     method: "POST",
     headers: { "Content-Type": "application/json", ...turnstileHeaders() },
-    body: JSON.stringify({ ask, areas: groups.length, parts: areas.kind === "parts", images }),
+    body: JSON.stringify({ ask, areas: groups.length, parts: areas.kind === "parts", size: hi.map((v, k) => (v - lo[k]) * scale), images }),
   });
   const answer = await res.json();
   if (!res.ok) throw Object.assign(new Error("no answer"), { say: answer.error });
+  const { base, paint, names, note } = answer;
+  const steps = paint.map((s) => (s.areas ? { ...s, areas: s.areas.flatMap((n) => groups[n - 1] ?? []) } : s));
+  if (steps.some((s) => !s.fill)) {
+    const { freePaint } = await import("./free.js");
+    const free = freePaint(part.geometries, areas, { base, steps, scale });
+    return { base: free.base, areas: {}, free, names, note };
+  }
+  // Whole areas only: the same as colouring by hand, so taps can carry on from it.
   const painted = {};
-  groups.forEach((ids, i) => ids.forEach((id) => answer.areas[i + 1] && (painted[id] = answer.areas[i + 1])));
-  // Anything it wasn't asked about, or missed, takes the colour of the biggest area.
-  return { base: answer.areas[1] ?? Object.values(answer.areas)[0], areas: painted, names: answer.names, note: answer.note };
+  for (const s of steps) (s.areas ?? groups.flat()).forEach((id) => (painted[id] = s.colour));
+  return { base, areas: painted, free: null, names, note };
 }

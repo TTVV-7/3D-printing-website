@@ -14,12 +14,15 @@ export const isLight = (key) => {
 
 // `value` is one model's choice: { mode, base, areas: {[id]: colour key}, ask }.
 // mode is "one", "parts" (coloured by hand) or "claude". An empty colour key
-// means any colour will do.
+// means any colour will do. `free` (free.js) is a painting that ignores the
+// areas; where there is one it's used instead of `base` and `areas`.
 export const EMPTY_COLOUR = { mode: "one", base: "", areas: {}, ask: "" };
+export const isFree = (v) => Boolean(v.free) && v.mode !== "one";
 export const areaColour = (v, id) => (v.mode === "one" ? v.base : v.areas[id] ?? v.base);
 
-// The colours a model uses, most-used first: [{ key, areas }].
+// The colours a model uses, in filament order, most-used first unless painted freely: [{ key, areas }].
 export function coloursOf(v, count) {
+  if (isFree(v)) return v.free.colours.map((key) => ({ key, areas: 1 }));
   if (v.mode === "one" || !count) return [{ key: v.base, areas: count || 1 }];
   const n = new Map();
   for (let i = 0; i < count; i++) {
@@ -32,6 +35,7 @@ export function coloursOf(v, count) {
 // A finished painting never needs more filaments than the printer holds: with
 // all of them used, whatever wasn't painted takes the most-used colour.
 export function settle(v, count) {
+  if (isFree(v)) return v;
   const used = coloursOf(v, count);
   if (used.length <= MAX_COLOURS || v.base) return v;
   return { ...v, base: used.find((c) => c.key).key };

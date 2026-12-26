@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EMPTY_COLOUR, coloursOf, colouredName, filamentsOf } from "./palette.js";
+import { EMPTY_COLOUR, coloursOf, colouredName, filamentsOf, isFree } from "./palette.js";
 import { findAreas } from "./regions.js";
 
 // The areas of a model that can take a colour, found once per file and only
@@ -14,6 +14,7 @@ export const triangles = (part) => part.geometries.reduce((n, g) => n + g.attrib
 // What has to be written for this choice, or null when the customer's own file
 // already says it all.
 function plan(part, value) {
+  if (isFree(value) && value.free.colours.length > 1) return { codes: value.free.cut.map((c) => c.codes), sign: `free${value.free.id}` };
   const areas = value.mode === "one" ? null : areasOf(part);
   const { keys, of } = filamentsOf(value, areas?.count ?? 0);
   if (keys.length > 1) {

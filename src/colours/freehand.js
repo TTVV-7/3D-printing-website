@@ -183,8 +183,9 @@ export function painter({ base, steps, positions, mask, scale = 1 }) {
 
 // Cuts one model's triangles along the paint. `colours` lists the filaments in
 // order (filament 1 first), `edge` is how finely to follow it, in mm.
-// Returns { codes: paint_color of each triangle, p, c }, where p and c are the
-// cut-up triangles and their colour numbers, for showing it on screen.
+// Returns { codes: paint_color of each triangle, p, c, of }, where p and c are
+// the cut-up triangles and their colour numbers, for showing it on screen, and
+// `of` says which triangle each was cut from.
 export function cutToPaint({ position, areaOf, paint, colours, edge = 0.4, scale = 1, limit = MAX_LEAVES }) {
   for (let fine = edge / scale; ; fine *= 1.6) {
     const done = cut(position, areaOf, paint, colours, fine, limit);
@@ -202,19 +203,22 @@ function cut(position, areaOf, paint, colours, fine, limit) {
   const numberOf = new Map(colours.map((k, i) => [k, i]));
   const n = position.length / 9;
   const codes = new Array(n);
-  let p = new Float32Array(Math.max(9 * 1024, position.length * 2)), c = new Uint8Array(p.length / 9);
+  let p = new Float32Array(Math.max(9 * 1024, position.length * 2)), c = new Uint8Array(p.length / 9), of = new Uint32Array(p.length / 9);
+  let t = 0;
   let leaves = 0;
   const coarse = (fine * 3.5) ** 2, least = fine * fine;
   const put = (a, b, d, colour) => {
     if (leaves * 9 + 9 > p.length) {
-      const q = new Float32Array(p.length * 2), e = new Uint8Array(c.length * 2);
+      const q = new Float32Array(p.length * 2), e = new Uint8Array(c.length * 2), o = new Uint32Array(c.length * 2);
       q.set(p);
       e.set(c);
-      [p, c] = [q, e];
+      o.set(of);
+      [p, c, of] = [q, e, o];
     }
     p.set(a, leaves * 9);
     p.set(b, leaves * 9 + 3);
     p.set(d, leaves * 9 + 6);
+    of[leaves] = t;
     c[leaves++] = colour;
   };
   let normal, area;
@@ -258,7 +262,7 @@ function cut(position, areaOf, paint, colours, fine, limit) {
     return HEX[(odd << 2) | count] + trees.reverse().map((t) => (typeof t === "number" ? LEAF[t] : t)).join("");
   };
   const leaf = (a, b, d, colour) => (put(a, b, d, colour), colour);
-  for (let t = 0; t < n; t++) {
+  for (; t < n; t++) {
     const v = [0, 1, 2].map((k) => [position[t * 9 + k * 3], position[t * 9 + k * 3 + 1], position[t * 9 + k * 3 + 2]]);
     const [a, b, d] = v;
     area = areaOf(t);
@@ -271,5 +275,5 @@ function cut(position, areaOf, paint, colours, fine, limit) {
     codes[t] = [...(typeof tree === "number" ? LEAF[tree] : tree)].reverse().join("").replace(/^0$/, "");
     if (leaves > limit) return null;
   }
-  return { codes, p: p.slice(0, leaves * 9), c: c.slice(0, leaves) };
+  return { codes, p: p.slice(0, leaves * 9), c: c.slice(0, leaves), of: of.slice(0, leaves) };
 }
