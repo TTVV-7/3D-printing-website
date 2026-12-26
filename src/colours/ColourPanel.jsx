@@ -78,7 +78,7 @@ export function ClaudeBox({ part, areas, value, onChange }) {
 // The colour question under the model preview. `claude` is whether Claude's
 // colouring is switched on (cloudflare/colour.js). `areas` is null until the
 // customer goes to colour parts.
-export function ColourPanel({ part, areas, value = EMPTY_COLOUR, isFirm, claude, onChange, onOpenStudio }) {
+export function ColourPanel({ part, areas, value = EMPTY_COLOUR, claude, onChange, onOpenStudio }) {
   const modes = MODES.filter((m) => claude || m.key !== "claude");
   const pick = (mode) => {
     onChange({ ...value, mode });
@@ -126,7 +126,7 @@ export function ColourPanel({ part, areas, value = EMPTY_COLOUR, isFirm, claude,
         )}
         {value.mode !== "one" && painted && (
           <p className="text-xs leading-relaxed text-ink/50">
-            Extra colours usually add a few dollars, for the filament and time each swap takes. {isFirm ? "The price below includes them." : "Your quote will include them."}
+            Each extra colour adds $1 to the order, however many copies you get. The price below includes it.
           </p>
         )}
       </div>

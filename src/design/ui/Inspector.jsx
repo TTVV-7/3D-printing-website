@@ -711,7 +711,7 @@ function ColourPicker({ id, quiet = false }) {
   return (
     <div className="space-y-1.5">
       <Swatches filaments={editor.filaments} value={doc.bodies[id]?.colour} onChange={(key) => editor.setColour(id, key)} allowed={(key) => colourAllowed(doc, id, key, live.includes(id) ? live : [...live, id])} />
-      {!quiet && <p className="text-[11px] text-ink/45">{used.size} of {MAX_COLOURS} colours used. Extra colours usually add a few dollars.</p>}
+      {!quiet && <p className="text-[11px] text-ink/45">{used.size} of {MAX_COLOURS} colours used. Each extra colour adds $1 to the order.</p>}
     </div>
   );
 }
@@ -920,7 +920,7 @@ function PriceSection() {
       <p className="font-display text-2xl font-semibold">≈ {priceText(price)}</p>
       <p className="text-xs text-ink/60">About {Math.max(1, Math.round(price.grams))} g of {material}, {hours} of printing.{price.atMinimum ? " That's the smallest order, so it's the minimum price." : ""}</p>
       <Segmented value={material} onChange={(m) => editor.set({ material: m })} options={MATERIALS.map((m) => [m, m])} />
-      <p className="text-[11px] text-ink/45">A ballpark from its size. Extra colours usually add a few dollars. I confirm the price when I check your design.</p>
+      <p className="text-[11px] text-ink/45">A ballpark from its size, in one colour. Each extra colour adds $1 to the order. I confirm the price when I check your design.</p>
     </Section>
   );
 }

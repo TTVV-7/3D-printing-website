@@ -146,7 +146,7 @@ export function QuoteForm({
   // Wider screens always show everything.
   const [more, setMore] = useState(false);
 
-  const estimate = useInstantEstimate(files, form);
+  const estimate = useInstantEstimate(files, form, colours);
   // The text and image editor has a part colour of its own: keep it and the
   // colour picked here the same.
   const withText = Object.fromEntries(

@@ -73,8 +73,7 @@ export async function withFirmPrice(env, entry, { note = false } = {}) {
       details: say(`CHECK THE PRICE: the form said a firm price of $${shown}, but it couldn't be confirmed when this was sent.`),
     };
   }
-  const { quantity, price, options } = firm;
-  const colours = Math.max(...firm.slices.map((s) => s.colours || 1));
+  const { quantity, price, options, colours, colourFee } = firm;
   return {
     ...entry,
     quantity,
@@ -93,7 +92,7 @@ export async function withFirmPrice(env, entry, { note = false } = {}) {
     totalCost: price,
     estimate: { ...entry.estimate, firm: true, partial: false, price: [price, price] },
     details: say(
-      `Firm price given: $${price} before tax and shipping. Sliced at ${Math.round(firm.grams)} g and ${firm.hours.toFixed(1)} h for ${quantity} ${quantity === 1 ? "copy" : "copies"}, ${options.material}${colours > 1 ? ` in ${colours} colours` : ""}, ${options.quality.replace("-", " ")} quality.`,
+      `Firm price given: $${price} before tax and shipping. Sliced at ${Math.round(firm.grams)} g and ${firm.hours.toFixed(1)} h for ${quantity} ${quantity === 1 ? "copy" : "copies"}, ${options.material}${colours > 1 ? ` in ${colours} colours (+$${colourFee})` : ""}, ${options.quality.replace("-", " ")} quality.${colours > 1 ? " Grams and hours are for one colour: swapping colours takes longer." : ""}`,
     ),
   };
 }

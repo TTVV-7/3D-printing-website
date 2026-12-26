@@ -106,7 +106,7 @@ export const pricing = {
       price: "from $10",
       unit: "per order",
       body: "You have an STL, 3MF or a MakerWorld / Printables link. I check it, pick settings and print it, in one colour or up to four.",
-      includes: ["Most small parts land between $10 and $40", "Up to four colours in one print", "Free reprint if it's not right"],
+      includes: ["Most small parts land between $10 and $40", "Up to four colours in one print, +$1 for each extra colour", "Free reprint if it's not right"],
     },
     {
       key: "design",
@@ -217,6 +217,9 @@ export const estimate = {
   machinePerHour: 3, // $ per hour of print time
   setupPerPart: 5, // $ per distinct file: checking, slicing, plate removal
   orderMinimum: 10, // $ -- matches "from $10" in Services
+  // $ per order for each colour after the first, however many copies or files.
+  // Added on top of everything, the minimum included, and never discounted.
+  perExtraColour: 1,
   // Slicer assumptions: solid skin this thick (mm) plus this infill inside,
   // plus a bit extra for supports and purge.
   wallMm: 0.9,

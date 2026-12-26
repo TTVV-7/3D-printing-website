@@ -49,7 +49,7 @@ export function QuoteDrawer() {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 text-xs text-ink/50">Each part prints in its colour, up to four in one print. Extra colours usually add a few dollars. I check every design before quoting and will tell you if anything needs changing.</p>
+                <p className="mt-2 text-xs text-ink/50">Each part prints in its colour, up to four in one print. Each extra colour adds $1 to the order. I check every design before quoting and will tell you if anything needs changing.</p>
               </div>
               <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-ink/5 sm:p-6">
                 <QuoteForm

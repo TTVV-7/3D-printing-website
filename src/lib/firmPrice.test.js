@@ -148,5 +148,19 @@ test("several colours get a firm price only when COLOUR_PRICES is on", async () 
   env.SLICER.fetch = async (url) => ((await known(url)).ok ? Response.json({ ...answer, colours: 4 }) : Response.json({}, { status: 404 }));
   assert.equal((await withFirmPrice(env, entry(), { note: true })).estimate.firm, false);
   const on = await withFirmPrice({ ...env, COLOUR_PRICES: "on" }, entry(), { note: true });
-  assert.match(on.details, /PLA in 4 colours/);
+  assert.match(on.details, /\$28 .*PLA in 4 colours \(\+\$3\)/);
+  assert.deepEqual(on.files[0].estimate.price, [28, 28]);
+});
+
+test("each extra colour adds a flat dollar per order", () => {
+  const price = (slices, quantity = 1) => firmPrice(slices, { quantity }, cfg).price;
+  assert.equal(price([{ ...answer, colours: 2 }]), 26);
+  // Once for all ten copies, and not discounted with them.
+  assert.equal(price([{ ...answer, colours: 4 }], 10), 188);
+  // On top of the minimum, so it's never swallowed by it.
+  assert.equal(price([{ grams: 1, hours: 0.1, colours: 2 }]), cfg.orderMinimum + 1);
+  // Two files: the one with the most colours counts, once.
+  const both = firmPrice([{ ...answer, colours: 2 }, { ...answer, colours: 3 }], { quantity: 1 }, cfg);
+  assert.equal(both.price, 52);
+  assert.deepEqual(both.each, [25, 27]);
 });
