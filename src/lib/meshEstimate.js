@@ -17,6 +17,8 @@ const MAX_XML_BYTES = 250 * 1024 * 1024;
 
 const UNIT_MM = { micron: 0.001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000 };
 
+const CONFIG = /^Metadata\/(model_settings|Slic3r_PE_model)\.config$/i;
+
 // 3MF transforms are "m00 m01 m02 m10 m11 m12 m20 m21 m22 m30 m31 m32"
 // (row vectors). Matrix4.set takes rows of the column-vector form.
 function parseTransform(attr) {
@@ -36,12 +38,13 @@ const attr = (node, name) => Array.from(node.attributes).find((a) => a.localName
 // Reads a 3MF into one geometry per build item, in millimetres. Handles plain
 // 3MFs and Bambu Studio / Orca projects, which keep each part in its own
 // 3D/Objects/*.model file behind p:path components -- three's 3MFLoader
-// doesn't follow those and finds no triangles.
-export function parse3mf(buffer) {
+// doesn't follow those and finds no triangles. `seen.coloured` is set when the
+// file has colours of its own.
+export function parse3mf(buffer, seen = {}) {
   let size = 0;
   const zip = unzipSync(new Uint8Array(buffer), {
     filter: (f) => {
-      if (!/\.model$/i.test(f.name) && !/_rels\/\.rels$/i.test(f.name)) return false;
+      if (!/\.model$/i.test(f.name) && !/_rels\/\.rels$/i.test(f.name) && !CONFIG.test(f.name)) return false;
       size += f.originalSize;
       if (size > MAX_XML_BYTES) throw new Error("Too detailed to read here");
       return true;
@@ -50,8 +53,14 @@ export function parse3mf(buffer) {
   const models = {};
   let rels = null;
   for (const [name, bytes] of Object.entries(zip)) {
-    if (/_rels\/\.rels$/i.test(name)) rels = strFromU8(bytes);
-    else models["/" + name.replace(/^\//, "")] = new DOMParser().parseFromString(strFromU8(bytes), "application/xml").documentElement;
+    const text = strFromU8(bytes);
+    if (/_rels\/\.rels$/i.test(name)) rels = text;
+    else if (CONFIG.test(name)) {
+      if (new Set(Array.from(text.matchAll(/key="extruder" value="([1-9]\d*)"/g), (m) => m[1])).size > 1) seen.coloured = true;
+    } else {
+      if (/ (paint_color|slic3rpe:mmu_segmentation)="[^"]/.test(text)) seen.coloured = true;
+      models["/" + name.replace(/^\//, "")] = new DOMParser().parseFromString(text, "application/xml").documentElement;
+    }
   }
   const target = rels?.match(/Target="([^"]+\.model)"/i)?.[1];
   const rootPath = target ? "/" + target.replace(/^\//, "") : Object.keys(models).find((p) => /^\/3D\/3dmodel\.model$/i.test(p));
@@ -124,9 +133,10 @@ function addGeometry(acc, geometry, matrix) {
   }
 }
 
-// Returns { measure, geometries }: measure is { volume (mm³), area (mm²),
+// Returns { measure, geometries, coloured }: measure is { volume (mm³), area (mm²),
 // size [x, y, z] (mm), triangles } assuming the file is in millimetres, and
 // geometries are the parsed meshes (transforms applied) for the 3D preview.
+// coloured is true for a 3MF saved in more than one colour.
 // Throws if the file can't be read.
 export async function measureFile(file) {
   const buffer = await file.arrayBuffer();
@@ -136,9 +146,10 @@ export async function measureFile(file) {
     max: new Vector3(-Infinity, -Infinity, -Infinity),
   };
   const geometries = [];
+  const seen = {};
 
   if (file.name.toLowerCase().endsWith(".3mf")) {
-    for (const g of parse3mf(buffer)) {
+    for (const g of parse3mf(buffer, seen)) {
       addGeometry(acc, g, null);
       geometries.push(g);
     }
@@ -166,7 +177,7 @@ export async function measureFile(file) {
     biggest,
     triangles: acc.triangles,
   };
-  return { measure, geometries };
+  return { measure, geometries, coloured: Boolean(seen.coloured) };
 }
 
 // Applies a unit scale (25.4 for inches) to a measurement.

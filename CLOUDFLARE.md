@@ -13,6 +13,7 @@ are as they were, so the Vercel deployment keeps working alongside.
 | Quote uploads go browser → Blob with a presigned token | Browser → `PUT /api/quote-upload` → R2 (`cloudflare/quote-upload.js`); the Cloudflare build swaps the browser client to match |
 | `vercel.json` rewrite of other `/api/*` to thomasverigin.ca | Same forwarding, done in the Worker |
 | (none) | Firm prices from a real slicer: a second Worker, `printyours-slicer`, with a container. Off until its binding is uncommented; see `slicer/README.md` |
+| (none) | "Let Claude colour it" in the quote form (`cloudflare/colour.js`). Hidden until `CLAUDE_COLOURS` in `wrangler.jsonc` is `"admins"` or `"on"` and the Worker has the secret `ANTHROPIC_API_KEY`; spends at most `COLOUR_DAY_USD` a day |
 | `vercel.json` cache headers | `dist/_headers`, written by `build:cf` |
 | Vercel Analytics + Speed Insights | Cloudflare Web Analytics (optional token, below), plus our own page views, clicks and `track()` events in D1, charted for admins on `/account/` → Stats (see below) |
 | `VERCEL_ENV=production` picks the live Stripe key | Set per request: live key only on printyours.ca / www.printyours.ca, test key on every other host |

@@ -4,6 +4,7 @@
 //   /api/<name> for a file in api/   -> that file, run through node-adapter.js
 //   /api/quote-upload                -> cloudflare/quote-upload.js (R2 upload)
 //   /api/slice                       -> cloudflare/slice.js (firm prices, slicer/)
+//   /api/colour                      -> cloudflare/colour.js (Claude colours a model)
 //   /api/sticker-ai                  -> cloudflare/sticker-ai.js (AI sticker art)
 //   /api/event, /api/stats           -> cloudflare/events.js (site analytics)
 //   /api/auth/*, /api/account/*      -> cloudflare/accounts.js (customer accounts)
@@ -23,6 +24,7 @@ import quoteUpload from "./quote-upload.js";
 import requestFile from "./request-file.js";
 import slice from "./slice.js";
 import { withFirmPrice } from "./firm-price.js";
+import colour from "./colour.js";
 import stickerAi from "./sticker-ai.js";
 import priceChat from "./price-chat.js";
 import modelFile from "./model-file.js";
@@ -60,11 +62,12 @@ const LIVE_KEY = /^(sk|rk)_live_/;
 
 // Routes that store files, file requests or send email without a payment:
 // they need a Turnstile pass (X-Turnstile header) once TURNSTILE_SECRET is set.
-const GUARDED = new Set(["slice", "quote-upload", "print-requests", "notify-request", "quote-confirm", "sticker-request", "auth/email"]);
+const GUARDED = new Set(["slice", "colour", "quote-upload", "print-requests", "notify-request", "quote-confirm", "sticker-request", "auth/email"]);
 
 const routes = {
   "quote-upload": quoteUpload,
   slice,
+  colour,
   "sticker-ai": stickerAi,
   "price-chat": priceChat,
   "model-file": modelFile,
@@ -173,7 +176,7 @@ async function handle(request, env, ctx) {
     console.error("payments: no live Stripe key (STRIPE_PRODUCTION) on the production domain");
     return Response.json({ error: "Payments are not set up yet" }, { status: 503 });
   }
-  if (GUARDED.has(name) && request.method !== "GET" && !(await passesTurnstile(env, request.headers.get("x-turnstile"), request, { count: name !== "slice" }))) {
+  if (GUARDED.has(name) && request.method !== "GET" && !(await passesTurnstile(env, request.headers.get("x-turnstile"), request, { count: name !== "slice" && name !== "colour" }))) {
     return Response.json({ error: "Couldn't confirm you're not a bot. Refresh the page and try again." }, { status: 403 });
   }
   const route = Object.hasOwn(routes, name) ? routes[name] : null;
