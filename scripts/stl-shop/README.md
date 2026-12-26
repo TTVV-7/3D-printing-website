@@ -14,6 +14,7 @@ Practical models sold as files on Cults3D. All original, modelled in Python with
 - `fossils.py <out>`: the four fossils in colour: four colours for the U1, and three or two colours changed by layer for the P1S (0.2 nozzle).
 - `green_white.py <out>`: P1S files for a dark green and a white filament: the sets that work in them, and one file with the six pieces that suit them best.
 - `trees.py <pnw-tree-magnets/stl> <out>`: Tom's six painted tree magnets (from the Weave-Trial repo) as one project file for the U1 and one for a P1S with an AMS.
+- `flat.py <out> [plate]`: full plates of cheap four-colour magnets for the U1: face down, colour only in the first two layers, sets of five that share filaments. `cute.py` has the drawings made for it (ducks, highland cows, owls).
 - `painted_p1s.py <dir>`: the same magnets as project files for the P1S with a 0.2 nozzle: black for the first 0.4 mm, then one colour, so the name shows in that colour.
 - `u1_code.py <file or folder>`: puts the installed Snapmaker Orca's start, end and filament-change code into U1 project files. Without it they don't slice there. `phone_plates.py` uses it too, and it needs the app's U1 0.4 mm profile (`U1_PROFILE`, not in this repo).
 - `drafts.json`: title (with the colours), and text for each private draft. File names match `phone_plates.py`.
