@@ -91,7 +91,7 @@ export default function Studio({ part, areas, value, claude, onDone }) {
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 lg:px-5">
             <div>
               <p className="mb-2 text-xs font-medium text-ink/60">Pick a colour, then tap the model</p>
-              <Swatches label="Colour to paint with" value={brush} onPick={setBrush} any={false} />
+              <Swatches label="Colour to paint with" value={brush} onPick={setBrush} any={false} also={used} />
             </div>
             {areas.count === 1 ? (
               <p className="rounded-xl bg-paper/70 p-3.5 text-xs leading-relaxed text-ink/70">

@@ -4,7 +4,7 @@ import { clsx } from "clsx";
 import { estimate as cfg, personalise as personaliseCfg } from "../../site.config.js";
 import { ColourPanel, ColoursUsed } from "../colours/ColourPanel.jsx";
 import { Swatches } from "../colours/Swatches.jsx";
-import { EMPTY_COLOUR } from "../colours/palette.js";
+import { EMPTY_COLOUR, hexOf as paletteHex } from "../colours/palette.js";
 import { areasOf, colourCount } from "../colours/useColouredFiles.js";
 import { useClaudeColours } from "../colours/ask.js";
 
@@ -75,7 +75,7 @@ const fmtMoney = (n) => `$${Math.round(n)}`;
 function decorationOf(part, value) {
   const items = value?.items?.filter((it) => it.type !== "text" || it.text.trim()) ?? [];
   if (!items.length) return null;
-  const hexOf = (key) => [...personaliseCfg.filaments, personaliseCfg.other].find((f) => f.key === key)?.hex ?? "#9ca3af";
+  const hexOf = (key) => (key === personaliseCfg.other.key ? personaliseCfg.other.hex : paletteHex(key));
   return {
     partHex: hexOf(value.partColour),
     scale: part.inches ? 25.4 : 1,
@@ -313,6 +313,11 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
             {onPersonalise && (
               <PersonaliseButton key={shown.key} part={shown} value={personalise?.[shown.key]} onChange={(v) => onPersonalise(shown.key, v)} />
             )}
+            {onColour && (
+              <button type="button" onClick={openStudio} className="absolute right-2 top-2 inline-flex items-center gap-1.5 rounded-full bg-flame px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-flame-600">
+                <Paintbrush size={13} /> Colour it
+              </button>
+            )}
           </Preview>
         )}
         <ul className="space-y-2.5">
@@ -333,7 +338,7 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
       </div>
 
       {onColour && shown && !several && (
-        <div className="mt-4 border-t border-ink/10 pt-4">
+        <div className="mt-3">
           <ColourPanel key={shown.key} part={shown} areas={areas} value={colour} claude={claude} onChange={setColour} onOpenStudio={openStudio} />
         </div>
       )}

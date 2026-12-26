@@ -6,9 +6,9 @@ import { EMPTY_COLOUR, coloursOf, hexOf, nameOf, MAX_COLOURS } from "./palette.j
 import { askClaude } from "./ask.js";
 
 const MODES = [
-  { key: "one", icon: Palette, name: "One colour" },
-  { key: "parts", icon: Paintbrush, name: "Colour it myself" },
-  { key: "claude", icon: Sparkles, name: "Let Claude colour it" },
+  { key: "one", icon: Palette, name: "One colour", hint: "Pick it below" },
+  { key: "parts", icon: Paintbrush, name: "Colour each part", hint: "Tap to paint" },
+  { key: "claude", icon: Sparkles, name: "Let Claude colour it", hint: "Just describe it" },
 ];
 
 export function ColoursUsed({ value, count }) {
@@ -86,13 +86,13 @@ export function ColourPanel({ part, areas, value = EMPTY_COLOUR, claude, onChang
   };
   const painted = Object.keys(value.areas).length > 0;
   return (
-    <div>
+    <div className={clsx("rounded-xl bg-white p-3.5 ring-inset transition sm:p-4", value.base || painted ? "ring-1 ring-ink/10" : "ring-2 ring-flame")}>
       <div className="flex items-baseline justify-between gap-3">
-        <p className="font-medium text-ink/80">What colour should it be?</p>
+        <p className="font-display text-lg font-semibold">What colour should it be?</p>
         <p className="text-xs text-ink/50">Up to {MAX_COLOURS} colours</p>
       </div>
       <div className={clsx("mt-2.5 grid gap-1.5", modes.length === 3 ? "grid-cols-3" : "grid-cols-2")} role="radiogroup" aria-label="How to colour it">
-        {modes.map(({ key, icon: Icon, name }) => (
+        {modes.map(({ key, icon: Icon, name, hint }) => (
           <button
             key={key}
             type="button"
@@ -100,16 +100,17 @@ export function ColourPanel({ part, areas, value = EMPTY_COLOUR, claude, onChang
             aria-checked={value.mode === key}
             onClick={() => pick(key)}
             className={clsx(
-              "flex flex-col items-center justify-start gap-1 rounded-xl px-1.5 py-2.5 text-center text-xs font-medium leading-tight ring-1 transition sm:flex-row sm:justify-center sm:gap-2 sm:text-sm",
-              value.mode === key ? "bg-ink text-white ring-ink" : "bg-white text-ink/75 ring-ink/10 hover:ring-ink/30",
+              "flex flex-col items-center justify-start gap-1 rounded-xl px-1.5 py-3 text-center text-sm font-semibold leading-tight ring-1 transition",
+              value.mode === key ? "bg-ink text-white ring-ink" : "bg-paper/60 text-ink ring-ink/10 hover:ring-ink/30",
             )}
           >
-            <Icon size={16} className={clsx("flex-none", value.mode !== key && "text-flame")} /> {name}
+            <Icon size={20} className={clsx("flex-none", value.mode !== key && "text-flame")} /> {name}
+            <span className={clsx("text-xs font-normal opacity-65", modes.length === 3 && "hidden sm:block")}>{hint}</span>
           </button>
         ))}
       </div>
       <div className="mt-3.5 space-y-3">
-        {value.mode === "one" && <Swatches label="Colour" anyLabel={part.coloured ? "As in my file" : undefined} value={value.base} onPick={(base) => onChange({ ...value, base })} />}
+        {value.mode === "one" && <Swatches size="named" label="Colour" anyLabel={part.coloured ? "As in my file" : undefined} value={value.base} onPick={(base) => onChange({ ...value, base })} />}
         {value.mode === "parts" && (
           <div className="flex flex-wrap items-center justify-between gap-3">
             {painted ? <ColoursUsed value={value} count={areas?.count ?? 0} /> : <p className="text-xs text-ink/60">Tap each part and give it a colour.</p>}

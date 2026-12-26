@@ -25,7 +25,7 @@ const MAX_IMAGE = 600_000; // base64 characters
 const MAX_TOKENS = 8000;
 // Counted before the call, so many at once can't slip past the day's limit.
 const WORST_USD = (12_000 * PRICE.in + MAX_TOKENS * PRICE.out) / 1e6;
-const KEYS = cfg.filaments.map((f) => f.key);
+const KEYS = [...cfg.filaments, ...cfg.moreFilaments].map((f) => f.key);
 
 const json = (obj, status = 200) => Response.json(obj, { status, headers: { "cache-control": "no-store" } });
 
