@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { X, Undo2, RotateCcw, Check, PaintBucket } from "lucide-react";
+import { colourFee } from "../lib/colourPrice.js";
 import { Swatches } from "./Swatches.jsx";
 import { ColoursUsed, ClaudeBox } from "./ColourPanel.jsx";
 import { MAX_COLOURS, areaColour, coloursOf, hexOf, nameOf, settle } from "./palette.js";
@@ -92,6 +93,7 @@ export default function Studio({ part, areas, value, claude, onDone }) {
             <div>
               <p className="mb-2 text-xs font-medium text-ink/60">Pick a colour, then tap the model</p>
               <Swatches label="Colour to paint with" value={brush} onPick={setBrush} any={false} also={used} />
+              <p className="mt-2 text-xs text-ink/50">Black and white are free. Any other colour is +${colourFee(["red"])} each, once per order.</p>
             </div>
             {areas.count === 1 ? (
               <p className="rounded-xl bg-paper/70 p-3.5 text-xs leading-relaxed text-ink/70">

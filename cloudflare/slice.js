@@ -23,8 +23,9 @@ export function sliceQuery({ type, quality, material, scale }) {
 }
 
 // Until COLOUR_PRICES is "on" (wrangler.jsonc), a file sliced in several colours
-// gets no firm price and stays an estimate.
-const priced = (env, answer) => (answer.ok && answer.colours > 1 && env.COLOUR_PRICES !== "on" ? { ok: false, reason: "colours" } : answer);
+// gets no firm price and stays an estimate. So does one from a slicer that hasn't
+// been updated yet, which counts the colour changes in its grams and hours.
+const priced = (env, answer) => (answer.ok && answer.colours > 1 && (env.COLOUR_PRICES !== "on" || !answer.filaments) ? { ok: false, reason: "colours" } : answer);
 
 // An earlier answer for a file with this hash, or null.
 export async function findSlice(env, sha256, query) {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
 import { Check } from "lucide-react";
 import { personalise as cfg } from "../../site.config.js";
+import { colourFee } from "../lib/colourPrice.js";
 import { FILAMENTS, hexOf, isCustom, isLight, nameOf } from "./palette.js";
 
 // The easiest colours for the shop, and so the first ones offered.
@@ -70,11 +71,13 @@ export function Swatches({ value, onPick, label, size = "md", any = true, anyLab
                   {on && <Check size={14} strokeWidth={3} className={isLight(key) ? "text-ink" : "text-white"} />}
                 </span>
                 {nameOf(key)}
+                <span className="ml-auto text-xs font-semibold text-flame">+$0</span>
               </button>
             );
           })}
         </div>
       )}
+      {named && <p className="mb-1 mt-3 text-xs font-medium text-ink/60">Any other colour: +${colourFee(["red"])} each, once per order</p>}
       <div className={named ? "grid grid-cols-[repeat(auto-fill,minmax(3rem,1fr))] gap-x-1 gap-y-0.5" : "flex flex-wrap items-center gap-2"}>
         {keys.filter((k) => !named || !BASICS.includes(k)).map((key) => {
           const on = values.includes(key);

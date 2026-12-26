@@ -13,7 +13,7 @@ import { personaliseForFiles, summaryLines, isEmpty, needsHandPricing } from "..
 import { modelScale } from "../personalise/units.js";
 import { Swatches } from "../colours/Swatches.jsx";
 import { EMPTY_COLOUR, colourNote, nameOf, hexOf as paletteHex } from "../colours/palette.js";
-import { areasOf, useColouredFiles } from "../colours/useColouredFiles.js";
+import { coloursPicked, areasOf, useColouredFiles } from "../colours/useColouredFiles.js";
 import { pickupBanner, pickupTitle } from "../lib/pickup.js";
 
 const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".heic"];
@@ -168,7 +168,7 @@ export function QuoteForm({
   const toSlice = estimate.parts.map((p) => {
     if (p.status !== "ok") return p;
     const { file, inches, state } = sentAs(p);
-    return { ...p, file, inches, status: state === "making" ? "loading" : "ok" };
+    return { ...p, file, inches, picked: coloursPicked(p, colours[p.key]), status: state === "making" ? "loading" : "ok" };
   });
   // Things the slicer can't put a price on keep the whole request an estimate.
   const needsALook =
@@ -266,6 +266,8 @@ export function QuoteForm({
           hours: p.hours,
           price: [p.low, p.high],
           inches: sentAs(part).inches,
+          // null: the ones in the file. The Worker charges by these.
+          colours: coloursPicked(part, colours[part.key]),
           tooBig: part.checks.tooBig,
         };
         try {

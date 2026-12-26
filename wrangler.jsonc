@@ -32,7 +32,7 @@
   "services": [{ "binding": "SLICER", "service": "printyours-slicer" }],
   "vars": {
     // "on": firm prices for multi-colour files too, at the one-colour price plus
-    // perExtraColour (site.config.js) for each extra one.
+    // perColour (site.config.js) for each one but black and white.
     "COLOUR_PRICES": "on",
     // "Let Claude colour it" in the quote form (cloudflare/colour.js): "off",
     // "admins" (only when signed in as an admin) or "on". Needs the secret
