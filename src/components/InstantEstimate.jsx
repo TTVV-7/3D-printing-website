@@ -5,7 +5,8 @@ import { estimate as cfg, personalise as personaliseCfg } from "../../site.confi
 import { ColourPanel, ColoursUsed } from "../colours/ColourPanel.jsx";
 import { Swatches } from "../colours/Swatches.jsx";
 import { EMPTY_COLOUR } from "../colours/palette.js";
-import { areasOf, colourCount } from "../colours/useColouredFiles.js";
+import { colourFee } from "../lib/colourPrice.js";
+import { areasOf, colourCount, coloursPicked } from "../colours/useColouredFiles.js";
 import { useClaudeColours } from "../colours/ask.js";
 
 const MESH_EXTENSIONS = [".stl", ".3mf"];
@@ -59,7 +60,7 @@ export function useInstantEstimate(files, options, colours = {}) {
       };
     });
     const priced = parts.filter((p) => p.status === "ok" && !p.checks.unreliable);
-    const order = lib && priced.length ? lib.estimateOrder(priced, { ...options, colours: Math.max(...priced.map((p) => colourCount(p, colours[p.key]))) }, cfg) : null;
+    const order = lib && priced.length ? lib.estimateOrder(priced, { ...options, colourFee: colourFee(priced.flatMap((p) => coloursPicked(p, colours[p.key]) ?? [])) }, cfg) : null;
     const toggleInches = (key) => setInches((s) => ({ ...s, [key]: !s[key] }));
     return { parts, order, toggleInches };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -357,7 +358,7 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
             </span>
           </p>
           <p className="mt-1 text-xs leading-relaxed text-ink/55">
-            {materialName}{isFirm && order.colours > 1 ? ` in ${order.colours} colours` : nColours > 1 ? ` in ${nColours} colours` : ""}{order.colourFee > 0 && ` (+${fmtMoney(order.colourFee)})`}, {qualityName === "adaptive" ? "adaptive layer height" : `${qualityName} quality`}, {order.quantity} {order.quantity === 1 ? "copy" : "copies"}
+            {materialName}{isFirm && order.colours > 1 ? ` in ${order.colours} colours` : nColours > 1 ? ` in ${nColours} colours` : ""}{order.colourFee > 0 && ` (colour +${fmtMoney(order.colourFee)})`}, {qualityName === "adaptive" ? "adaptive layer height" : `${qualityName} quality`}, {order.quantity} {order.quantity === 1 ? "copy" : "copies"}
             {order.discount > 0 && ` (${Math.round(order.discount * 100)}% bulk discount)`}. CAD before tax and shipping.
           </p>
           {order.belowMinimum && (

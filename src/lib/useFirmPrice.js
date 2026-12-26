@@ -102,7 +102,7 @@ export function useFirmPrice(estimate, form, blocked) {
     const got = jobs.map((j) => answers[j.key]);
     if (got.some((a) => a && !a.ok)) return { state: "estimate", order: null };
     if (got.some((a) => !a)) return { state: "working", order: null };
-    const firm = firmPrice(got, form, cfg);
+    const firm = firmPrice(got, { ...form, picked: parts.map((p) => p.picked) }, cfg);
     if (!firm || farOff(firm.price, order.total, cfg)) return { state: "estimate", order: null };
     return { state: "firm", order: firm };
     // eslint-disable-next-line react-hooks/exhaustive-deps

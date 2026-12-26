@@ -3,7 +3,7 @@
 POST /slice?type=stl|3mf&quality=standard&material=PLA&scale=1, the model as
 the body, answers with what one print of it takes:
 
-  { "ok": true, "grams": 41.1, "hours": 1.09, "plates": 1, "colours": 1, "supportGrams": 0.4, "sha256": "..." }
+  { "ok": true, "grams": 41.1, "hours": 1.09, "plates": 1, "colours": 1, "filaments": [], "supportGrams": 0.4, "sha256": "..." }
   { "ok": false, "reason": "too-big", "sha256": "..." }
 
 The hash is of the bytes received, so the Worker can remember the answer.
@@ -55,9 +55,8 @@ class Refused(Exception):
 # --- Reading a 3MF ----------------------------------------------------------
 # A customer's project file also carries their own printer, infill and speeds,
 # which mustn't set the price, so it becomes one STL per item on its plates.
-# Colours are only counted: extra ones cost a flat fee (perExtraColour in
-# site.config.js), so a file is always sliced in one. This follows the same
-# rules as parse3mf in src/lib/meshEstimate.js, so both see one model.
+# Its colours are only listed: they cost a flat fee (src/lib/colourPrice.js), so
+# a file is always sliced in one. This follows the same rules as parse3mf in src/lib/meshEstimate.js, so both see one model.
 
 def local(name):
     return name.rsplit(":", 1)[-1]
@@ -145,8 +144,8 @@ def painted(code):
 
 
 def colours_of(z, models, root):
-    """(filament numbers used, {(object id, part id)} that aren't printed) for a
-    project that says which filament each part is printed in."""
+    """(["#RRGGBB" or None] for each filament used, {(object id, part id)} that
+    aren't printed) for a project that says which filament each part is in."""
     names = {n.lower(): n for n in z.namelist()}
     used, unprinted = set(), set()
     wanted = {oid for _, oid, _ in models[root]["items"]}
@@ -177,11 +176,19 @@ def colours_of(z, models, root):
         # Colours from CAD programs aren't tied to filaments at all.
         if not config and len(m["materials"]) > 1:
             raise Refused("colours")
-    return used or {1}, unprinted
+    # What colour each filament is, where the project says.
+    shades = []
+    if "metadata/project_settings.config" in names:
+        try:
+            shades = json.loads(z.read(names["metadata/project_settings.config"])).get("filament_colour") or []
+        except (ValueError, AttributeError):
+            pass
+    used = sorted(used or {1})
+    return [str(shades[n - 1])[:7] if n <= len(shades) else None for n in used], unprinted
 
 
 def read_3mf(path):
-    """(triangle lists, one per printable item; how many colours it's in)"""
+    """(triangle lists, one per printable item; the colours it's in)"""
     with zipfile.ZipFile(path) as z:
         infos = [i for i in z.infolist() if i.filename.lower().endswith(".model")]
         if not infos or sum(i.file_size for i in infos) > MAX_XML:
@@ -233,7 +240,7 @@ def read_3mf(path):
             raise Refused("too-many-parts")
     if not items:
         raise Refused("unreadable")
-    return items, len(used)
+    return items, used
 
 
 def write_stl(path, tris):
@@ -292,8 +299,8 @@ def price_file(kind, body, quality, material, scale):
             for path, tris in zip(files, items):
                 write_stl(path, tris)
         else:
-            files, colours = [src], 1
-        return {"colours": colours, **orca(work, files, quality, material, scale)}
+            files, colours = [src], [None]
+        return {"colours": len(colours), "filaments": colours, **orca(work, files, quality, material, scale)}
     except (zipfile.BadZipFile, expat.ExpatError, ElementTree.ParseError, KeyError, ValueError, TypeError, IndexError):
         raise Refused("unreadable")
     finally:

@@ -10,10 +10,15 @@ RUN mkdir -p /out/libs /out/orcaslicer/bin /out/orcaslicer/resources; \
     cp bin/orca-slicer /out/orcaslicer/bin/; \
     cp -r resources/info resources/shaders resources/printers /out/orcaslicer/resources/ 2>/dev/null || true; \
     export LD_LIBRARY_PATH=/opt/orcaslicer/lib/orca-runtime:/opt/orcaslicer/bin:/opt/orcaslicer/lib; \
-    ldd bin/orca-slicer | awk '/=> \//{print $3}' | grep -vE '/(libc|libm|libdl|libpthread|librt|libresolv)\.so' | xargs -I{} cp -L {} /out/libs/
+    ldd bin/orca-slicer | awk '/=> \//{print $3}' | grep -vE '/(libc|libm|libdl|libpthread|librt|libresolv)\.so' | xargs -I{} cp -L {} /out/libs/; \
+    ls -S /out/libs | awk '{print (NR - 1) % 4, $0}' | while read -r n f; do mkdir -p "/out/libs$n"; mv "/out/libs/$f" "/out/libs$n/"; done
 
 FROM docker.io/library/python:3.13-slim-trixie
-COPY --from=orca /out/libs /opt/libs
+# In four layers: pushing one of 285 MB to Cloudflare timed out twice.
+COPY --from=orca /out/libs0 /opt/libs
+COPY --from=orca /out/libs1 /opt/libs
+COPY --from=orca /out/libs2 /opt/libs
+COPY --from=orca /out/libs3 /opt/libs
 COPY --from=orca /out/orcaslicer /opt/orcaslicer
 COPY server.py /app/server.py
 COPY profiles /app/profiles

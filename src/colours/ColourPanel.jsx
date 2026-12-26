@@ -124,9 +124,9 @@ export function ColourPanel({ part, areas, value = EMPTY_COLOUR, claude, onChang
             <ClaudeBox part={part} areas={areas} value={value} onChange={onChange} />
           </>
         )}
-        {value.mode !== "one" && painted && (
+        {(value.mode === "one" || painted) && (
           <p className="text-xs leading-relaxed text-ink/50">
-            Each extra colour adds $1 to the order, however many copies you get. The price below includes it.
+            Black and white are free, and each other colour adds $1 to the order, however many copies you get. The price below includes it.
           </p>
         )}
       </div>

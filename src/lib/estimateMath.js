@@ -41,7 +41,7 @@ export function partEstimate(m, options, cfg) {
 
 // Prices a whole order: `parts` is [{ measure }] or, once the
 // slicer has been over a file, [{ sliced }] (see usageOf). Options are the form's
-// material / quality / quantity, plus how many `colours` it's in. Returns
+// material / quality / quantity, plus the `colourFee` (colourPrice.js). Returns
 // totals for the order.
 export function estimateOrder(parts, options, cfg) {
   const quantity = Math.max(1, Number(options.quantity) || 1);
@@ -64,9 +64,8 @@ export function estimateOrder(parts, options, cfg) {
 
   const raw = costFor(quantity);
   const base = Math.max(cfg.orderMinimum, raw);
-  // A flat fee on top of all that, so an extra colour always adds the same.
-  const colours = Math.max(1, Number(options.colours) || 1);
-  const colourFee = (colours - 1) * cfg.perExtraColour;
+  // A flat fee on top of all that, so a colour always adds the same.
+  const colourFee = options.colourFee || 0;
   const total = base + colourFee;
 
   // Under the minimum the customer is paying for unused capacity: find how
@@ -85,7 +84,6 @@ export function estimateOrder(parts, options, cfg) {
     hours,
     filamentCost,
     timeCost,
-    colours,
     colourFee,
     total,
     // At the minimum the price is simply the minimum, no range.

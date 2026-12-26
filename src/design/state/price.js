@@ -1,8 +1,8 @@
 // A ballpark price for the design as it stands, from the same maths and
 // numbers as the quote form's instant estimate (src/lib/estimateMath.js,
 // site.config.js `estimate`): every part's filament and print time, and the
-// setup once, as the design goes in as one file. Extra colours aren't
-// counted: each adds perExtraColour to the order, which the firm price includes.
+// setup once, as the design goes in as one file. Colours aren't
+// counted: each one but black and white adds perColour to the order.
 
 import { partUsage } from "../../lib/estimateMath.js";
 import { estimate as CFG } from "../../../site.config.js";

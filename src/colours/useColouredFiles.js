@@ -69,5 +69,11 @@ export function useColouredFiles(parts, colours) {
   };
 }
 
+// The colours picked for a model, or null for the ones already in its file.
+export function coloursPicked(part, value = EMPTY_COLOUR) {
+  const keys = coloursOf(value, value.mode === "one" ? 0 : areasOf(part).count).map((c) => c.key);
+  return part.coloured && keys.length === 1 && !keys[0] ? null : keys;
+}
+
 // How many colours a model is asked for in.
 export const colourCount = (part, value) => (value && value.mode !== "one" ? coloursOf(value, areasOf(part).count).length : 1);
