@@ -47,18 +47,17 @@ whole allowance, 20,000 seconds would add at most about US$0.61 a month
 
 It stays awake 45 seconds after each file, for the next one, then shuts down.
 
-## Turning it on
+## Turning it on and off
 
-Needs the Workers Paid plan; on the free plan step 1 fails and nothing else changes.
+It's on while `services` is in the main `wrangler.jsonc`. Commenting that line
+out and merging turns it off, and quotes keep the instant estimate.
 
-1. Cloudflare dashboard -> Workers & Pages -> Create application -> import this
-   repository again. Name `printyours-slicer`, production branch `main`, no
-   build command, deploy command `npx wrangler deploy`, and under advanced
-   settings the path `slicer`. Previews off. Set its build watch path to
-   `slicer/*` so it isn't rebuilt with every change to the site.
-2. Once that has deployed, uncomment `services` in the main `wrangler.jsonc`
-   and merge. That's the on switch, and commenting it out is the off switch.
-   Not before step 1: binding a Worker that doesn't exist fails the site's deploy.
+The `printyours-slicer` Worker builds from `main` (path `slicer`, deploy command
+`npx wrangler deploy`, build watch path `slicer/*`) and needs the Workers Paid
+plan. Don't delete it while the line is in: the site couldn't deploy.
+
+`COLOUR_PRICES` in the main `wrangler.jsonc` decides whether multi-colour files
+get a firm price or stay an estimate.
 
 ## Working on it
 
