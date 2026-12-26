@@ -1,0 +1,6 @@
+{
+ "orca": { "view": [ 1, 0.1, 0.12 ], "size": 80, "keep": 0.42 },
+ "lunar-rover": { "view": [ -1, 0.2, -0.45 ], "size": 78 },
+ "base-observatory": { "view": [ -0.85, 0.16, -1 ], "size": 58 },
+ "science-world": { "view": [ 0.35, 0.2, 1 ], "size": 78 }
+}
