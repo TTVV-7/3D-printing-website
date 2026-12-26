@@ -24,7 +24,7 @@ PLATES = {                                                                 # fou
         "Backyard birds": {"bird-chickadee": "Black-capped chickadee", "bird-robin": "American robin", "bird-varied-thrush": "Varied thrush", "bird-junco": "Dark-eyed junco", "bird-nuthatch": "Red-breasted nuthatch"},
         "Butterflies": {"butterfly-monarch": "Monarch", "butterfly-blue-morpho": "Blue morpho", "butterfly-swallowtail": "Swallowtail", "butterfly-painted-lady": "Painted lady", "butterfly-red-admiral": "Red admiral"}})}
 WIDE = 45.                                                                 # longest side, mm
-TOWER = (14., 218., 38., 38.)                                              # x, y, w, d kept free for the prime tower
+TOWER = (11., 219., 41., 47.)                                              # x, y, w, d kept free for the prime tower, its 5 mm brim included
 
 
 def shapes(id):
@@ -131,7 +131,7 @@ if __name__ == "__main__":
         base = pp.settings
         def settings(P, plates, col):                                      # the face is on the bed, so there's nothing to iron; the tower goes in the corner kept free
             s = {k: v for k, v in base(P, plates, col).items() if k != "ironing_type"}
-            return s | {"wipe_tower_x": [str(TOWER[0] + 2)] * plates, "wipe_tower_y": [str(TOWER[1] + 2)] * plates, "initial_layer_print_height": str(LAYER), "layer_height": str(LAYER),
+            return s | {"wipe_tower_x": [str(TOWER[0] + 5)] * plates, "wipe_tower_y": [str(TOWER[1] + 5)] * plates, "initial_layer_print_height": str(LAYER), "layer_height": str(LAYER),
                         "print_settings_id": f"{label}", "different_settings_to_system": ["initial_layer_print_height"] + [""] * (len(col) + 1)}
         pp.settings = settings
         pp.write(f"{out}/{plate}-full-plate.3mf", P, [(label, things)], pal); pp.settings = base
