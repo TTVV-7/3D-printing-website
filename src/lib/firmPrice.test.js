@@ -145,22 +145,46 @@ test("the caps stop slicing before the paid allowance runs out", () => {
 test("several colours get a firm price only when COLOUR_PRICES is on", async () => {
   const env = await fakeEnv();
   const known = env.SLICER.fetch;
-  env.SLICER.fetch = async (url) => ((await known(url)).ok ? Response.json({ ...answer, colours: 4 }) : Response.json({}, { status: 404 }));
+  env.SLICER.fetch = async (url) => ((await known(url)).ok ? Response.json({ ...answer, colours: 4, filaments: [null, null, null, null] }) : Response.json({}, { status: 404 }));
   assert.equal((await withFirmPrice(env, entry(), { note: true })).estimate.firm, false);
   const on = await withFirmPrice({ ...env, COLOUR_PRICES: "on" }, entry(), { note: true });
-  assert.match(on.details, /\$28 .*PLA in 4 colours \(\+\$3\)/);
+  assert.match(on.details, /\$28 .*PLA in 4 colours \(colour \+\$3\)/);
   assert.deepEqual(on.files[0].estimate.price, [28, 28]);
 });
 
-test("each extra colour adds a flat dollar per order", () => {
-  const price = (slices, quantity = 1) => firmPrice(slices, { quantity }, cfg).price;
-  assert.equal(price([{ ...answer, colours: 2 }]), 26);
+test("black and white are free; every other colour is a flat dollar per order", () => {
+  const price = (slices, picked, quantity = 1) => firmPrice(slices, { quantity, picked }, cfg).price;
+  const two = { ...answer, colours: 2 };
+  assert.equal(price([two], [["black", "white"]]), 25);
+  assert.equal(price([answer], [["red"]]), 26);
+  assert.equal(price([two], [["black", "red"]]), 26);
+  assert.equal(price([two], [["red", "blue"]]), 27);
+  assert.equal(price([answer], [[""]]), 25); // any colour will do
+  assert.equal(price([answer], [["#ff88aa"]]), 26);
+  assert.equal(price([answer], [["#101010"]]), 25);
   // Once for all ten copies, and not discounted with them.
-  assert.equal(price([{ ...answer, colours: 4 }], 10), 188);
+  assert.equal(price([two], [["red", "blue"]], 10), 187);
   // On top of the minimum, so it's never swallowed by it.
-  assert.equal(price([{ grams: 1, hours: 0.1, colours: 2 }]), cfg.orderMinimum + 1);
-  // Two files: the one with the most colours counts, once.
-  const both = firmPrice([{ ...answer, colours: 2 }, { ...answer, colours: 3 }], { quantity: 1 }, cfg);
+  assert.equal(price([{ grams: 1, hours: 0.1 }], [["red"]]), cfg.orderMinimum + 1);
+  // Not picked: what the file says, or black or white plus the rest.
+  assert.equal(price([{ ...two, filaments: ["#F2A900", "#1E1E1E"] }], [null]), 26);
+  assert.equal(price([{ ...answer, colours: 3, filaments: [null, null, null] }], [null]), 27);
+  // The same red in two files is paid for once.
+  const both = firmPrice([answer, two], { quantity: 1, picked: [["red"], ["#dc2626", "blue"]] }, cfg);
   assert.equal(both.price, 52);
-  assert.deepEqual(both.each, [25, 27]);
+  assert.deepEqual(both.each, [26, 26]);
+});
+
+test("the Worker charges for the colours picked, and doubts too few", async () => {
+  const withColours = (colours) => {
+    const e = entry();
+    e.files[0].estimate.colours = colours;
+    return e;
+  };
+  const red = await withFirmPrice(await fakeEnv(), withColours(["red"]), { note: true });
+  assert.match(red.details, /\$26 .*PLA \(colour \+\$1\)/);
+  assert.equal((await withFirmPrice(await fakeEnv(), withColours(null))).totalCost, 25);
+  for (const bad of [[], "red", ["<b>"], ["a", "b", "c", "d", "e"]]) {
+    assert.equal((await withFirmPrice(await fakeEnv(), withColours(bad))).estimate.firm, false);
+  }
 });

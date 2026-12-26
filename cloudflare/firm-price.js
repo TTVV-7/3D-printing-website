@@ -8,6 +8,7 @@ import { firmPrice, sliceOptions, typeOf } from "../src/lib/firmPrice.js";
 import { findSlice, sliceQuery } from "./slice.js";
 
 const FILE = /^requests\/[\w-]{1,40}\/[^/\\]{1,140}$/;
+const COLOUR = /^(#[0-9a-f]{6}|[a-z-]{0,20})$/i;
 const PHOTO = /\.(jpe?g|png|heic)$/i;
 const MAX_MODELS = 10;
 
@@ -39,15 +40,19 @@ async function priceOf(env, entry) {
   const options = sliceOptions(entry, cfg);
   if (!options || !models.length || models.length > MAX_MODELS) return null;
 
-  const slices = [];
+  const slices = [], picked = [];
   for (const f of models) {
     const query = sliceQuery({ ...options, type: typeOf(f.name), scale: f.estimate?.inches ? 25.4 : 1 });
     const hash = query && (await sha256(env, keyOf(f)));
     const found = hash && (await findSlice(env, hash, query));
     if (!found?.ok) return null;
+    // Fewer colours picked than the file prints in: something's off.
+    const keys = f.estimate?.colours ?? null;
+    if (keys && !(Array.isArray(keys) && keys.length >= (found.colours || 1) && keys.length <= 4 && keys.every((k) => COLOUR.test(k)))) return null;
     slices.push(found);
+    picked.push(keys);
   }
-  const firm = firmPrice(slices, { ...options, quantity: entry.quantity }, cfg);
+  const firm = firmPrice(slices, { ...options, quantity: entry.quantity, picked }, cfg);
   return firm && { ...firm, options, models, slices };
 }
 
@@ -92,7 +97,7 @@ export async function withFirmPrice(env, entry, { note = false } = {}) {
     totalCost: price,
     estimate: { ...entry.estimate, firm: true, partial: false, price: [price, price] },
     details: say(
-      `Firm price given: $${price} before tax and shipping. Sliced at ${Math.round(firm.grams)} g and ${firm.hours.toFixed(1)} h for ${quantity} ${quantity === 1 ? "copy" : "copies"}, ${options.material}${colours > 1 ? ` in ${colours} colours (+$${colourFee})` : ""}, ${options.quality.replace("-", " ")} quality.${colours > 1 ? " Grams and hours are for one colour: swapping colours takes longer." : ""}`,
+      `Firm price given: $${price} before tax and shipping. Sliced at ${Math.round(firm.grams)} g and ${firm.hours.toFixed(1)} h for ${quantity} ${quantity === 1 ? "copy" : "copies"}, ${options.material}${colours > 1 ? ` in ${colours} colours` : ""}${colourFee ? ` (colour +$${colourFee})` : ""}, ${options.quality.replace("-", " ")} quality.${colours > 1 ? " Grams and hours are for one colour: swapping colours takes longer." : ""}`,
     ),
   };
 }
