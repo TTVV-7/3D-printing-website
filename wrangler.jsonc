@@ -31,6 +31,8 @@
   // Worker that doesn't exist stops this one from deploying.
   // "services": [{ "binding": "SLICER", "service": "printyours-slicer" }],
   "vars": {
+    // "on": firm prices for multi-colour files too, colour changes and waste included.
+    "COLOUR_PRICES": "off",
     "AI_PER_VISITOR": "5",
     "AI_PER_DAY": "60"
   },

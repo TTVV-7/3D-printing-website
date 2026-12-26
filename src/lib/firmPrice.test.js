@@ -141,3 +141,12 @@ test("the caps stop slicing before the paid allowance runs out", () => {
   // 4 GiB and 1 vCPU: under 25 GiB-hours and 375 vCPU-minutes a month.
   assert.ok(LIMITS.monthSeconds * 4 <= 25 * 3600 && LIMITS.monthSeconds <= 375 * 60);
 });
+
+test("several colours get a firm price only when COLOUR_PRICES is on", async () => {
+  const env = await fakeEnv();
+  const known = env.SLICER.fetch;
+  env.SLICER.fetch = async (url) => ((await known(url)).ok ? Response.json({ ...answer, colours: 4 }) : Response.json({}, { status: 404 }));
+  assert.equal((await withFirmPrice(env, entry(), { note: true })).estimate.firm, false);
+  const on = await withFirmPrice({ ...env, COLOUR_PRICES: "on" }, entry(), { note: true });
+  assert.match(on.details, /PLA in 4 colours/);
+});

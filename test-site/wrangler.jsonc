@@ -15,7 +15,7 @@
   "r2_buckets": [{ "binding": "UPLOADS", "bucket_name": "printyours-test-uploads" }],
   "services": [{ "binding": "SLICER", "service": "printyours-slicer" }],
   // The code only tries to email when it has a key; this one isn't real.
-  "vars": { "RESEND_API_KEY": "test-copy" },
+  "vars": { "RESEND_API_KEY": "test-copy", "COLOUR_PRICES": "on" },
   "alias": {
     "@vercel/blob/client": "../cloudflare/blob-r2.js",
     "@vercel/blob": "../cloudflare/blob-r2.js"

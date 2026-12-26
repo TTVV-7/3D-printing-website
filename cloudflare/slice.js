@@ -22,12 +22,16 @@ export function sliceQuery({ type, quality, material, scale }) {
   return new URLSearchParams({ type, quality, material, scale: String(by) });
 }
 
+// Until COLOUR_PRICES is "on" (wrangler.jsonc), a file sliced in several colours
+// gets no firm price: whether colour costs extra is the shop's decision.
+const priced = (env, answer) => (answer.ok && answer.colours > 1 && env.COLOUR_PRICES !== "on" ? { ok: false, reason: "colours" } : answer);
+
 // An earlier answer for a file with this hash, or null.
 export async function findSlice(env, sha256, query) {
   const q = new URLSearchParams(query);
   q.set("sha256", sha256);
   const res = await env.SLICER.fetch(`https://slicer/result?${q}`);
-  return res.ok ? res.json() : null;
+  return res.ok ? priced(env, await res.json()) : null;
 }
 
 // Counts one visitor's slices without the slicer ever seeing their address.
@@ -64,7 +68,7 @@ export default async function slice(request, env) {
       body: request.body,
       signal: request.signal,
     });
-    return json(await res.json(), res.status);
+    return json(priced(env, await res.json()), res.status);
   } catch (err) {
     console.error("slice:", err.message);
     return request.method === "GET" && !asked.sha256 ? json({ on: false }) : refuse("down", 503);
