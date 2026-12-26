@@ -8,6 +8,16 @@ import slice from "../../cloudflare/slice.js";
 import quoteConfirm from "../../api/quote-confirm.js";
 import { LIMITS, WORST_SECONDS, add, current, hasRoom } from "../../slicer/worker/usage.js";
 
+// Workers have this built in; Node doesn't.
+webcrypto.DigestStream ??= class extends WritableStream {
+  constructor() {
+    const parts = [];
+    let done;
+    const digest = new Promise((r) => (done = r));
+    super({ write: (c) => void parts.push(c), close: async () => done(await webcrypto.subtle.digest("SHA-256", await new Blob(parts).arrayBuffer())) });
+    this.digest = digest;
+  }
+};
 const hex = async (bytes) => Buffer.from(await webcrypto.subtle.digest("SHA-256", bytes)).toString("hex");
 const cube = new TextEncoder().encode("a cube");
 const link = (key) => `https://printyours.ca/api/sticker-file?p=${encodeURIComponent(key)}`;
@@ -18,7 +28,7 @@ const answer = { ok: true, grams: 100, hours: 3.85, plates: 1 };
 async function fakeEnv(files = { [KEY]: cube }) {
   const known = await hex(cube);
   return {
-    UPLOADS: { get: async (k) => (files[k] ? { arrayBuffer: async () => files[k].slice().buffer } : null) },
+    UPLOADS: { get: async (k) => (files[k] ? { body: new Blob([files[k]]).stream() } : null) },
     SLICER: {
       fetch: async (url) => {
         const q = new URL(url).searchParams;
@@ -128,6 +138,6 @@ test("the caps stop slicing before the paid allowance runs out", () => {
   assert.ok(hasRoom(month, null, Date.parse("2027-01-01T00:00:00Z")));
   // Time awake but not yet counted is counted too.
   assert.equal(hasRoom(undefined, now - LIMITS.daySeconds * 1000, now), false);
-  // 3 GiB and 1 vCPU: under 25 GiB-hours and 375 vCPU-minutes a month.
-  assert.ok(LIMITS.monthSeconds * 3 <= 25 * 3600 && LIMITS.monthSeconds <= 375 * 60);
+  // 4 GiB and 1 vCPU: under 25 GiB-hours and 375 vCPU-minutes a month.
+  assert.ok(LIMITS.monthSeconds * 4 <= 25 * 3600 && LIMITS.monthSeconds <= 375 * 60);
 });

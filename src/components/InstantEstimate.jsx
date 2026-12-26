@@ -243,6 +243,7 @@ function PartRow({ part, onToggleInches, selected, onSelect }) {
 export function InstantEstimate({ estimate, firm, material, quality, onQuantity, personalise, onPersonalise, children }) {
   const { parts, toggleInches } = estimate;
   const isFirm = firm?.state === "firm";
+  const working = firm?.state === "working";
   const order = isFirm ? firm.order : estimate.order;
   const [selectedKey, setSelectedKey] = useState(null);
   if (!parts.length) return null;
@@ -291,13 +292,18 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
           <p className="flex flex-wrap items-baseline justify-between gap-x-3">
             <span className="font-display text-2xl font-semibold">
               {order.low === order.high ? fmtMoney(order.low) : `${fmtMoney(order.low)}–${fmtMoney(order.high)}`}
+              {working && (
+                <span className="ml-3 inline-flex items-center gap-2 rounded-full bg-flame px-3 py-1 align-middle font-sans text-xs font-semibold text-white">
+                  <Loader2 size={15} className="animate-spin" /> Slicing
+                </span>
+              )}
             </span>
             <span className="text-xs text-ink/50">
               {!isFirm && "~"}{Math.max(1, Math.round(order.grams))} g · {!isFirm && "~"}{order.hours < 1 ? `${Math.max(1, Math.round(order.hours * 60))} min` : `${order.hours.toFixed(1)} h`} printing
             </span>
           </p>
           <p className="mt-1 text-xs leading-relaxed text-ink/55">
-            {materialName}, {qualityName === "adaptive" ? "adaptive layer height" : `${qualityName} quality`}, {order.quantity} {order.quantity === 1 ? "copy" : "copies"}
+            {materialName}{isFirm && order.colours > 1 && ` in ${order.colours} colours`}, {qualityName === "adaptive" ? "adaptive layer height" : `${qualityName} quality`}, {order.quantity} {order.quantity === 1 ? "copy" : "copies"}
             {order.discount > 0 && ` (${Math.round(order.discount * 100)}% bulk discount)`}. CAD before tax and shipping.
           </p>
           {order.belowMinimum && (
@@ -333,12 +339,13 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
                   only changes if the job does.
                 </span>
               </>
-            ) : firm?.state === "working" ? (
+            ) : working ? (
               <>
                 <Loader2 size={13} className="mt-0.5 flex-shrink-0 animate-spin text-flame" />
                 <span>
                   <strong className="font-semibold">Working out your firm price.</strong> The slicer is going over your{" "}
-                  {parts.length === 1 ? "file" : "files"}, usually in under 30 seconds. You can carry on or send this now.
+                  {parts.length === 1 ? "file" : "files"}, usually in under 30 seconds, or up to two minutes for very detailed ones.
+                  You can carry on or send this now.
                 </span>
               </>
             ) : (

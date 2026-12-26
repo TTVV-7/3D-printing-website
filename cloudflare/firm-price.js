@@ -24,7 +24,10 @@ function keyOf(file) {
 async function sha256(env, key) {
   const obj = key && (await env.UPLOADS.get(key));
   if (!obj) return null;
-  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", await obj.arrayBuffer()));
+  // Hashed as it streams past: a 90 MB model wouldn't fit in memory.
+  const digest = new crypto.DigestStream("SHA-256");
+  await obj.body.pipeTo(digest);
+  const bytes = new Uint8Array(await digest.digest);
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -71,6 +74,7 @@ export async function withFirmPrice(env, entry, { note = false } = {}) {
     };
   }
   const { quantity, price, options } = firm;
+  const colours = Math.max(...firm.slices.map((s) => s.colours || 1));
   return {
     ...entry,
     quantity,
@@ -89,7 +93,7 @@ export async function withFirmPrice(env, entry, { note = false } = {}) {
     totalCost: price,
     estimate: { ...entry.estimate, firm: true, partial: false, price: [price, price] },
     details: say(
-      `Firm price given: $${price} before tax and shipping. Sliced at ${Math.round(firm.grams)} g and ${firm.hours.toFixed(1)} h for ${quantity} ${quantity === 1 ? "copy" : "copies"}, ${options.material}, ${options.quality.replace("-", " ")} quality.`,
+      `Firm price given: $${price} before tax and shipping. Sliced at ${Math.round(firm.grams)} g and ${firm.hours.toFixed(1)} h for ${quantity} ${quantity === 1 ? "copy" : "copies"}, ${options.material}${colours > 1 ? ` in ${colours} colours` : ""}, ${options.quality.replace("-", " ")} quality.`,
     ),
   };
 }

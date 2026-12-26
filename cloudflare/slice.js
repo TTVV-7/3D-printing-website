@@ -9,8 +9,8 @@
 // or once a cap in slicer/worker/usage.js is reached, the form simply stays on
 // its instant estimate.
 import { estimate as cfg } from "../site.config.js";
+import { MAX_FILE_BYTES } from "../src/lib/limits.js";
 
-const MAX_BYTES = 25 * 1024 * 1024;
 const QUALITIES = ["draft", "standard", "fine", "extra-fine"];
 const json = (obj, status = 200) => Response.json(obj, { status, headers: { "cache-control": "no-store" } });
 const refuse = (reason, status) => json({ ok: false, reason }, status);
@@ -57,7 +57,7 @@ export default async function slice(request, env) {
     if (request.method !== "POST") return refuse("bad-request", 405);
 
     const size = Number(request.headers.get("content-length"));
-    if (!(size > 0) || size > MAX_BYTES || !request.body) return refuse("file-size", 413);
+    if (!(size > 0) || size > MAX_FILE_BYTES || !request.body) return refuse("file-size", 413);
     const res = await env.SLICER.fetch(`https://slicer/slice?${query}`, {
       method: "POST",
       headers: { "x-size": String(size), "x-visitor": await visitor(request) },

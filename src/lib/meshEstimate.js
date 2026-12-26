@@ -11,6 +11,10 @@ import { partUsage, partEstimate, estimateOrder } from "./estimateMath.js";
 // price chat can use it too.
 export { partUsage, partEstimate, estimateOrder };
 
+// A 3MF is zipped text many times its own size; past this, reading it could
+// crash the tab, so it's priced by hand instead.
+const MAX_XML_BYTES = 250 * 1024 * 1024;
+
 const UNIT_MM = { micron: 0.001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000 };
 
 // 3MF transforms are "m00 m01 m02 m10 m11 m12 m20 m21 m22 m30 m31 m32"
@@ -34,8 +38,14 @@ const attr = (node, name) => Array.from(node.attributes).find((a) => a.localName
 // 3D/Objects/*.model file behind p:path components -- three's 3MFLoader
 // doesn't follow those and finds no triangles.
 export function parse3mf(buffer) {
+  let size = 0;
   const zip = unzipSync(new Uint8Array(buffer), {
-    filter: (f) => /\.model$/i.test(f.name) || /_rels\/\.rels$/i.test(f.name),
+    filter: (f) => {
+      if (!/\.model$/i.test(f.name) && !/_rels\/\.rels$/i.test(f.name)) return false;
+      size += f.originalSize;
+      if (size > MAX_XML_BYTES) throw new Error("Too detailed to read here");
+      return true;
+    },
   });
   const models = {};
   let rels = null;
@@ -140,11 +150,20 @@ export async function measureFile(file) {
 
   if (!acc.triangles) throw new Error("No triangles found");
   const size = acc.max.clone().sub(acc.min);
+  // A 3MF can lay many small parts out over several plates, so whether it fits
+  // the printer goes by its biggest part, not by the spread of all of them.
+  const biggest = [0, 0, 0];
+  for (const g of geometries) {
+    g.computeBoundingBox();
+    const s = g.boundingBox.getSize(new Vector3());
+    [s.x, s.y, s.z].forEach((d, i) => (biggest[i] = Math.max(biggest[i], d)));
+  }
   const measure = {
     // Inside-out meshes come out negative; the magnitude is still right.
     volume: Math.abs(acc.volume),
     area: acc.area,
     size: [size.x, size.y, size.z],
+    biggest,
     triangles: acc.triangles,
   };
   return { measure, geometries };
@@ -158,6 +177,7 @@ export function scaleMeasure(m, scale) {
     volume: m.volume * scale ** 3,
     area: m.area * scale ** 2,
     size: m.size.map((d) => d * scale),
+    biggest: m.biggest?.map((d) => d * scale),
   };
 }
 
@@ -170,7 +190,7 @@ export function checkMeasure(m, cfg) {
   return {
     // A closed mesh can't hold more than its bounding box, or nearly nothing.
     unreliable: !(m.volume > 0) || m.volume > boxVolume * 1.01 || m.volume < boxVolume * 0.001,
-    tooBig: m.size.some((d) => d > cfg.maxSizeMm),
+    tooBig: (m.biggest ?? m.size).some((d) => d > cfg.maxSizeMm),
     tiny: Math.max(...m.size) < PROBABLY_INCHES_MM,
   };
 }

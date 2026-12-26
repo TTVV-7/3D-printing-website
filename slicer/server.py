@@ -3,7 +3,7 @@
 POST /slice?type=stl|3mf&quality=standard&material=PLA&scale=1, the model as
 the body, answers with what one print of it takes:
 
-  { "ok": true, "grams": 41.1, "hours": 1.09, "plates": 1, "supportGrams": 0.4, "sha256": "..." }
+  { "ok": true, "grams": 41.1, "hours": 1.09, "plates": 1, "colours": 1, "supportGrams": 0.4, "sha256": "..." }
   { "ok": false, "reason": "too-big", "sha256": "..." }
 
 The hash is of the bytes received, so the Worker can remember the answer.
@@ -29,17 +29,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
 from urllib.parse import parse_qs, urlsplit
+from xml.etree import ElementTree
 from xml.parsers import expat
+from xml.sax.saxutils import quoteattr
 
 ORCA = os.environ.get("ORCA", "/opt/orcaslicer/bin/orca-slicer")
 PROFILES = Path(__file__).parent / "profiles"
 QUALITIES = ("draft", "standard", "fine", "extra-fine")
 MATERIALS = ("PLA", "PETG", "TPU")
-MAX_BYTES = 25 * 1024 * 1024
-MAX_XML = 400 * 1024 * 1024  # a 3MF unzipped: a small zip can hold a huge file
+MAX_BYTES = 90 * 1024 * 1024
+MAX_XML = 600 * 1024 * 1024  # a 3MF unzipped: a small zip can hold a huge file
 MAX_TRIANGLES = 3_000_000
 MAX_ITEMS = 60
-TIMEOUT = int(os.environ.get("SLICE_TIMEOUT", "60"))
+MAX_COLOURS = 4  # the U1 has four toolheads
+TIMEOUT = int(os.environ.get("SLICE_TIMEOUT", "120"))
 UNIT_MM = {"micron": 0.001, "millimeter": 1, "centimeter": 10, "inch": 25.4, "foot": 304.8, "meter": 1000}
 
 # One slice at a time: the container has one CPU.
@@ -50,18 +53,20 @@ class Refused(Exception):
     """A file that can't be priced, with a reason the site knows."""
 
 
-# --- 3MF -> one STL per item on its plates ----------------------------------
-# Only the shapes are taken. A customer's project file also carries their own
-# printer, infill and colours, which mustn't set the price. This follows the
-# same rules as parse3mf in src/lib/meshEstimate.js, so both see one model.
+# --- Reading a 3MF ----------------------------------------------------------
+# A customer's project file also carries their own printer, infill and speeds,
+# which mustn't set the price. A one-colour file becomes one STL per item on
+# its plates; a multi-colour one is copied with only its shapes and which
+# colour goes where. This follows the same rules as parse3mf in
+# src/lib/meshEstimate.js, so both see one model.
 
 def local(name):
     return name.rsplit(":", 1)[-1]
 
 
 def read_model(data):
-    """{unit, objects: {id: (vertices, triangles, components)}, items}"""
-    out = {"unit": 1, "objects": {}, "items": []}
+    """{unit, objects: {id: (vertices, triangles, components)}, items, paint, materials}"""
+    out = {"unit": 1, "objects": {}, "items": [], "paint": set(), "materials": set()}
     state = {"obj": None, "n": 0}
 
     def start(tag, a):
@@ -73,6 +78,12 @@ def read_model(data):
             if state["n"] > MAX_TRIANGLES:
                 raise Refused("too-detailed")
             state["obj"][1].append((int(a["v1"]), int(a["v2"]), int(a["v3"])))
+            if len(a) > 3:
+                for k, v in a.items():
+                    if local(k) in ("paint_color", "mmu_segmentation"):
+                        out["paint"].add(v)
+                if "p1" in a:
+                    out["materials"].add((a.get("pid"), a["p1"]))
         elif tag == "object":
             state["obj"] = out["objects"][a["id"]] = ([], [], [])
         elif tag == "component":
@@ -113,8 +124,73 @@ def times(a, b):
     return tuple(rows)
 
 
-def items_of_3mf(path):
-    """A list of triangle lists, one per printable item."""
+def painted(code):
+    """The filaments in one triangle's paint_color: a tree of splits, written
+    as hex digits from the last back to the first (as OrcaSlicer reads it)."""
+    found, digits = set(), [int(c, 16) for c in reversed(code)]
+    i, left = 0, 1
+    while left and i < len(digits):
+        d = digits[i]
+        i += 1
+        left -= 1
+        if d & 3:
+            left += (d & 3) + 1  # split into this many more
+            continue
+        state = d >> 2
+        if state == 3:
+            state = 3 + (digits[i] if i < len(digits) else 0)
+            i += 1
+        if state:
+            found.add(state)
+    return found
+
+
+def colours_of(z, models, root):
+    """(filament numbers used, a cleaned model_settings.config) for a project
+    that says which filament each part is printed in."""
+    names = {n.lower(): n for n in z.namelist()}
+    used, kept = set(), []
+    wanted = {oid for _, oid, _ in models[root]["items"]}
+    config = names.get("metadata/model_settings.config")
+    if config:
+        for obj in ElementTree.fromstring(z.read(config)).findall("object"):
+            if obj.get("id") not in wanted:
+                continue
+            def read(node):
+                return {m.get("key"): m.get("value") for m in node.findall("metadata")}
+            own = int(read(obj).get("extruder") or 1) or 1
+            parts = obj.findall("part")
+            if not parts:
+                used.add(own)
+            kept.append(f'<object id={quoteattr(obj.get("id"))}><metadata key="extruder" value="{own}"/>')
+            for part in parts:
+                meta = read(part)
+                n = int(meta.get("extruder") or 0) or own
+                kind = part.get("subtype", "normal_part")
+                if kind == "normal_part":
+                    used.add(n)
+                kept.append(f'<part id={quoteattr(part.get("id"))} subtype={quoteattr(kind)}><metadata key="extruder" value="{n}"/>')
+                if meta.get("matrix"):
+                    kept.append(f'<metadata key="matrix" value={quoteattr(meta["matrix"])}/>')
+                kept.append("</part>")
+            kept.append("</object>")
+    elif "metadata/slic3r_pe_model.config" in names:
+        # PrusaSlicer writes its parts another way: too rare to follow.
+        text = z.read(names["metadata/slic3r_pe_model.config"]).decode("utf8", "replace")
+        if len(set(re.findall(r'key="extruder" value="([1-9]\d*)"', text))) > 1:
+            raise Refused("colours")
+    for m in models.values():
+        for code in m["paint"]:
+            used |= painted(code)
+        # Colours from CAD programs aren't tied to filaments at all.
+        if not config and len(m["materials"]) > 1:
+            raise Refused("colours")
+    return used or {1}, '<?xml version="1.0" encoding="UTF-8"?>\n<config>' + "".join(kept) + "</config>"
+
+
+def read_3mf(path, multi):
+    """Triangle lists, one per printable item; or, for a multi-colour project,
+    writes the cleaned copy to `multi` and returns None."""
     with zipfile.ZipFile(path) as z:
         infos = [i for i in z.infolist() if i.filename.lower().endswith(".model")]
         if not infos or sum(i.file_size for i in infos) > MAX_XML:
@@ -125,6 +201,23 @@ def items_of_3mf(path):
     root = "/" + m[1].lstrip("/") if m else next((p for p in models if p.lower() == "/3d/3dmodel.model"), None)
     if root not in models:
         raise Refused("unreadable")
+
+    with zipfile.ZipFile(path) as z:
+        used, config = colours_of(z, models, root)
+        if len(used) > 1:
+            if max(used) > MAX_COLOURS:
+                raise Refused("colours")
+            if len(models[root]["items"]) > MAX_ITEMS:
+                raise Refused("too-many-parts")
+            if sum(len(o[1]) for m in models.values() for o in m["objects"].values()) > MAX_TRIANGLES:
+                raise Refused("too-detailed")
+            with zipfile.ZipFile(multi, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as out:
+                for i in z.infolist():
+                    if i.filename.lower().endswith((".model", ".rels")) or i.filename == "[Content_Types].xml":
+                        with z.open(i) as src, out.open(i.filename, "w", force_zip64=True) as dst:
+                            shutil.copyfileobj(src, dst)
+                out.writestr("Metadata/model_settings.config", config)
+            return None
 
     total = 0
 
@@ -172,15 +265,35 @@ def write_stl(path, tris):
 
 # --- Slicing ----------------------------------------------------------------
 
-def orca(work, files, quality, material, scale):
+def multi_settings(work, quality, material):
+    """The same settings with four filaments, told apart by name and colour, and
+    the prime tower that cleans each nozzle between colours."""
+    process = json.loads((PROFILES / f"process-{quality}.json").read_text())
+    (work / "process.json").write_text(json.dumps({**process, "enable_prime_tower": "1"}))
+    filament = json.loads((PROFILES / f"filament-{material}.json").read_text())
+    paths = []
+    for n, colour in enumerate(("#FF0000", "#00FF00", "#0000FF", "#FFFF00"), 1):
+        paths.append(work / f"filament-{n}.json")
+        paths[-1].write_text(json.dumps({**filament, "name": f"Colour {n}", "filament_settings_id": [f"Colour {n}"], "filament_colour": [colour]}))
+    return work / "process.json", ";".join(map(str, paths))
+
+
+def orca(work, files, quality, material, scale, multi=False):
     out = work / "out"
     out.mkdir()
+    process, filaments = PROFILES / f"process-{quality}.json", f"{PROFILES}/filament-{material}.json"
+    # Turning a model over can change every layer's colours, so a multi-colour
+    # one stays the way up it was made.
+    placing = ["--orient", "1", "--arrange", "1"]
+    if multi:
+        process, filaments = multi_settings(work, quality, material)
+        placing = ["--orient", "0", "--arrange", "1", "--allow-rotations", "--allow-multicolor-oneplate", "--allow-newer-file"]
     cmd = [
         ORCA, "--debug", "1",
-        "--load-settings", f"{PROFILES}/machine.json;{PROFILES}/process-{quality}.json",
-        "--load-filaments", f"{PROFILES}/filament-{material}.json",
+        "--load-settings", f"{PROFILES}/machine.json;{process}",
+        "--load-filaments", filaments,
         *(["--scale", str(scale)] if scale != 1 else []),
-        "--orient", "1", "--arrange", "1", "--slice", "0",
+        *placing, "--slice", "0",
         "--export-statistics", "--outputdir", str(out), *map(str, files),
     ]
     log = open(work / "log", "wb")
@@ -200,7 +313,11 @@ def orca(work, files, quality, material, scale):
         big = re.search(r"exceed|outside|too (large|big)|no object is fully inside|can not be arranged|out of", text, re.I)
         raise Refused("too-big" if big else "wont-slice")
     fils = [f for s in stats for f in s["filaments"]]
+    colours = len({f["id"] for f in fils if f["weight"] > 0})
+    if multi and colours < 2:
+        raise Refused("colours")  # the slicer didn't see them
     return {
+        "colours": colours,
         "grams": round(sum(s["weight"] for s in stats), 2),
         "hours": round(sum(s["time"] for s in stats) / 3600, 3),
         "plates": len(stats),
@@ -214,14 +331,17 @@ def price_file(kind, body, quality, material, scale):
         src = work / f"model.{kind}"
         src.write_bytes(body)
         if kind == "3mf":
-            files = []
-            for n, tris in enumerate(items_of_3mf(src)):
+            files, multi = [], work / "colours.3mf"
+            items = read_3mf(src, multi)
+            if items is None:
+                return orca(work, [multi], quality, material, scale, multi=True)
+            for n, tris in enumerate(items):
                 files.append(work / f"part-{n + 1}.stl")
                 write_stl(files[-1], tris)
         else:
             files = [src]
         return orca(work, files, quality, material, scale)
-    except (zipfile.BadZipFile, expat.ExpatError, KeyError, ValueError, TypeError, IndexError):
+    except (zipfile.BadZipFile, expat.ExpatError, ElementTree.ParseError, KeyError, ValueError, TypeError, IndexError):
         raise Refused("unreadable")
     finally:
         shutil.rmtree(work, ignore_errors=True)

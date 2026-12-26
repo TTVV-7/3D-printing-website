@@ -10,7 +10,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { LIMITS, ANSWER_SECONDS, IDLE_SECONDS, START_SECONDS, WORST_SECONDS, add, current, dayOf, hasRoom } from "./usage.js";
 
-const MAX_BYTES = 25 * 1024 * 1024;
+const MAX_BYTES = 90 * 1024 * 1024; // as MAX_FILE_MB in src/lib/limits.js
 const KEEP_DAYS = 60; // how long answers are remembered
 const json = (obj, status = 200) => Response.json(obj, { status });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -116,7 +116,7 @@ export class Slicer extends DurableObject {
       this.ctx.storage.kv.put("since", Date.now());
       c.start({
         image: c.images.base,
-        instance: { vcpu: 1, memoryMib: 3072, diskMb: 4000 },
+        instance: { vcpu: 1, memoryMib: 4096, diskMb: 4000 },
         enableInternet: false,
       });
     }

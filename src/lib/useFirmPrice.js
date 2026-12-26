@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { estimate as cfg } from "../../site.config.js";
 import { farOff, firmPrice, sliceOptions, typeOf } from "./firmPrice.js";
+import { MAX_FILE_BYTES } from "./limits.js";
 import { turnstileHeaders, waitForToken } from "./turnstile.js";
 
 // Swaps the instant estimate for a firm price once the real slicer has been
 // over every file (/api/slice, cloudflare/slice.js). Only in the Cloudflare
 // build. Whatever goes wrong, a cap reached included, the estimate just stays.
 const ENABLED = import.meta.env.VITE_FIRM_PRICE === "1";
-const MAX_BYTES = 25 * 1024 * 1024;
 const MAX_FILES = 10;
 const SETTLE_MS = 700; // wait for someone to finish choosing options
 // Answers that would be the same next time; anything else can be retried.
-const FINAL = new Set(["too-big", "too-detailed", "too-many-parts", "wont-slice", "unreadable", "file-size"]);
+const FINAL = new Set(["too-big", "too-detailed", "too-many-parts", "wont-slice", "unreadable", "file-size", "colours"]);
 
 let status; // one check per page load
 const isOn = () => (status ??= fetch("/api/slice").then((r) => r.json()).then((d) => Boolean(d.on)).catch(() => false));
@@ -67,7 +67,7 @@ export function useFirmPrice(estimate, form, blocked) {
   const measuring = parts.some((p) => p.status === "loading");
   const eligible =
     on && !blocked && !measuring && Boolean(options && order) && parts.length <= MAX_FILES &&
-    parts.every((p) => p.status === "ok" && !p.checks.unreliable && !p.checks.tooBig && p.file.size <= MAX_BYTES) &&
+    parts.every((p) => p.status === "ok" && !p.checks.unreliable && !p.checks.tooBig && p.file.size <= MAX_FILE_BYTES) &&
     order.total <= cfg.firm.maxTotal * cfg.firm.farHigh;
   const jobs = eligible ? parts.map((p) => ({ file: p.file, query: queryFor(p, options), key: `${idOf(p.file)}?${queryFor(p, options)}` })) : [];
   const jobsKey = jobs.map((j) => j.key).join(" ");
@@ -104,7 +104,7 @@ export function useFirmPrice(estimate, form, blocked) {
     if (got.some((a) => !a)) return { state: "working", order: null };
     const firm = firmPrice(got, form, cfg);
     if (!firm || farOff(firm.price, order.total, cfg)) return { state: "estimate", order: null };
-    return { state: "firm", order: { ...firm, plates: got.reduce((n, a) => n + a.plates, 0) } };
+    return { state: "firm", order: { ...firm, colours: Math.max(...got.map((a) => a.colours || 1)) } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobsKey, answers, order, form.quantity, form.material, form.quality]);
 }

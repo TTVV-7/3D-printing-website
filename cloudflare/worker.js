@@ -20,6 +20,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { toNode } from "./node-adapter.js";
 import quoteUpload from "./quote-upload.js";
+import requestFile from "./request-file.js";
 import slice from "./slice.js";
 import { withFirmPrice } from "./firm-price.js";
 import stickerAi from "./sticker-ai.js";
@@ -38,7 +39,6 @@ import unsubscribe from "./unsubscribe.js";
 import quoteConfirm from "../api/quote-confirm.js";
 import stickerCheckout from "../api/sticker-checkout.js";
 import stickerConfirm from "../api/sticker-confirm.js";
-import stickerFile from "../api/sticker-file.js";
 import stickerRequest from "../api/sticker-request.js";
 import stickerUpload from "../api/sticker-upload.js";
 
@@ -80,7 +80,7 @@ const routes = {
   "quote-confirm": confirmQuote,
   "sticker-checkout": toNode(stickerCheckout),
   "sticker-confirm": toNode(stickerConfirm),
-  "sticker-file": toNode(stickerFile),
+  "sticker-file": requestFile,
   "sticker-request": toNode(stickerRequest),
   "sticker-upload": toNode(stickerUpload),
 };

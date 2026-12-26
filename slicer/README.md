@@ -22,11 +22,15 @@ emailed (`cloudflare/firm-price.js`), so a price can't be made up in the
 browser. If it can't be confirmed, the request arrives starting with "CHECK
 THE PRICE".
 
+A 3MF saved in colours from Bambu Studio, OrcaSlicer or Snapmaker Orca is sliced in
+them, so its price includes the prime tower and the time to swap toolheads.
+
 It stays an estimate, for a person to confirm, when:
 
 - the quality is Adaptive (the slicer's command line can't do it)
 - there's added text or images, a link, or a file that isn't an STL, 3MF or photo
-- a part is bigger than the bed, has gaps, won't slice, or takes over 60 seconds
+- a file uses more than four colours, or says so in a way the slicer can't follow
+- a part is bigger than the bed, has gaps, won't slice, or takes over two minutes
 - the total is over `firm.maxTotal` ($200)
 - the sliced price is under 0.4 or over 2.5 times the estimate
 
@@ -34,11 +38,11 @@ It stays an estimate, for a person to confirm, when:
 
 Cloudflare bills a container for the time it's awake. `worker/usage.js` counts
 that and stops slicing at **3,000 seconds a day and 20,000 a month** (plus 40
-slices per visitor per day). There is only ever one container (1 vCPU, 3 GiB).
+slices per visitor per day). There is only ever one container (1 vCPU, 4 GiB).
 
 The US$5 Workers Paid plan includes 22,500 seconds at that size, so on its own
 this stays inside the plan. If another project's containers had used up the
-whole allowance, 20,000 seconds would add at most about US$0.56 a month
+whole allowance, 20,000 seconds would add at most about US$0.61 a month
 (December 2026 prices).
 
 It stays awake 45 seconds after each file, for the next one, then shuts down.

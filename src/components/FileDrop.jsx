@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { UploadCloud, File as FileIcon, X, AlertCircle } from "lucide-react";
 import { clsx } from "clsx";
+import { MAX_FILE_MB } from "../lib/limits.js";
 
 // Matches the limits enforced by api/quote-upload.js.
 export const ACCEPTED = [
   ".stl", ".3mf", ".obj", ".step", ".stp", ".gcode", ".zip",
   ".jpg", ".jpeg", ".png", ".heic", ".pdf", ".svg", ".ai", ".eps",
 ];
-export const MAX_FILE_MB = 25;
 export const MAX_FILES = 5;
 
 function formatSize(bytes) {

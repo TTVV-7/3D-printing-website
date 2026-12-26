@@ -3,7 +3,7 @@
 // tests can run it under Node.
 export const LIMITS = {
   // The US$5 Workers plan includes 375 vCPU-minutes and 25 GiB-hours of memory
-  // a month. At 1 vCPU and 3 GiB the first runs out at 22,500 seconds, so this stops
+  // a month. At 1 vCPU and 4 GiB both run out at 22,500 seconds, so this stops
   // short of paying extra.
   monthSeconds: 20_000,
   // A busy day can't eat the whole month.
@@ -13,10 +13,10 @@ export const LIMITS = {
   // Waiting behind the one being sliced; more than this get "busy".
   queue: 4,
 };
-export const SLICE_SECONDS = 60; // the slicer gives up on a file after this
+export const SLICE_SECONDS = 120; // the slicer gives up on a file after this
 export const IDLE_SECONDS = 45; // stays awake this long for the next file
 export const START_SECONDS = 30; // a container that takes longer is given up on
-export const ANSWER_SECONDS = SLICE_SECONDS + 15; // sending the file, then slicing it
+export const ANSWER_SECONDS = SLICE_SECONDS + 30; // sending the file, then slicing it
 // The most a new slice could add: a cold start, the slowest file, then idling.
 export const WORST_SECONDS = START_SECONDS + ANSWER_SECONDS + IDLE_SECONDS;
 
