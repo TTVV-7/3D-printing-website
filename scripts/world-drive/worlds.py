@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from skimage.color import rgb2lab
-from relief import LAB, P, clean, pair, picture, pocket
+from relief import LAB, P, clean, picture, pocket
 
 # world: (name, radius m, metres a step, columns, view lat, lon, filaments dark to light, share of the ground each covers)
 WORLDS = {
@@ -190,7 +190,7 @@ def mono(id, names, tall=0):
     w = WORLDS[id]; WORLDS[id] = w[:6] + (names,) + w[7:]
     try:
         if not tall: return magnet(disc(id, wide=60))
-        p = ball(id, tall); p["pockets"], p["room"], p["H"] = pair(p["H"], p["out"]); return p
+        return magnet(ball(id, tall))
     finally: WORLDS[id] = w
 
 

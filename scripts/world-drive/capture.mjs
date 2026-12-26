@@ -11,7 +11,8 @@ const deep = process.argv.includes( '--3d' ) && JSON.parse( readFileSync( new UR
 const require = createRequire( import.meta.url );
 const { chromium } = require( 'playwright' );
 const { startVite } = await import( pathToFileURL( resolve( repo, 'scripts/worker-harness.mjs' ) ) );
-const items = JSON.parse( readFileSync( new URL( 'items.json', import.meta.url ) ) ).filter( i => i.capture && ( ! ids.length || ids.includes( i.id ) ) && ( ! deep || deep[ i.id ] ) );
+const extra = deep ? Object.keys( deep ).filter( id => deep[ id ].item ).map( id => ( { id, ...deep[ id ].item } ) ) : [];
+const items = [ ...JSON.parse( readFileSync( new URL( 'items.json', import.meta.url ) ) ), ...extra ].filter( i => i.capture && ( ! ids.length || ids.includes( i.id ) ) && ( ! deep || deep[ i.id ] ) );
 if ( deep ) for ( const i of items ) i.capture.view = deep[ i.id ].view;
 // A library model's front, so they all face the same way.
 const library = JSON.parse( readFileSync( resolve( repo, 'public/library/library.json' ) ) );
@@ -19,6 +20,8 @@ for ( const { capture } of items ) if ( capture.from.startsWith( '/library/' ) )
 mkdirSync( out, { recursive: true } );
 const page_ = resolve( repo, 'src/drive-app/magnet-capture.js' );
 copyFileSync( new URL( 'capture-page.js', import.meta.url ), page_ );
+const drawn = [ 'eiffel', 'semi' ].map( n => [ new URL( n + '.js', import.meta.url ), resolve( repo, `src/drive-app/magnet-${ n }.js` ) ] );      // models drawn for the magnets
+for ( const [ a, b ] of drawn ) copyFileSync( a, b );
 const PORT = Number( process.env.PORT ) || 5599;
 const vite = await startVite( PORT, {}, 'vite.drive.config.js' );
 const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
@@ -52,4 +55,4 @@ try {
 
 	} ) );
 
-} finally { await browser.close(); vite.stop(); rmSync( page_, { force: true } ); }
+} finally { await browser.close(); vite.stop(); rmSync( page_, { force: true } ); for ( const [ , b ] of drawn ) rmSync( b, { force: true } ); }

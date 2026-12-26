@@ -5,6 +5,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { PRO_RIDES } from './rides/index.js';
 import { CARS, loadCar } from './cars.js';
+import { eiffel } from './magnet-eiffel.js';
+import { semi } from './magnet-semi.js';
 import * as moon from './hardware.js';
 import * as mars from './hardware-mars.js';
 
@@ -21,6 +23,8 @@ async function model( { from, id, node, clip, time = 0, hide = [], front } ) {
 		root = await loadCar( { loadAsync: load }, CARS.find( c => c.id === id ) ?? { id, name: id }, entry );
 
 	} else if ( from === 'moon' || from === 'mars' ) root = await ( from === 'moon' ? moon : mars )[ id ]();
+	else if ( from === 'eiffel' ) root = eiffel();
+	else if ( from === 'semi' ) root = semi();
 	else if ( from === 'astronaut' ) {
 
 		// World Drive keeps one arm and one leg, and puts the figure together as it draws: so does this, one hand up.

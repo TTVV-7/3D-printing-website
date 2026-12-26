@@ -105,23 +105,16 @@ def stand(z, m, fine, tall, keep):
     return np.maximum(H, FACE_H)
 
 
-def pocket(H, out, aside=0, down=0):
-    """The place for the magnet: near the middle (or `aside` mm to the right of it, `down` mm below it), with room round it, where the piece is tall enough to hide it."""
+def pocket(H, out):
+    """The place for the magnet: near the middle, with room round it, where the piece is tall enough to hide it."""
     deep = nd.distance_transform_edt(np.pad(out, 1))[1:-1, 1:-1] * P
-    yy, xx = np.mgrid[:H.shape[0], :H.shape[1]] * P; cy, cx = yy[out].mean() + down, xx[out].mean() + aside
+    yy, xx = np.mgrid[:H.shape[0], :H.shape[1]] * P; cy, cx = yy[out].mean(), xx[out].mean()
     n = round((MAG_R + .8) / P); yx = np.hypot(*np.mgrid[-n:n + 1, -n:n + 1]) <= n
     high = nd.minimum_filter(np.where(out, H, 0), footprint=yx)
     score = np.minimum(deep, 6) - .05 * np.hypot(yy - cy, xx - cx) - 6 * np.clip(ROOF - high, 0, None)
     i, j = np.unravel_index(score.argmax(), score.shape)
     H = np.where(out & (np.hypot(yy - i * P, xx - j * P) < MAG_R + .8), np.maximum(H, ROOF), H)
     return [(j * P, i * P)], float(deep[i, j]), H
-
-
-def pair(H, out, apart=13):
-    """Two magnets, side by side (one above the other in a narrow piece), for the heavier pieces with real depth."""
-    x, y = (0, apart) if out.any(1).sum() > 1.2 * out.any(0).sum() else (apart, 0)
-    a, r, H = pocket(H, out, -x, -y); b, s, H = pocket(H, out, x, y)
-    return a + b, min(r, s), H
 
 
 def plan(item, cap):
@@ -131,6 +124,12 @@ def plan(item, cap):
     D = np.asarray(Image.open(cap / f"{id}.depth.png").convert("RGBA")).astype(float)
     M = (D[..., 3] > 127) & (C[..., 3] > .5)
     lw, lh = meta["w"], meta["h"]
+    for (x0, y0, x1, y1), keep, to in o.get("wipe", []):      # lettering on the model: paint over all but one colour in a part of the picture
+        h, w = M.shape; part = C[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w), :3]; part[np.abs(part - rgb(keep)).max(-1) > .06] = rgb(to)
+    if "crop" in o:                     # leave out the bottom of the model, such as the ground it stands on
+        n = round(len(M) * o["crop"]); M, C, D = M[:n], C[:n], D[:n]
+        keep = np.flatnonzero(M.any(0)); a, b = max(keep[0] - 4, 0), keep[-1] + 5; M, C, D = M[:, a:b], C[:, a:b], D[:, a:b]
+        lw, lh = (b - a - 8) / meta["px"], (n - 4) / meta["px"]
     long = o.get("size") or float(np.clip(50 * (max(lw, lh) / min(lw, lh)) ** .35, 50, 72))
     mm = long / max(lw, lh)
     d = (D[..., 0] + D[..., 1] / 255 + D[..., 2] / 65025) / 255
@@ -163,14 +162,15 @@ def plan(item, cap):
     top = np.maximum(FACE_H + r, FACE_H)
     if o.get("tall"): top = stand(z, m, r, o["tall"], o.get("keep", .5))
     # colours
-    for a, b in o.get("swap", {}).items(): C[np.abs(C - rgb(a)).max(-1) < .12] = rgb(b)      # one of the model's colours for another
+    was = C.copy()
+    for a, b in o.get("swap", {}).items(): C[np.abs(was - rgb(a)).max(-1) < o.get("near", .12)] = rgb(COLOURS.get(b, b))      # one of the model's colours for another
     px = C[m]; take = np.random.default_rng(1).choice(len(px), min(len(px), 20000), replace=False)
     if "bright" in o: C = np.clip(C * o["bright"], 0, 1); px = C[m]
     names = o.get("colours") or pick_colours(px[take], 4, o.get("allowed"), o.get("force", []), o.get("ban", ()))
     DD = np.stack([(((lab(px) - LAB[n]) * [.8, 1.25, 1.25]) ** 2).sum(1) for n in names])
     idx = np.zeros(m.shape, int); idx[m] = DD.argmin(0)
     near = nd.distance_transform_edt(~m, return_distances=False, return_indices=True)
-    idx = clean(idx[tuple(near)], m, len(names), *((1.2, 2) if coarse else (.35, 1)))
+    idx = clean(idx[tuple(near)], m, len(names), o.get("least", 1.2 if coarse else .35), 2 if coarse else 1)
     if "repaint" in o: idx = np.array([names.index(o["repaint"].get(n, n)) for n in names])[idx]
     # the border: follows the model, closed over small gaps, so nothing thin stands alone
     out = nd.distance_transform_edt(~m) * P <= BORDER
@@ -184,7 +184,7 @@ def plan(item, cap):
     if k > 1: out = parts == np.bincount(parts.ravel())[1:].argmax() + 1; m &= out
     base = o.get("base") or min(names, key=lambda n: LAB[n][0])
     H_ = np.where(m, top, EDGE_H); H_ = np.where(out, H_, 0)
-    pockets, room, H_ = (pair if o.get("tall") else pocket)(H_, out)
+    pockets, room, H_ = pocket(H_, out)
     return dict(id=id, H=H_, idx=np.where(m, idx, -1), model=m, out=out, names=names, base=base, pockets=pockets, room=room, size=(m.shape[1] * P, m.shape[0] * P))
 
 

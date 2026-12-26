@@ -34,13 +34,14 @@ python3 print_files.py $WD /tmp/cap ./out --plate first orca cow curiosity      
 python3 print_files.py --mono $WD /tmp/cap ./out --plate mono moon orca         # 0.4 mm nozzle, black, silver and white
 ```
 
-Magnets with real depth stand 15 to 19 mm off the fridge, like the front half of a model, with room for two magnets.
+Magnets with real depth stand 15 to 19 mm off the fridge, like the front half of a model, with room for one 6 x 3 mm magnet.
 `deep.json` lists them with a view that looks at each nearly level; the Moon comes from `ball()` in `worlds.py`.
+Its `swap` picks the filament for each of the model's own colours by hand. The Eiffel Tower is drawn in `eiffel.js`, with girders thick enough to print.
 
 ```sh
 node capture.mjs --3d $WD /tmp/cap3
 python3 print_files.py --3d $WD /tmp/cap3 ./out --plate 3d moon lunar-rover base-observatory science-world orca
-python3 print_files.py --3d $WD /tmp/cap3 ./out --plate 3d-2 astronaut flying-saucer planetarium cow semi-truck ship-tug
+python3 print_files.py --3d $WD /tmp/cap3 ./out --plate 3d-2 astronaut flying-saucer planetarium cow semi-truck ship-tug statue-of-liberty eiffel-tower
 ```
 
 To add a piece: a line in `items.py`, run the steps, look at its picture, and fix its angle or colours in `tune.py`.

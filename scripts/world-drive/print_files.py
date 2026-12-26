@@ -5,6 +5,7 @@ python3 print_files.py ... --plate <name> <id ...>                              
 
 The 3MF is an OrcaSlicer / Snapmaker Orca project: printer, 0.10 mm layers, ironed tops and filament colours are already set.
 Put --mono first for the 0.4 mm nozzle set: bigger pieces with bolder detail, in black, silver and white only.
+Put --3d --four first for the pieces in deep.json with a `fourth` filament: black, silver, white and that one.
 Put --3d first for pieces that stand 18 mm off the fridge, in the same colours (captures made with capture.mjs --3d).
 Write an id as <id>:plain to leave that piece un-ironed.
 """
@@ -19,10 +20,10 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE)); sys.path.insert(1, str(HERE / "../shop-models"))
 import relief, worlds
 from relief import COLOURS, EDGE_H, MAG_H, MAG_R, P
-from lib import heightfield
+from lib import heightfield, text
 
 BED = 270
-MONO = DEEP = False
+MONO = DEEP = FOUR = False
 TALL = 18                                 # height of a piece with real depth (mm)
 # Widths that keep the detail on a 0.4 mm nozzle (mm along the longer side)
 MONO_SIZE = {"orca": 74, "lunar-rover": 76, "base-observatory": 60, "science-world": 70, "astronaut": 70}
@@ -49,12 +50,31 @@ def surface(H, inside):
     return heightfield(Z, w, d).translate([w / 2, d / 2 + (ny - 1 - ys[-1]) * P, 0])
 
 
+def made_in(out, pockets, size=3.4, words=("MADE IN", "CANADA")):
+    """Where a piece was made, for the back (parcels to the US need it on the piece): the largest that fits near the middle, clear of the magnet. Reads right from behind."""
+    room = out.copy(); yy, xx = np.indices(out.shape) * P
+    for x, y in pockets: room &= np.hypot(xx - x, yy - y) > MAG_R + 1
+    sums = np.pad(room.astype(np.int64), ((1, 0), (1, 0))).cumsum(0).cumsum(1); cy, cx = yy[out].mean(), xx[out].mean()
+    for size in np.arange(size, size * .69, -.2):
+        two = text(words[0], size).translate([0, size * .8]) + text(words[1], size).translate([0, -size * .8]); best = None
+        for lines, turn in ((two, 0), (text(" ".join(words), size), 0), (two, 90), (text(" ".join(words), size), 90)):
+            t = lines.rotate(turn); a = t.bounds(); t = t.translate([-(a[0] + a[2]) / 2, -(a[1] + a[3]) / 2]); w, h = (round((d + 2) / P) for d in (a[2] - a[0], a[3] - a[1]))
+            if h >= out.shape[0] or w >= out.shape[1]: continue
+            i, j = np.nonzero(sums[h:, w:] - sums[:-h, w:] - sums[h:, :-w] + sums[:-h, :-w] == w * h)
+            if not len(i): continue
+            y, x = (i + h / 2) * P, (j + w / 2) * P; off = np.hypot(y - cy, x - cx); k = off.argmin()
+            if best is None or off[k] < best[0]: best = off[k], t.mirror([1, 0]).translate([x[k], (out.shape[0] - 1) * P - y[k]])
+        if best: return best[1]
+    raise ValueError("no room for the words on the back")
+
+
 def solids(p):
     """[(filament, solid)]: each colour from 2 mm up, the base and border under and round them. They share faces and never overlap."""
     H, m, out, names = p["H"], p["model"], p["out"], p["names"]
     whole, face = outline(signed(out)), outline(signed(m)); face ^= whole
     pins = sum((CrossSection.circle(MAG_R, 72).translate([x, (m.shape[0] - 1) * P - y]) for x, y in p["pockets"]), CrossSection())
     hole = Manifold.extrude(pins, MAG_H + 1).translate([0, 0, -1]) if p["pockets"] else Manifold()
+    if DEEP: hole += Manifold.extrude(made_in(out, p["pockets"]), 1.5).translate([0, 0, -1])
     top = surface(H, m); tall = Manifold.extrude(face, 40).translate([0, 0, EDGE_H]) ^ top
     votes = np.stack([nd.gaussian_filter((p["idx"] == i).astype(float) * 1, .7) for i in range(len(names))])
     near = nd.distance_transform_edt(~m, return_distances=False, return_indices=True); votes = votes[:, near[0], near[1]]
@@ -75,6 +95,7 @@ def solids(p):
 
 class Presets:
     """The printer maker's own settings, from the repository of the Snapmaker Orca app (its G-code needs that app), kept in .profiles/."""
+    VENDOR = "Snapmaker"
     BASE = "https://raw.githubusercontent.com/Snapmaker/OrcaSlicer/v2.4.1/resources/profiles/"
     MACHINE, PROCESS, FILAMENT = "Snapmaker U1 (0.2 nozzle)", "0.10mm High Quality @Snapmaker U1 (0.2 nozzle)", "Snapmaker PLA Matte @U1 0.2 nozzle"
 
@@ -83,7 +104,7 @@ class Presets:
     def __init__(s):
         if DEEP: s.COARSE = s.COARSE[0], "0.16mm Standard @Snapmaker U1 (0.4 nozzle)", s.COARSE[2]
         if MONO: s.MACHINE, s.PROCESS, s.FILAMENT = s.COARSE
-        idx = s.get("Snapmaker.json")
+        idx = s.get(s.VENDOR + ".json")
         s.path = {(k.split("_")[0], e["name"]): e["sub_path"] for k in ("machine_list", "process_list", "filament_list") for e in idx[k]}
 
     def get(s, sub):
@@ -94,16 +115,16 @@ class Presets:
         return json.loads(f.read_text())
 
     def flat(s, kind, name):
-        d, out = s.get("Snapmaker/" + s.path[(kind, name)]), {}
+        d, out = s.get(s.VENDOR + "/" + s.path[(kind, name)]), {}
         for p in [d.get("inherits")] + d.get("include", []): out |= s.flat(kind, p) if p else {}
         return out | {k: v for k, v in d.items() if k not in ("inherits", "include")}
 
     def settings(s, colours):
         drop = ("name", "type", "from", "instantiation", "setting_id", "compatible_printers", "compatible_prints", "description", "renamed_from")
         part = {k: {a: b for a, b in s.flat(k, n).items() if a not in drop} for k, n in (("machine", s.MACHINE), ("process", s.PROCESS), ("filament", s.FILAMENT))}
-        app = json.loads((HERE / "u1-0.2-nozzle.json").read_text())  # from the installed app (2.4.2), newer than the published 2.4.1
+        app = json.loads((HERE / "u1-0.2-nozzle.json").read_text()) if s.VENDOR == "Snapmaker" else {}  # from the installed app (2.4.2), newer than the published 2.4.1
         part["machine"] |= {k: v for k, v in app.items() if k.endswith("gcode")}
-        for k, v in part["machine"].items():                       # the app's files keep line breaks and quotes escaped
+        for k, v in part["machine"].items() if app else ():        # the app's files keep line breaks and quotes escaped
             if k.endswith("gcode") and isinstance(v, str): part["machine"][k] = v.replace("\\n", "\n").replace('\\"', '"'); assert "\\" not in part["machine"][k], k
         fid, n = part["filament"].pop("filament_id", ""), len(colours)
         return part["machine"] | part["process"] | {k: v * n if isinstance(v, list) else v for k, v in part["filament"].items()} | {
@@ -121,29 +142,41 @@ def shelves(sizes, wide=BED - 50, gap=4):
         if x and x + w > wide: x, y, row = 0, y + row + gap, 0
         at[i] = (x, y); x += w + gap; row = max(row, d)
     W, D = max(at[i][0] + sizes[i][0] for i in at), y + row
-    assert D < BED - 12, "does not fit on one plate"
-    return [(at[i][0] + (BED - 30 - W) / 2, at[i][1] + (BED - D) / 2) for i in range(len(sizes))]
+    if D > BED - 12: return None
+    return [(at[i][0] + max((BED - 30 - W) / 2, 10), at[i][1] + (BED - D) / 2) for i in range(len(sizes))]
 
 
-def tower(boxes, wide=36, brim=5):
+def arrange(size):
+    """Where each piece goes, and the prime tower: the first row width that leaves the tower 15 mm clear, or else the one that leaves it the most."""
+    tried = []
+    for wide in range(BED - 50, BED - 19, 5):
+        at = shelves(size, wide)
+        if not at: continue
+        free, *spot = tower([(x + .5, y + 1, *s) for (x, y), s in zip(at, size)])
+        if free >= 15: return at, spot
+        tried.append((free, at, spot))
+    assert tried and max(t[0] for t in tried) >= 10, "does not fit on one plate"
+    return max(tried, key=lambda t: t[0])[1:]
+
+
+def tower(boxes, wide=36):
     """Where the prime tower goes: the spot farthest from the pieces and the edge of the plate. Boxes are (x, y, width, depth)."""
     best = None
     for x in range(10, BED - 10 - wide):
         for y in range(10, BED - 10 - wide):
             free = min([x, y, BED - x - wide, BED - y - wide] + [np.hypot(max(a - x - wide, x - a - w, 0), max(b - y - wide, y - b - d, 0)) for a, b, w, d in boxes])
             if best is None or free > best[0]: best = free, x, y
-    assert best[0] >= brim + 5, "no room for the prime tower"
-    return best[1:]
+    return best or (-1, 0, 0)
 
 
 def write(path, title, pieces, presets):
     """pieces: [(name, [(filament, solid)])]."""
-    colours = ["black", "grey", "white"] if MONO else list(dict.fromkeys(c for _, ps in pieces for c, _ in ps))
+    colours = list(dict.fromkeys((["black", "grey", "white"] if MONO else []) + [c for _, ps in pieces for c, _ in ps]))
     assert len(colours) <= 4, (title, colours)
     size = [tuple(max(s.bounding_box()[3 + k] for _, s in ps) for k in (0, 1)) for _, ps in pieces]
     res, items, objs, inst, n = [], [], [], [], 0
     plain = '<metadata key="ironing_type" value="no ironing"/>'
-    at = shelves(size); tx, ty = tower([(x + .5, y + 1, *s) for (x, y), s in zip(at, size)])
+    at, (tx, ty) = arrange(size)
     for (name, ps), (x, y) in zip(pieces, at):
         comps = parts = ""
         for c, s in ps:
@@ -169,19 +202,28 @@ def write(path, title, pieces, presets):
     return colours
 
 
+def catalog():
+    """items.json, and the pieces that are only made with real depth."""
+    deep = json.loads((HERE / "deep.json").read_text())
+    return {i["id"]: i for i in json.loads((HERE / "items.json").read_text())} | {k: {"id": k} | v["item"] for k, v in deep.items() if "item" in v}
+
+
 def load(id, cap):
-    items = {i["id"]: i for i in json.loads((HERE / "items.json").read_text())}
+    items = catalog()
     if MONO:
         trio = ["black", "grey", "white"]
         if id not in items: return worlds.mono(id, trio, TALL if DEEP else 0)
         keep = {k: v for k, v in items[id].get("make", {}).items() if k not in ("colours", "base", "force", "repaint", "ban")}
-        return relief.plan(items[id] | {"nozzle": .4, "make": keep | {"allowed": trio, "base": "black", "size": MONO_SIZE.get(id, 66)} | ({"tall": TALL} | json.loads((HERE / "deep.json").read_text())[id] if DEEP else {})}, cap)
+        make = keep | {"allowed": trio, "base": "black", "size": MONO_SIZE.get(id, 66)}
+        if DEEP: make |= {"tall": TALL} | json.loads((HERE / "deep.json").read_text())[id]
+        if FOUR: more, swap = make["fourth"]; make |= {"colours": trio + [more], "swap": make["swap"] | swap}
+        return relief.plan(items[id] | {"nozzle": .4, "make": make}, cap)
     return relief.plan(items[id], cap) if id in items else worlds.plan(id)
 
 
 if __name__ == "__main__":
-    repo, cap, out, *ids = [a for a in sys.argv[1:] if a not in ("--mono", "--3d")]; DEEP = "--3d" in sys.argv; MONO = DEEP or "--mono" in sys.argv; worlds.start(repo); out = Path(out); out.mkdir(parents=True, exist_ok=True); presets = Presets()
-    called = {i["id"]: i["name"] for i in json.loads((HERE / "items.json").read_text())}
+    repo, cap, out, *ids = [a for a in sys.argv[1:] if a not in ("--mono", "--3d", "--four")]; DEEP, FOUR = "--3d" in sys.argv, "--four" in sys.argv; MONO = DEEP or "--mono" in sys.argv; worlds.start(repo); out = Path(out); out.mkdir(parents=True, exist_ok=True); presets = Presets()
+    called = {k: i["name"] for k, i in catalog().items()}
     label = lambda id: called.get(id) or worlds.name(id)
     one = lambda id: (label(id.split(":")[0]).replace("&", "and") + " plain" * id.endswith(":plain"), solids(load(id.split(":")[0], cap)))
     if ids[0] == "--plate": print(ids[1], write(out / f"{ids[1]}.3mf", ids[1], [one(i) for i in ids[2:]], presets))
