@@ -22,9 +22,10 @@ const num = (v) => String(Math.round(v * 1e5) / 1e5);
 const breathe = () => new Promise((r) => setTimeout(r));
 
 // `ids` is findAreas' ids and `filament(id)` the filament (1-4) of an area, or
-// leave both out for a model in one colour. `scale` is 25.4 for a model in inches.
+// leave both out for a model in one colour. `codes` is freehand.js's paint_color
+// for every triangle instead. `scale` is 25.4 for a model in inches.
 // Returns the file's bytes.
-export async function paint3mf(geometries, { ids = null, filament = () => 1, scale = 1 } = {}) {
+export async function paint3mf(geometries, { ids = null, filament = () => 1, codes = null, scale = 1 } = {}) {
   const out = [];
   let failed = null;
   const zip = new Zip((err, data) => (err ? (failed = err) : out.push(data)));
@@ -67,7 +68,7 @@ export async function paint3mf(geometries, { ids = null, filament = () => 1, sca
       for (let t = from; t < Math.min(corner.length / 3, from + CHUNK); t++) {
         const a = corner[t * 3], b = corner[t * 3 + 1], c = corner[t * 3 + 2];
         if (a === b || b === c || a === c) continue;
-        text += `<triangle v1="${a}" v2="${b}" v3="${c}"${ids ? PAINT[filament(ids[g][t])] : ""}/>`;
+        text += `<triangle v1="${a}" v2="${b}" v3="${c}"${codes ? codes[g][t] && ` paint_color="${codes[g][t]}"` : ids ? PAINT[filament(ids[g][t])] : ""}/>`;
       }
       write(text);
       await breathe();
