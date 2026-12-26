@@ -5,7 +5,6 @@ import { FileDrop } from "./FileDrop.jsx";
 import { InstantEstimate, useInstantEstimate } from "./InstantEstimate.jsx";
 import { useFirmPrice } from "../lib/useFirmPrice.js";
 import { DELIVERY_EMPTY, Delivery, deliveryEntry, useDelivery } from "./Delivery.jsx";
-import { QuoteGolem } from "./QuoteGolem.jsx";
 import { track } from "@vercel/analytics";
 import { printRequests as api } from "../lib/api.js";
 import { NOT_VERIFIED, turnstileHeaders, useTurnstile } from "../lib/turnstile.js";
@@ -101,11 +100,10 @@ function QuantityField({ value, onChange }) {
 
 // The quote request form in the Quote section. Quote.jsx swaps the wording
 // when someone arrives from "Send my design". `titlePrefix` tags the request
-// in the admin panel so you can tell where it came from. `golem` perches the crystal golem
-// on the send button. `initialFiles` and `initialDetails` start it filled in
+// in the admin panel so you can tell where it came from.
+// `initialFiles` and `initialDetails` start it filled in
 // (the /design editor sends its 3MF and a summary of the part this way).
 export function QuoteForm({
-  golem = false,
   detailsLabel = "Describe the part",
   detailsPlaceholder = "e.g. Replacement bracket for a shelf, about 8 cm wide, needs to hold ~2 kg.",
   filesHint = "(a model file, or just a photo or sketch)",
@@ -521,17 +519,13 @@ export function QuoteForm({
 
       {turnstile.needed && <div ref={turnstile.box} />}
 
-      {/* With the golem, leave room above the button for him to stand. */}
-      <div className={clsx("relative", golem && "pt-14")}>
-        {golem && <QuoteGolem />}
-        <button type="submit" disabled={submitting} className="btn-primary w-full disabled:opacity-60">
-          {submitting ? (
-            <><Loader2 size={18} className="animate-spin" /> {progress || "Sending…"}</>
-          ) : (
-            <>{submitLabel} <ArrowRight size={18} /></>
-          )}
-        </button>
-      </div>
+      <button type="submit" disabled={submitting} className="btn-primary w-full disabled:opacity-60">
+        {submitting ? (
+          <><Loader2 size={18} className="animate-spin" /> {progress || "Sending…"}</>
+        ) : (
+          <>{submitLabel} <ArrowRight size={18} /></>
+        )}
+      </button>
       <p className="text-center text-xs text-ink/45">
         Your details are only used to reply to this request.
       </p>

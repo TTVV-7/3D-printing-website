@@ -4,7 +4,7 @@ import { getConsent, setConsent, onConsentChange } from "../lib/consent.js";
 import { anonymous, cookieless } from "./ConsentAnalytics.jsx";
 
 // Shown on the first visit until the visitor accepts or declines. Sits bottom
-// left on larger screens so it doesn't cover the golem in the right corner.
+// left on larger screens so it doesn't cover the price chat in the right corner.
 // Never shown where analytics are fully cookieless: nothing there needs
 // asking. On the Cloudflare build visits are counted anonymously either way;
 // accepting adds a visitor id and the city (cloudflare/client/analytics.js).
