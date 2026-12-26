@@ -5,6 +5,7 @@ python3 print_files.py ... --plate <name> <id ...>                              
 
 The 3MF is an OrcaSlicer / Snapmaker Orca project: printer, 0.10 mm layers, ironed tops and filament colours are already set.
 Put --mono first for the 0.4 mm nozzle set: bigger pieces with bolder detail, in black, silver and white only.
+Put --3d first for pieces that stand 18 mm off the fridge, in the same colours (captures made with capture.mjs --3d).
 Write an id as <id>:plain to leave that piece un-ironed.
 """
 import json, math, subprocess, sys, urllib.parse, zipfile
@@ -21,7 +22,8 @@ from relief import COLOURS, EDGE_H, MAG_H, MAG_R, P
 from lib import heightfield
 
 BED = 270
-MONO = False
+MONO = DEEP = False
+TALL = 18                                 # height of a piece with real depth (mm)
 # Widths that keep the detail on a 0.4 mm nozzle (mm along the longer side)
 MONO_SIZE = {"orca": 74, "lunar-rover": 76, "base-observatory": 60, "science-world": 70, "astronaut": 70}
 
@@ -53,7 +55,7 @@ def solids(p):
     whole, face = outline(signed(out)), outline(signed(m)); face ^= whole
     pins = sum((CrossSection.circle(MAG_R, 72).translate([x, (m.shape[0] - 1) * P - y]) for x, y in p["pockets"]), CrossSection())
     hole = Manifold.extrude(pins, MAG_H + 1).translate([0, 0, -1]) if p["pockets"] else Manifold()
-    top = surface(H, m); tall = Manifold.extrude(face, 20).translate([0, 0, EDGE_H]) ^ top
+    top = surface(H, m); tall = Manifold.extrude(face, 40).translate([0, 0, EDGE_H]) ^ top
     votes = np.stack([nd.gaussian_filter((p["idx"] == i).astype(float) * 1, .7) for i in range(len(names))])
     near = nd.distance_transform_edt(~m, return_distances=False, return_indices=True); votes = votes[:, near[0], near[1]]
     parts, left = {}, face
@@ -62,9 +64,9 @@ def solids(p):
         others = np.delete(votes, i, 0).max(0) if len(names) > 1 else np.full(m.shape, -1.)
         mine = outline(votes[i] - others) ^ left if len(names) > 1 else left
         left -= mine
-        parts[n] = (Manifold.extrude(mine, 20).translate([0, 0, EDGE_H]) ^ tall) - hole
+        parts[n] = (Manifold.extrude(mine, 40).translate([0, 0, EDGE_H]) ^ tall) - hole
     edge = out & ~m
-    base = Manifold.extrude(whole, EDGE_H) + (Manifold.extrude(whole - face, 20) ^ surface(H, edge)) + (Manifold.extrude(left, 20) ^ top)
+    base = Manifold.extrude(whole, EDGE_H) + (Manifold.extrude(whole - face, 40) ^ surface(H, edge)) + (Manifold.extrude(left, 40) ^ top)
     res = [(p["base"], base - hole)] + [(n, s) for n, s in parts.items() if s.volume() > .05]
     assert len(res) <= 4, (p["id"], "needs more than four filaments")
     x, y = whole.bounds()[0], whole.bounds()[1]
@@ -79,6 +81,7 @@ class Presets:
     COARSE = "Snapmaker U1 (0.4 nozzle)", "0.12mm Standard @Snapmaker U1 (0.4 nozzle)", "Generic PLA"
 
     def __init__(s):
+        if DEEP: s.COARSE = s.COARSE[0], "0.16mm Standard @Snapmaker U1 (0.4 nozzle)", s.COARSE[2]
         if MONO: s.MACHINE, s.PROCESS, s.FILAMENT = s.COARSE
         idx = s.get("Snapmaker.json")
         s.path = {(k.split("_")[0], e["name"]): e["sub_path"] for k in ("machine_list", "process_list", "filament_list") for e in idx[k]}
@@ -170,14 +173,14 @@ def load(id, cap):
     items = {i["id"]: i for i in json.loads((HERE / "items.json").read_text())}
     if MONO:
         trio = ["black", "grey", "white"]
-        if id not in items: return worlds.mono(id, trio)
+        if id not in items: return worlds.mono(id, trio, TALL if DEEP else 0)
         keep = {k: v for k, v in items[id].get("make", {}).items() if k not in ("colours", "base", "force", "repaint", "ban")}
-        return relief.plan(items[id] | {"nozzle": .4, "make": keep | {"allowed": trio, "base": "black", "size": MONO_SIZE.get(id, 66)}}, cap)
+        return relief.plan(items[id] | {"nozzle": .4, "make": keep | {"allowed": trio, "base": "black", "size": MONO_SIZE.get(id, 66)} | ({"tall": TALL} | json.loads((HERE / "deep.json").read_text())[id] if DEEP else {})}, cap)
     return relief.plan(items[id], cap) if id in items else worlds.plan(id)
 
 
 if __name__ == "__main__":
-    repo, cap, out, *ids = [a for a in sys.argv[1:] if a != "--mono"]; MONO = "--mono" in sys.argv; worlds.start(repo); out = Path(out); out.mkdir(parents=True, exist_ok=True); presets = Presets()
+    repo, cap, out, *ids = [a for a in sys.argv[1:] if a not in ("--mono", "--3d")]; DEEP = "--3d" in sys.argv; MONO = DEEP or "--mono" in sys.argv; worlds.start(repo); out = Path(out); out.mkdir(parents=True, exist_ok=True); presets = Presets()
     called = {i["id"]: i["name"] for i in json.loads((HERE / "items.json").read_text())}
     label = lambda id: called.get(id) or worlds.name(id)
     one = lambda id: (label(id.split(":")[0]).replace("&", "and") + " plain" * id.endswith(":plain"), solids(load(id.split(":")[0], cap)))

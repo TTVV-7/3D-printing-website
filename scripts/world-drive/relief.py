@@ -92,16 +92,35 @@ def clean(idx, mask, n, least, thin=1):
     return idx
 
 
-def pocket(H, out):
-    """The place for the magnet: near the middle, with room round it, where the piece is tall enough to hide it."""
+def stand(z, m, fine, tall, keep):
+    """Real depth: the nearer part of the model (`keep` of it) at its own proportions, squeezed evenly only if it would be over `tall` mm."""
+    near = np.percentile(z[m], 99.8); span = keep * (near - z[m].min())
+    H = FACE_H + np.clip((z - near) / span + 1, 0, 1.02) * min(span, tall - FACE_H)
+    H = H + .3 * np.clip(fine - 1.8, -1.8, 1.8)                                  # panel lines and other small steps, a little stronger than life
+    # nothing thin stands more than 4 mm clear of what's round it
+    n = 11; disc = np.hypot(*np.mgrid[-n:n + 1, -n:n + 1]) <= n
+    low = nd.grey_opening(np.where(m, H, EDGE_H), footprint=disc)
+    H = np.minimum(H, low + 4)
+    H = nd.gaussian_filter(np.where(m, H, 0), .7) / np.maximum(nd.gaussian_filter(m.astype(float), .7), 1e-3)
+    return np.maximum(H, FACE_H)
+
+
+def pocket(H, out, aside=0):
+    """The place for the magnet: near the middle (or `aside` mm to the right of it), with room round it, where the piece is tall enough to hide it."""
     deep = nd.distance_transform_edt(np.pad(out, 1))[1:-1, 1:-1] * P
-    yy, xx = np.mgrid[:H.shape[0], :H.shape[1]] * P; cy, cx = yy[out].mean(), xx[out].mean()
+    yy, xx = np.mgrid[:H.shape[0], :H.shape[1]] * P; cy, cx = yy[out].mean(), xx[out].mean() + aside
     n = round((MAG_R + .8) / P); yx = np.hypot(*np.mgrid[-n:n + 1, -n:n + 1]) <= n
     high = nd.minimum_filter(np.where(out, H, 0), footprint=yx)
     score = np.minimum(deep, 6) - .05 * np.hypot(yy - cy, xx - cx) - 6 * np.clip(ROOF - high, 0, None)
     i, j = np.unravel_index(score.argmax(), score.shape)
     H = np.where(out & (np.hypot(yy - i * P, xx - j * P) < MAG_R + .8), np.maximum(H, ROOF), H)
     return [(j * P, i * P)], float(deep[i, j]), H
+
+
+def pair(H, out, apart=13):
+    """Two magnets, side by side, for the heavier pieces with real depth."""
+    a, r, H = pocket(H, out, -apart); b, s, H = pocket(H, out, apart)
+    return a + b, min(r, s), H
 
 
 def plan(item, cap):
@@ -141,6 +160,7 @@ def plan(item, cap):
     r = np.clip((r - lo) / max(hi - lo, 1e-6), -.05, 1.06) * min(R, max(hi - lo, 1.6))
     r = nd.gaussian_filter(np.where(m, r, 0), .7) / np.maximum(nd.gaussian_filter(m.astype(float), .7), 1e-3)
     top = np.maximum(FACE_H + r, FACE_H)
+    if o.get("tall"): top = stand(z, m, r, o["tall"], o.get("keep", .5))
     # colours
     px = C[m]; take = np.random.default_rng(1).choice(len(px), min(len(px), 20000), replace=False)
     if "bright" in o: C = np.clip(C * o["bright"], 0, 1); px = C[m]
@@ -162,7 +182,7 @@ def plan(item, cap):
     if k > 1: out = parts == np.bincount(parts.ravel())[1:].argmax() + 1; m &= out
     base = o.get("base") or min(names, key=lambda n: LAB[n][0])
     H_ = np.where(m, top, EDGE_H); H_ = np.where(out, H_, 0)
-    pockets, room, H_ = pocket(H_, out)
+    pockets, room, H_ = (pair if o.get("tall") else pocket)(H_, out)
     return dict(id=id, H=H_, idx=np.where(m, idx, -1), model=m, out=out, names=names, base=base, pockets=pockets, room=room, size=(m.shape[1] * P, m.shape[0] * P))
 
 

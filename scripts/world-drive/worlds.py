@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from skimage.color import rgb2lab
-from relief import LAB, P, clean, picture, pocket
+from relief import LAB, P, clean, pair, picture, pocket
 
 # world: (name, radius m, metres a step, columns, view lat, lon, filaments dark to light, share of the ground each covers)
 WORLDS = {
@@ -172,10 +172,25 @@ def saturn():
                 pockets=[(W / 2 * P, H_ / 2 * P)], room=R, size=(w, h))
 
 
-def mono(id, names):
+def ball(id, tall, wide=56):
+    """A world standing off the fridge as the near side of a real ball, `tall` mm at the middle."""
+    names, (lat, lon) = WORLDS[id][6], WORLDS[id][4:6]
+    h, c = maps(id); x, y, r = grid(wide, 0); a = wide / 2; m = r <= a
+    R = (a * a + (tall - 2) ** 2) / (2 * (tall - 2))
+    la, lo, w = seen(lat, lon, *(np.where(m, q, 0) / R for q in (x, y)))
+    hh = at(h, la, lo); H = 2 + w * R - (R - tall + 2)
+    H = np.where(m, np.maximum(H + carve(hh, m, .9) * np.clip((a - r) / 3, 0, 1), 2), 0)
+    n = m.shape[0]
+    return dict(id=id, H=H, idx=np.where(m, tone(at(c, la, lo), id, m), -1), model=m, out=m, names=names, base=min(names, key=lambda k: LAB[k][0]),
+                pockets=[], room=a, size=(n * P, n * P))
+
+
+def mono(id, names, tall=0):
     """A world in three greys, bigger and with bolder patches, for a 0.4 mm nozzle."""
     w = WORLDS[id]; WORLDS[id] = w[:6] + (names,) + w[7:]
-    try: return magnet(disc(id, wide=60))
+    try:
+        if not tall: return magnet(disc(id, wide=60))
+        p = ball(id, tall); p["pockets"], p["room"], p["H"] = pair(p["H"], p["out"]); return p
     finally: WORLDS[id] = w
 
 

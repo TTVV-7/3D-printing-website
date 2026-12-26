@@ -1,15 +1,18 @@
 // node capture.mjs <World Drive checkout> <out folder> [id ...]
+// Put --3d first for the views in deep.json, which look at each model nearly level, for the pieces with real depth.
 // Photographs World Drive's 3D models (items.json) for relief.py: <id>.colour.png, <id>.depth.png, <id>.json.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [ repo, out, ...ids ] = process.argv.slice( 2 );
+const [ repo, out, ...ids ] = process.argv.slice( 2 ).filter( a => a !== '--3d' );
+const deep = process.argv.includes( '--3d' ) && JSON.parse( readFileSync( new URL( 'deep.json', import.meta.url ) ) );
 const require = createRequire( import.meta.url );
 const { chromium } = require( 'playwright' );
 const { startVite } = await import( pathToFileURL( resolve( repo, 'scripts/worker-harness.mjs' ) ) );
-const items = JSON.parse( readFileSync( new URL( 'items.json', import.meta.url ) ) ).filter( i => i.capture && ( ! ids.length || ids.includes( i.id ) ) );
+const items = JSON.parse( readFileSync( new URL( 'items.json', import.meta.url ) ) ).filter( i => i.capture && ( ! ids.length || ids.includes( i.id ) ) && ( ! deep || deep[ i.id ] ) );
+if ( deep ) for ( const i of items ) i.capture.view = deep[ i.id ].view;
 // A library model's front, so they all face the same way.
 const library = JSON.parse( readFileSync( resolve( repo, 'public/library/library.json' ) ) );
 for ( const { capture } of items ) if ( capture.from.startsWith( '/library/' ) ) capture.front = library.find( l => capture.from.endsWith( '/' + l.file ) )?.front;
