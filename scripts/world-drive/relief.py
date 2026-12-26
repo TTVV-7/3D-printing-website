@@ -72,14 +72,14 @@ def pick_colours(px, most, allowed, force, ban=()):
     return list(dict.fromkeys(names[c] for c in chosen))
 
 
-def clean(idx, mask, n, least):
+def clean(idx, mask, n, least, thin=1):
     """Smooth colour edges and drop patches too small to print."""
     votes = np.stack([nd.gaussian_filter(((idx == i) & mask).astype(np.float32), 1.3) for i in range(n)])
     idx = votes.argmax(0)
     for _ in range(2):
         small = np.zeros_like(mask)
         for i in range(n):
-            thick = nd.binary_opening((idx == i) & mask, iterations=1)       # thinner than 0.3 mm can't be drawn
+            thick = nd.binary_opening((idx == i) & mask, iterations=thin)    # thinner than 0.3 mm can't be drawn (0.5 mm with a 0.4 nozzle)
             lab_, k = nd.label((idx == i) & mask)
             if not k: continue
             size = np.bincount(lab_.ravel()) * P * P
@@ -92,7 +92,7 @@ def clean(idx, mask, n, least):
 
 
 def plan(item, cap):
-    cap = Path(cap); id = item["id"]; o = item.get("make", {})
+    cap = Path(cap); id = item["id"]; o = item.get("make", {}); coarse = item.get("nozzle", .2) > .3
     meta = json.loads((cap / f"{id}.json").read_text())
     C = np.asarray(Image.open(cap / f"{id}.colour.png").convert("RGBA")).astype(float) / 255
     D = np.asarray(Image.open(cap / f"{id}.depth.png").convert("RGBA")).astype(float)
@@ -117,6 +117,9 @@ def plan(item, cap):
     C = np.pad(C, ((pad, pad), (pad, pad), (0, 0)), mode="edge")
     # thin parts get the width a 0.2 nozzle needs
     fat = m | (nd.binary_dilation(m, iterations=1) & ~nd.binary_opening(m, iterations=2) & nd.binary_dilation(m & ~nd.binary_opening(m, iterations=2), iterations=1))
+    if coarse:                          # and 0.5 mm for a 0.4 nozzle
+        far = nd.distance_transform_edt(m); core = nd.distance_transform_edt(far <= 2.5) <= 2.5
+        fat |= nd.distance_transform_edt(~(m & ~core)) <= 1.5
     near = nd.distance_transform_edt(~m, return_distances=False, return_indices=True)
     z, C, m = z[tuple(near)], C[tuple(near)], fat
     r = flatten_depth(z, m, o.get("strength", 1))
@@ -132,7 +135,7 @@ def plan(item, cap):
     DD = np.stack([(((lab(px) - LAB[n]) * [.8, 1.25, 1.25]) ** 2).sum(1) for n in names])
     idx = np.zeros(m.shape, int); idx[m] = DD.argmin(0)
     near = nd.distance_transform_edt(~m, return_distances=False, return_indices=True)
-    idx = clean(idx[tuple(near)], m, len(names), .35)
+    idx = clean(idx[tuple(near)], m, len(names), *((1.2, 2) if coarse else (.35, 1)))
     if "repaint" in o: idx = np.array([names.index(o["repaint"].get(n, n)) for n in names])[idx]
     # the border: follows the model, closed over small gaps, so nothing thin stands alone
     out = nd.distance_transform_edt(~m) * P <= BORDER

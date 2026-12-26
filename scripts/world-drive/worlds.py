@@ -99,10 +99,10 @@ def photo(id, la, lo, m):
     return h, clean(idx, m, len(names), 1.5), names
 
 
-def disc(id, coaster=False):
+def disc(id, coaster=False, wide=48):
     place = PLACES.get(id); w = place[1] if place else id
     flat = id in PHOTOS; names = None if flat else WORLDS[w][6]
-    d, rim = (88, 3) if coaster else (46 if place else 48, 1.0)
+    d, rim = (88, 3) if coaster else (46 if place else wide, 1.0)
     x, y, r = grid(d, rim); R = d / 2; m = r <= R; out = r <= R + rim
     if not flat: h, c = maps(w)
     if place:
@@ -170,6 +170,13 @@ def saturn():
     H = np.where(m, H, 2.2)
     return dict(id="saturn", H=np.where(out, nd.gaussian_filter(H, .7), 0), idx=np.where(m, idx, -1), model=m, out=out, names=names, base="brown",
                 pockets=[(W / 2 * P, H_ / 2 * P)], room=R, size=(w, h))
+
+
+def mono(id, names):
+    """A world in three greys, bigger and with bolder patches, for a 0.4 mm nozzle."""
+    w = WORLDS[id]; WORLDS[id] = w[:6] + (names,) + w[7:]
+    try: return disc(id, wide=60)
+    finally: WORLDS[id] = w
 
 
 def plan(id):

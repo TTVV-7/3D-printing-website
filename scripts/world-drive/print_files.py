@@ -4,6 +4,7 @@ python3 print_files.py <World Drive checkout> <captures> <out> <id ...>        o
 python3 print_files.py ... --plate <name> <id ...>                              all of them on one plate (4 filaments at most between them)
 
 The 3MF is an OrcaSlicer / Snapmaker Orca project: printer, 0.10 mm layers, ironed tops and filament colours are already set.
+Put --mono first for the 0.4 mm nozzle set: bigger pieces with bolder detail, in black, silver and white only.
 Write an id as <id>:plain to leave that piece un-ironed.
 """
 import json, math, subprocess, sys, urllib.parse, zipfile
@@ -20,6 +21,9 @@ from relief import COLOURS, EDGE_H, MAG_H, MAG_R, P
 from lib import heightfield
 
 BED = 270
+MONO = False
+# Widths that keep the detail on a 0.4 mm nozzle (mm along the longer side)
+MONO_SIZE = {"orca": 74, "lunar-rover": 76, "base-observatory": 60, "science-world": 70, "astronaut": 70}
 
 
 def outline(f, eps=.025):
@@ -72,7 +76,10 @@ class Presets:
     BASE = "https://raw.githubusercontent.com/Snapmaker/OrcaSlicer/v2.4.1/resources/profiles/"
     MACHINE, PROCESS, FILAMENT = "Snapmaker U1 (0.2 nozzle)", "0.10mm High Quality @Snapmaker U1 (0.2 nozzle)", "Snapmaker PLA Matte @U1 0.2 nozzle"
 
+    COARSE = "Snapmaker U1 (0.4 nozzle)", "0.12mm Standard @Snapmaker U1 (0.4 nozzle)", "Generic PLA"
+
     def __init__(s):
+        if MONO: s.MACHINE, s.PROCESS, s.FILAMENT = s.COARSE
         idx = s.get("Snapmaker.json")
         s.path = {(k.split("_")[0], e["name"]): e["sub_path"] for k in ("machine_list", "process_list", "filament_list") for e in idx[k]}
 
@@ -100,7 +107,8 @@ class Presets:
             "from": "project", "name": "project_settings", "version": "02.00.00.00", "printer_settings_id": s.MACHINE, "print_settings_id": s.PROCESS,
             "filament_settings_id": [s.FILAMENT] * n, "filament_ids": [fid] * n, "filament_colour": [COLOURS[c] for c in colours], "inherits_group": [""] * (n + 2),
             "filament_self_index": [str(i + 1) for i in range(n) for _ in part["filament"].get("filament_extruder_variant", [0])],
-            "ironing_type": "top", "wall_generator": "arachne", "different_settings_to_system": ["ironing_type;wall_generator"] + [""] * (n + 1), "curr_bed_type": "Textured PEI Plate"}
+            "ironing_type": "top", "wall_generator": "arachne", "different_settings_to_system": ["ironing_type;wall_generator"] + [""] * (n + 1), "curr_bed_type": "Textured PEI Plate",
+            "wipe_tower_x": ["232"], "wipe_tower_y": ["100"]}                  # right of the pieces, see shelves()
 
 
 def shelves(sizes, wide=BED - 50, gap=4):
@@ -117,7 +125,7 @@ def shelves(sizes, wide=BED - 50, gap=4):
 
 def write(path, title, pieces, presets):
     """pieces: [(name, [(filament, solid)])]."""
-    colours = list(dict.fromkeys(c for _, ps in pieces for c, _ in ps))
+    colours = ["black", "grey", "white"] if MONO else list(dict.fromkeys(c for _, ps in pieces for c, _ in ps))
     assert len(colours) <= 4, (title, colours)
     size = [tuple(max(s.bounding_box()[3 + k] for _, s in ps) for k in (0, 1)) for _, ps in pieces]
     res, items, objs, inst, n = [], [], [], [], 0
@@ -149,12 +157,19 @@ def write(path, title, pieces, presets):
 
 def load(id, cap):
     items = {i["id"]: i for i in json.loads((HERE / "items.json").read_text())}
+    if MONO:
+        trio = ["black", "grey", "white"]
+        if id not in items: return worlds.mono(id, trio)
+        keep = {k: v for k, v in items[id].get("make", {}).items() if k not in ("colours", "base", "force", "repaint", "ban")}
+        return relief.plan(items[id] | {"nozzle": .4, "make": keep | {"allowed": trio, "base": "black", "size": MONO_SIZE.get(id, 66)}}, cap)
     return relief.plan(items[id], cap) if id in items else worlds.plan(id)
 
 
 if __name__ == "__main__":
-    repo, cap, out, *ids = sys.argv[1:]; worlds.start(repo); out = Path(out); out.mkdir(parents=True, exist_ok=True); presets = Presets()
-    one = lambda id: (id.replace(":", " "), solids(load(id.split(":")[0], cap)))
+    repo, cap, out, *ids = [a for a in sys.argv[1:] if a != "--mono"]; MONO = "--mono" in sys.argv; worlds.start(repo); out = Path(out); out.mkdir(parents=True, exist_ok=True); presets = Presets()
+    called = {i["id"]: i["name"] for i in json.loads((HERE / "items.json").read_text())}
+    label = lambda id: called.get(id) or worlds.name(id)
+    one = lambda id: (label(id.split(":")[0]).replace("&", "and") + " plain" * id.endswith(":plain"), solids(load(id.split(":")[0], cap)))
     if ids[0] == "--plate": print(ids[1], write(out / f"{ids[1]}.3mf", ids[1], [one(i) for i in ids[2:]], presets))
     else:
         for id in ids: print(id, write(out / f"{id.replace(':', '-')}.3mf", id, [one(id)], presets), flush=True)

@@ -31,6 +31,7 @@ python3 catalog.py $WD /tmp/pic /tmp/checks.json
 python3 scene.py $WD /tmp/cap
 python3 print_files.py $WD /tmp/cap ./out orca monster-truck                    # one file each
 python3 print_files.py $WD /tmp/cap ./out --plate first orca cow curiosity      # one plate, four filaments at most
+python3 print_files.py --mono $WD /tmp/cap ./out --plate mono moon orca         # 0.4 mm nozzle, black, silver and white
 ```
 
 To add a piece: a line in `items.py`, run the steps, look at its picture, and fix its angle or colours in `tune.py`.
