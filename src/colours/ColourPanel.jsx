@@ -2,7 +2,7 @@ import { useState } from "react";
 import { clsx } from "clsx";
 import { Paintbrush, Palette, Sparkles, Loader2, Undo2 } from "lucide-react";
 import { Swatches } from "./Swatches.jsx";
-import { EMPTY_COLOUR, coloursOf, hexOf, nameOf, MAX_COLOURS } from "./palette.js";
+import { EMPTY_COLOUR, coloursOf, hexOf, isFree, nameOf, MAX_COLOURS } from "./palette.js";
 import { askClaude } from "./ask.js";
 
 const MODES = [
@@ -33,8 +33,8 @@ export function ClaudeBox({ part, areas, value, onChange }) {
     setBusy(true);
     setError(null);
     try {
-      const { areas: painted, base, names, note } = await askClaude({ part, areas, ask: value.ask });
-      onChange({ ...value, mode: "claude", before: { base: value.base, areas: value.areas, names: value.names }, base, areas: painted, names, note });
+      const { areas: painted, base, free, names, note } = await askClaude({ part, areas, ask: value.ask });
+      onChange({ ...value, mode: "claude", before: { base: value.base, areas: value.areas, free: value.free, names: value.names }, base, areas: painted, free, names, note });
     } catch (err) {
       setError(err.say || "Claude couldn't colour this one just now. You can colour it yourself, or send this as it is and I'll follow what you wrote.");
     } finally {
@@ -51,7 +51,7 @@ export function ClaudeBox({ part, areas, value, onChange }) {
           value={value.ask}
           maxLength={300}
           onChange={(e) => onChange({ ...value, ask: e.target.value })}
-          placeholder="e.g. Like a real one: yellow body, black tires, grey bucket."
+          placeholder="e.g. Like a real one, with zebra stripes or flames on the side."
         />
       </label>
       {value.note && (
@@ -84,7 +84,7 @@ export function ColourPanel({ part, areas, value = EMPTY_COLOUR, claude, onChang
     onChange({ ...value, mode });
     if (mode === "parts") onOpenStudio();
   };
-  const painted = Object.keys(value.areas).length > 0;
+  const painted = Object.keys(value.areas).length > 0 || isFree(value);
   return (
     <div className={clsx("rounded-xl bg-white p-3.5 ring-inset transition sm:p-4", value.base || painted ? "ring-1 ring-ink/10" : "ring-2 ring-flame")}>
       <div className="flex items-baseline justify-between gap-3">

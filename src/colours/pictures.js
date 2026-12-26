@@ -1,13 +1,17 @@
-// Pictures of a model with its areas tinted and numbered, for Claude to look at.
+// Pictures of a model for Claude to look at, with its areas tinted and numbered:
+// one at an angle to see what it is, then the six straight-on ones freehand.js
+// takes drawings on, with a grid to read positions from.
 import {
   Box3, BufferAttribute, BufferGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshLambertMaterial,
   OrthographicCamera, Scene, Sphere, SRGBColorSpace, LinearSRGBColorSpace, Vector3, WebGLRenderer,
 } from "three";
 import { paintedGeometry } from "./paint.js";
+import { VIEWS, UNITS, frameOf } from "./freehand.js";
 
 const SIZE = 768;
-// Front right, back left, and one from above and below, so every side shows.
-const VIEWS = [[1, 0.7, 1], [-1, 0.5, -1], [-0.6, 1.6, 0.8], [0.7, -1.4, 0.6]];
+// Models are z-up, the scene is y-up.
+const turned = ([x, y, z]) => new Vector3(x, z, -y);
+const SHOTS = [{ dir: new Vector3(1, 0.7, 1) }, ...Object.entries(VIEWS).map(([name, v]) => ({ name, dir: turned(v.to), up: turned(v.up) }))];
 
 // Area numbers as flat colours, to read back which area each pixel shows.
 function numbered(geometry, ids, numberOf) {
@@ -40,6 +44,7 @@ export function numberedPictures(geometries, ids, groups) {
   const lit = build(geometries.map((g, i) => paintedGeometry(g, ids[i], tint)), new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const box = new Box3().setFromObject(lit);
   const { center, radius } = box.getBoundingSphere(new Sphere());
+  const frame = frameOf(geometries.map((g) => g.attributes.position.array));
   const scene = new Scene();
   scene.add(new HemisphereLight(0xffffff, 0x888888, 2.2));
   const sun = new DirectionalLight(0xffffff, 1.6);
@@ -51,8 +56,9 @@ export function numberedPictures(geometries, ids, groups) {
   const ctx = sheet.getContext("2d");
   const pixels = new Uint8Array(SIZE * SIZE * 4);
   try {
-    return VIEWS.map((dir) => {
-      camera.position.copy(center).add(new Vector3(...dir).setLength(radius * 4));
+    return SHOTS.map(({ name, dir, up }) => {
+      camera.position.copy(center).add(dir.clone().setLength(radius * 4));
+      camera.up.copy(up ?? new Vector3(0, 1, 0));
       camera.lookAt(center);
       camera.updateMatrixWorld();
       // As big as it goes in the picture.
@@ -61,10 +67,10 @@ export function numberedPictures(geometries, ids, groups) {
         const c = new Vector3(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z).applyMatrix4(camera.matrixWorldInverse);
         half = Math.max(half, Math.abs(c.x), Math.abs(c.y));
       }
-      half *= 1.03;
+      half = name ? frame.half : half * 1.03;
       Object.assign(camera, { left: -half, right: half, top: half, bottom: -half });
       camera.updateProjectionMatrix();
-      sun.position.copy(camera.position).add(new Vector3(radius, radius * 2, 0));
+      sun.position.copy(camera.position).add(new Vector3(-radius, radius * 2, 0).applyQuaternion(camera.quaternion));
 
       renderer.outputColorSpace = LinearSRGBColorSpace; // the numbers, untouched
       renderer.setClearColor(0x000000, 1);
@@ -79,7 +85,8 @@ export function numberedPictures(geometries, ids, groups) {
       renderer.render(scene, camera);
       scene.remove(lit);
       ctx.drawImage(canvas, 0, 0);
-      for (const { n, x, y } of labels(pixels, groups.length)) {
+      if (name) grid(ctx, name);
+      for (const { n, x, y } of groups.length > 1 ? labels(pixels, groups.length) : []) {
         ctx.font = "bold 20px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -99,6 +106,28 @@ export function numberedPictures(geometries, ids, groups) {
     renderer.dispose();
     renderer.forceContextLoss();
   }
+}
+
+function grid(ctx, name) {
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = "13px sans-serif";
+  ctx.fillStyle = "#c00";
+  ctx.strokeStyle = "rgba(200,0,0,.25)";
+  ctx.lineWidth = 1;
+  for (let u = 100; u < UNITS; u += 100) {
+    const at = (u / UNITS) * SIZE;
+    ctx.beginPath();
+    ctx.moveTo(at, 0);
+    ctx.lineTo(at, SIZE);
+    ctx.moveTo(0, at);
+    ctx.lineTo(SIZE, at);
+    ctx.stroke();
+    ctx.fillText(u, at + 2, 12);
+    ctx.fillText(u, 2, at - 2);
+  }
+  ctx.font = "bold 18px sans-serif";
+  ctx.fillText(name, SIZE - 70, SIZE - 10);
 }
 
 // Where to write each number: as deep inside its area as it goes, so it's

@@ -7,7 +7,7 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeParts, decalGeometry, decalImage, decalTexture, decalMaterial } from "../personalise/decals.js";
-import { paintedGeometry } from "../colours/paint.js";
+import { paintedShapes } from "../colours/paint.js";
 
 const ORANGE = 0xff5b1f;
 
@@ -95,7 +95,7 @@ export function mountPreview(canvas, { reducedMotion }) {
   let decals = [];
   let painted = [];
   let shownFor = null;
-  // `paint`: { ids, hexFor } to colour each area (src/colours/).
+  // `paint`: from paintOf() in src/colours/paint.js.
   function show(geometries, decoration = null, paint = null) {
     const sameModel = shownFor === geometries;
     shownFor = geometries;
@@ -103,7 +103,7 @@ export function mountPreview(canvas, { reducedMotion }) {
     disposeDecals(decals);
     current = new Group();
     painted.forEach((g) => g.dispose());
-    painted = paint ? geometries.map((g, i) => paintedGeometry(g, paint.ids?.[i], paint.hexFor)) : [];
+    painted = paint ? paintedShapes(geometries, paint) : [];
     for (const g of paint ? painted : geometries) current.add(new Mesh(g, material));
     material.vertexColors = Boolean(paint);
     material.needsUpdate = true;
@@ -245,7 +245,7 @@ export function snapshot(geometries, { width = 640, height = 480, paint = null }
   const material = new MeshStandardMaterial({ color: paint ? 0xffffff : 0xff5b1f, vertexColors: Boolean(paint), roughness: 0.55, metalness: 0, flatShading: true });
 
   const part = new Group();
-  const shapes = paint ? geometries.map((g, i) => paintedGeometry(g, paint.ids?.[i], paint.hexFor)) : geometries;
+  const shapes = paint ? paintedShapes(geometries, paint) : geometries;
   for (const g of shapes) part.add(new Mesh(g, material));
   part.rotation.x = -Math.PI / 2;
   part.updateMatrixWorld(true);
