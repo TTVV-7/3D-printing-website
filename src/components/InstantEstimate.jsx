@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, AlertCircle, Calculator, Copy, Type } from "lucide-react";
+import { Loader2, AlertCircle, BadgeCheck, Calculator, Copy, Type } from "lucide-react";
 import { clsx } from "clsx";
 import { estimate as cfg, personalise as personaliseCfg } from "../../site.config.js";
 
@@ -234,12 +234,16 @@ function PartRow({ part, onToggleInches, selected, onSelect }) {
   );
 }
 
-// Ballpark price under the file drop. Purely informational: the request still
-// goes through the normal review and the customer gets a firm quote by email.
+// Ballpark price under the file drop, replaced by a firm price once the real
+// slicer has been over the files (`firm`, from src/lib/useFirmPrice.js). When
+// it can't be, the request goes through the normal review and the customer
+// gets a firm quote by email.
 // `children` are the material / quality / quantity fields, shown inside the box
 // so changing them visibly moves the price. `onQuantity` sets the quantity.
-export function InstantEstimate({ estimate, material, quality, onQuantity, personalise, onPersonalise, children }) {
-  const { parts, order, toggleInches } = estimate;
+export function InstantEstimate({ estimate, firm, material, quality, onQuantity, personalise, onPersonalise, children }) {
+  const { parts, toggleInches } = estimate;
+  const isFirm = firm?.state === "firm";
+  const order = isFirm ? firm.order : estimate.order;
   const [selectedKey, setSelectedKey] = useState(null);
   if (!parts.length) return null;
 
@@ -254,7 +258,8 @@ export function InstantEstimate({ estimate, material, quality, onQuantity, perso
   return (
     <div className="rounded-2xl border border-ink/10 bg-paper/60 p-4 text-sm" aria-live="polite">
       <p className="flex items-center gap-2 font-medium text-ink/75">
-        <Calculator size={15} className="text-flame" /> Instant estimate
+        {isFirm ? <BadgeCheck size={15} className="text-flame" /> : <Calculator size={15} className="text-flame" />}
+        {isFirm ? "Your firm price" : "Instant estimate"}
       </p>
 
       <div className="mt-3">
@@ -288,7 +293,7 @@ export function InstantEstimate({ estimate, material, quality, onQuantity, perso
               {order.low === order.high ? fmtMoney(order.low) : `${fmtMoney(order.low)}–${fmtMoney(order.high)}`}
             </span>
             <span className="text-xs text-ink/50">
-              ~{Math.round(order.grams)} g · ~{order.hours < 1 ? `${Math.max(1, Math.round(order.hours * 60))} min` : `${order.hours.toFixed(1)} h`} printing
+              {!isFirm && "~"}{Math.max(1, Math.round(order.grams))} g · {!isFirm && "~"}{order.hours < 1 ? `${Math.max(1, Math.round(order.hours * 60))} min` : `${order.hours.toFixed(1)} h`} printing
             </span>
           </p>
           <p className="mt-1 text-xs leading-relaxed text-ink/55">
@@ -319,11 +324,32 @@ export function InstantEstimate({ estimate, material, quality, onQuantity, perso
             </div>
           )}
           <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-flame-100/60 px-3 py-2 text-xs leading-relaxed text-ink/75">
-            <AlertCircle size={13} className="mt-0.5 flex-shrink-0 text-flame" />
-            <span>
-              <strong className="font-semibold">This is an estimate, not a quote.</strong> Send this request for your
-              official quote: I'll check the model and confirm a fixed price within one business day.
-            </span>
+            {isFirm ? (
+              <>
+                <BadgeCheck size={13} className="mt-0.5 flex-shrink-0 text-flame" />
+                <span>
+                  <strong className="font-semibold">This price is firm.</strong> Your {parts.length === 1 ? "file was" : "files were"} run
+                  through the real slicer, supports included. It's the price for printing {parts.length === 1 ? "it as it is" : "them as they are"}, and
+                  only changes if the job does.
+                </span>
+              </>
+            ) : firm?.state === "working" ? (
+              <>
+                <Loader2 size={13} className="mt-0.5 flex-shrink-0 animate-spin text-flame" />
+                <span>
+                  <strong className="font-semibold">Working out your firm price.</strong> The slicer is going over your{" "}
+                  {parts.length === 1 ? "file" : "files"}, usually in under 30 seconds. You can carry on or send this now.
+                </span>
+              </>
+            ) : (
+              <>
+                <AlertCircle size={13} className="mt-0.5 flex-shrink-0 text-flame" />
+                <span>
+                  <strong className="font-semibold">This is an estimate, not a quote.</strong> Send this request for your
+                  official quote: I'll check the model and confirm a fixed price within one business day.
+                </span>
+              </>
+            )}
           </p>
         </div>
       )}

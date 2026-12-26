@@ -69,6 +69,8 @@ export default async function handler(req, res) {
   const models = files.filter((f) => f.estimate && typeof f.estimate === "object");
   const others = files.filter((f) => !IMAGE.test(String(f.name)) && !models.includes(f));
   const total = range(o.estimate?.price);
+  // Set by the Worker, which works the price out itself (cloudflare/firm-price.js).
+  const firm = Boolean(total && o.estimate?.firm === true && total[0] === total[1]);
   const minimum = Math.round(Number(o.estimate?.minimumOrder)) || 0;
   const thumb = ours(o.thumbnailUrl) ? o.thumbnailUrl : null;
   const link = /^https?:\/\/\S+$/i.test(text(o.url, 300)) ? text(o.url, 300) : "";
@@ -93,9 +95,9 @@ export default async function handler(req, res) {
   const estimateHtml = models.length
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${models.map((f) => partRow(f, ours)).join("")}</table>
 ${total ? `<div style="margin:4px 0 12px;padding:14px 16px;background:#fff4ee;border-radius:12px">
-<div style="font-size:13px;color:#7a8494">Rough total${o.estimate?.partial ? " for the files I could measure" : ""}</div>
+<div style="font-size:13px;color:#7a8494">${firm ? "Your firm price" : `Rough total${o.estimate?.partial ? " for the files I could measure" : ""}`}</div>
 <div style="font-size:24px;font-weight:700">${esc(money(total))}</div>
-<div style="font-size:12px;color:#7a8494;margin-top:2px">Automatic estimate from your files, CAD before tax${minimum ? `; orders start at $${minimum}` : ""}. I'll confirm the final price when I reply.</div>
+<div style="font-size:12px;color:#7a8494;margin-top:2px">${firm ? "For printing your files as they are, CAD before tax and shipping. It only changes if the job does." : `Automatic estimate from your files, CAD before tax${minimum ? `; orders start at $${minimum}` : ""}. I'll confirm the final price when I reply.`}</div>
 </div>` : ""}`
     : "";
 
@@ -112,15 +114,16 @@ ${facts.map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#7a8494;ver
 ${ref ? `<p style="margin:16px 0 0;font-size:12px;color:#7a8494">Ref ${esc(ref)}</p>` : ""}`;
 
   const first = name.split(" ")[0];
-  const intro = `Hi ${esc(first)}, thanks for your request. I'll reply within one business day with a quote and a realistic turnaround. Here's what you sent${total ? ", with a rough price" : ""}:`;
+  const reply = `thanks for your request. I'll reply within one business day with ${firm ? "" : "a quote and "}a realistic turnaround.`;
+  const intro = `Hi ${esc(first)}, ${reply} Here's what you sent${firm ? ", with your price" : total ? ", with a rough price" : ""}:`;
   const priceText = models.length
-    ? `\n\n${models.map((f) => `${text(f.name, 120)}: ${range(f.estimate.price) ? money(range(f.estimate.price)) : "priced by hand"}`).join("\n")}${total ? `\nRough total: ${money(total)} (automatic estimate, I'll confirm the final price)` : ""}`
+    ? `\n\n${models.map((f) => `${text(f.name, 120)}: ${range(f.estimate.price) ? money(range(f.estimate.price)) : "priced by hand"}`).join("\n")}${total ? firm ? `\nYour firm price: ${money(total)} (CAD before tax and shipping)` : `\nRough total: ${money(total)} (automatic estimate, I'll confirm the final price)` : ""}`
     : "";
   const sent = await sendMail({
     to: email,
     subject: "Your printyours quote request",
     html: layout({ heading: "Request received", intro, body }),
-    text: `Hi ${first}, thanks for your request. I'll reply within one business day with a quote and a realistic turnaround.${priceText}\n\n${details}\n\n${facts.map(([k, v]) => `${k}: ${v}`).join("\n")}${ref ? `\n\nRef ${ref}` : ""}`,
+    text: `Hi ${first}, ${reply}${priceText}\n\n${details}\n\n${facts.map(([k, v]) => `${k}: ${v}`).join("\n")}${ref ? `\n\nRef ${ref}` : ""}`,
   });
   res.status(200).json({ ok: true, sent });
 }

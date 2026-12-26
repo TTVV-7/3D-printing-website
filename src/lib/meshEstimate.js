@@ -5,11 +5,11 @@ import { BufferAttribute, BufferGeometry, Matrix4, Vector3 } from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { unzipSync, strFromU8 } from "three/examples/jsm/libs/fflate.module.js";
 
-import { partUsage, partEstimate } from "./estimateMath.js";
+import { partUsage, partEstimate, estimateOrder } from "./estimateMath.js";
 
 // The price maths lives in estimateMath.js (no three.js), so the server's
 // price chat can use it too.
-export { partUsage, partEstimate };
+export { partUsage, partEstimate, estimateOrder };
 
 const UNIT_MM = { micron: 0.001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000 };
 
@@ -172,52 +172,5 @@ export function checkMeasure(m, cfg) {
     unreliable: !(m.volume > 0) || m.volume > boxVolume * 1.01 || m.volume < boxVolume * 0.001,
     tooBig: m.size.some((d) => d > cfg.maxSizeMm),
     tiny: Math.max(...m.size) < PROBABLY_INCHES_MM,
-  };
-}
-
-// Prices a whole order: `parts` is [{ measure }], options are the form's
-// material / quality / quantity. Returns totals for the order.
-export function estimateOrder(parts, options, cfg) {
-  const quantity = Math.max(1, Number(options.quantity) || 1);
-  const discount = cfg.bulk.find((b) => quantity >= b.min)?.off ?? 0;
-
-  // Per-copy cost of one set of parts, plus setup once per file.
-  let gramsEach = 0, hoursEach = 0, filamentEach = 0, timeEach = 0, setup = 0;
-  for (const { measure } of parts) {
-    const u = partUsage(measure, options, cfg);
-    gramsEach += u.grams;
-    hoursEach += u.hours;
-    filamentEach += u.grams * u.perGram;
-    timeEach += u.hours * cfg.machinePerHour;
-    setup += cfg.setupPerPart;
-  }
-  const costFor = (q) => {
-    const off = cfg.bulk.find((b) => q >= b.min)?.off ?? 0;
-    return ((filamentEach + timeEach) * q + setup) * (1 - off);
-  };
-
-  const raw = costFor(quantity);
-  const total = Math.max(cfg.orderMinimum, raw);
-
-  // Under the minimum the customer is paying for unused capacity: find how
-  // many copies the same price would cover (capped so it stays sensible).
-  let sameCopies = quantity;
-  while (sameCopies < 20 && costFor(sameCopies + 1) <= cfg.orderMinimum) sameCopies += 1;
-
-  const grams = gramsEach * quantity, hours = hoursEach * quantity;
-  const filamentCost = filamentEach * quantity, timeCost = timeEach * quantity;
-  return {
-    quantity,
-    discount,
-    belowMinimum: raw < cfg.orderMinimum,
-    sameCopies,
-    grams,
-    hours,
-    filamentCost,
-    timeCost,
-    total,
-    // At the minimum the price is simply the minimum, no range.
-    low: raw < cfg.orderMinimum ? cfg.orderMinimum : Math.max(cfg.orderMinimum, Math.floor(total * cfg.low)),
-    high: raw < cfg.orderMinimum ? cfg.orderMinimum : Math.max(cfg.orderMinimum, Math.ceil(total * cfg.high)),
   };
 }

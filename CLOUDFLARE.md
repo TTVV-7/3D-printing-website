@@ -12,6 +12,7 @@ are as they were, so the Vercel deployment keeps working alongside.
 | Vercel Blob (sticker files, quote attachments) | R2 bucket `printyours-uploads`, bound as `UPLOADS`. `@vercel/blob` is aliased to `cloudflare/blob-r2.js` when the Worker is bundled |
 | Quote uploads go browser → Blob with a presigned token | Browser → `PUT /api/quote-upload` → R2 (`cloudflare/quote-upload.js`); the Cloudflare build swaps the browser client to match |
 | `vercel.json` rewrite of other `/api/*` to thomasverigin.ca | Same forwarding, done in the Worker |
+| (none) | Firm prices from a real slicer: a second Worker, `printyours-slicer`, with a container. Off until its binding is uncommented; see `slicer/README.md` |
 | `vercel.json` cache headers | `dist/_headers`, written by `build:cf` |
 | Vercel Analytics + Speed Insights | Cloudflare Web Analytics (optional token, below), plus our own page views, clicks and `track()` events in D1, charted for admins on `/account/` → Stats (see below) |
 | `VERCEL_ENV=production` picks the live Stripe key | Set per request: live key only on printyours.ca / www.printyours.ca, test key on every other host |

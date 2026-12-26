@@ -3,6 +3,7 @@
 //
 //   /api/<name> for a file in api/   -> that file, run through node-adapter.js
 //   /api/quote-upload                -> cloudflare/quote-upload.js (R2 upload)
+//   /api/slice                       -> cloudflare/slice.js (firm prices, slicer/)
 //   /api/sticker-ai                  -> cloudflare/sticker-ai.js (AI sticker art)
 //   /api/event, /api/stats           -> cloudflare/events.js (site analytics)
 //   /api/auth/*, /api/account/*      -> cloudflare/accounts.js (customer accounts)
@@ -19,6 +20,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { toNode } from "./node-adapter.js";
 import quoteUpload from "./quote-upload.js";
+import slice from "./slice.js";
+import { withFirmPrice } from "./firm-price.js";
 import stickerAi from "./sticker-ai.js";
 import priceChat from "./price-chat.js";
 import modelFile from "./model-file.js";
@@ -57,10 +60,11 @@ const LIVE_KEY = /^(sk|rk)_live_/;
 
 // Routes that store files, file requests or send email without a payment:
 // they need a Turnstile pass (X-Turnstile header) once TURNSTILE_SECRET is set.
-const GUARDED = new Set(["quote-upload", "print-requests", "notify-request", "quote-confirm", "sticker-request", "auth/email"]);
+const GUARDED = new Set(["slice", "quote-upload", "print-requests", "notify-request", "quote-confirm", "sticker-request", "auth/email"]);
 
 const routes = {
   "quote-upload": quoteUpload,
+  slice,
   "sticker-ai": stickerAi,
   "price-chat": priceChat,
   "model-file": modelFile,
@@ -73,7 +77,7 @@ const routes = {
   "account/etransfers": etransfers,
   "account/money": money,
   "account/shop": shop,
-  "quote-confirm": toNode(quoteConfirm),
+  "quote-confirm": confirmQuote,
   "sticker-checkout": toNode(stickerCheckout),
   "sticker-confirm": toNode(stickerConfirm),
   "sticker-file": toNode(stickerFile),
@@ -85,6 +89,7 @@ function proxyToStore(request, url, body) {
   const headers = new Headers(request.headers);
   headers.delete("host");
   headers.delete("cookie");
+  if (body !== undefined) headers.delete("content-length"); // it may have changed
   const hasBody = !["GET", "HEAD"].includes(request.method);
   return fetch(`${STORE_API}${url.pathname.slice("/api".length)}${url.search}`, {
     method: request.method,
@@ -94,10 +99,30 @@ function proxyToStore(request, url, body) {
   });
 }
 
+// A quote form request with its firm price worked out again (firm-price.js).
+// Anything that isn't JSON goes through as it came.
+async function checkedPrice(request, env, options) {
+  const text = await request.text();
+  try {
+    return JSON.stringify(await withFirmPrice(env, JSON.parse(text), options));
+  } catch {
+    return text;
+  }
+}
+
+const sendConfirmation = toNode(quoteConfirm);
+async function confirmQuote(request, env, ctx) {
+  if (request.method !== "POST") return sendConfirmation(request, env, ctx);
+  const headers = new Headers(request.headers);
+  headers.delete("content-length");
+  const body = await checkedPrice(request, env);
+  return sendConfirmation(new Request(request.url, { method: "POST", headers, body }), env, ctx);
+}
+
 // A quote request on its way to the store backend: once it's saved there,
 // it's also recorded for the customer's account (cloudflare/accounts.js).
 async function quoteRequest(request, env, url) {
-  const text = await request.text();
+  const text = await checkedPrice(request, env, { note: true });
   const res = await proxyToStore(request, url, text);
   if (res.ok) {
     try {
@@ -148,11 +173,12 @@ async function handle(request, env, ctx) {
     console.error("payments: no live Stripe key (STRIPE_PRODUCTION) on the production domain");
     return Response.json({ error: "Payments are not set up yet" }, { status: 503 });
   }
-  if (GUARDED.has(name) && request.method !== "GET" && !(await passesTurnstile(env, request.headers.get("x-turnstile"), request))) {
+  if (GUARDED.has(name) && request.method !== "GET" && !(await passesTurnstile(env, request.headers.get("x-turnstile"), request, { count: name !== "slice" }))) {
     return Response.json({ error: "Couldn't confirm you're not a bot. Refresh the page and try again." }, { status: 403 });
   }
   const route = Object.hasOwn(routes, name) ? routes[name] : null;
   if (route) return route(request, env, ctx);
   if (name === "print-requests" && request.method === "POST") return quoteRequest(request, env, url);
+  if (name === "notify-request" && request.method === "POST") return proxyToStore(request, url, await checkedPrice(request, env, { note: true }));
   return proxyToStore(request, url);
 }

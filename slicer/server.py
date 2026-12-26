@@ -1,0 +1,279 @@
+"""The slicer behind the quote form's firm price (see slicer/README.md).
+
+POST /slice?type=stl|3mf&quality=standard&material=PLA&scale=1, the model as
+the body, answers with what one print of it takes:
+
+  { "ok": true, "grams": 41.1, "hours": 1.09, "plates": 1, "supportGrams": 0.4, "sha256": "..." }
+  { "ok": false, "reason": "too-big", "sha256": "..." }
+
+The hash is of the bytes received, so the Worker can remember the answer.
+
+It runs OrcaSlicer from the command line with the shop's Snapmaker U1 settings
+(slicer/profiles/). Nothing is kept: each file lives in its own temporary
+folder, deleted when the answer goes out.
+"""
+import hashlib
+import json
+import os
+import re
+import resource
+import shutil
+import signal
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Lock
+from urllib.parse import parse_qs, urlsplit
+from xml.parsers import expat
+
+ORCA = os.environ.get("ORCA", "/opt/orcaslicer/bin/orca-slicer")
+PROFILES = Path(__file__).parent / "profiles"
+QUALITIES = ("draft", "standard", "fine", "extra-fine")
+MATERIALS = ("PLA", "PETG", "TPU")
+MAX_BYTES = 25 * 1024 * 1024
+MAX_XML = 400 * 1024 * 1024  # a 3MF unzipped: a small zip can hold a huge file
+MAX_TRIANGLES = 3_000_000
+MAX_ITEMS = 60
+TIMEOUT = int(os.environ.get("SLICE_TIMEOUT", "60"))
+UNIT_MM = {"micron": 0.001, "millimeter": 1, "centimeter": 10, "inch": 25.4, "foot": 304.8, "meter": 1000}
+
+# One slice at a time: the container has one CPU.
+busy = Lock()
+
+
+class Refused(Exception):
+    """A file that can't be priced, with a reason the site knows."""
+
+
+# --- 3MF -> one STL per item on its plates ----------------------------------
+# Only the shapes are taken. A customer's project file also carries their own
+# printer, infill and colours, which mustn't set the price. This follows the
+# same rules as parse3mf in src/lib/meshEstimate.js, so both see one model.
+
+def local(name):
+    return name.rsplit(":", 1)[-1]
+
+
+def read_model(data):
+    """{unit, objects: {id: (vertices, triangles, components)}, items}"""
+    out = {"unit": 1, "objects": {}, "items": []}
+    state = {"obj": None, "n": 0}
+
+    def start(tag, a):
+        tag = local(tag)
+        if tag == "vertex":
+            state["obj"][0].append((float(a["x"]), float(a["y"]), float(a["z"])))
+        elif tag == "triangle":
+            state["n"] += 1
+            if state["n"] > MAX_TRIANGLES:
+                raise Refused("too-detailed")
+            state["obj"][1].append((int(a["v1"]), int(a["v2"]), int(a["v3"])))
+        elif tag == "object":
+            state["obj"] = out["objects"][a["id"]] = ([], [], [])
+        elif tag == "component":
+            path = next((v for k, v in a.items() if local(k) == "path"), None)
+            state["obj"][2].append((path, a["objectid"], a.get("transform")))
+        elif tag == "item":
+            if a.get("printable") != "0":
+                path = next((v for k, v in a.items() if local(k) == "path"), None)
+                out["items"].append((path, a["objectid"], a.get("transform")))
+        elif tag == "model":
+            out["unit"] = UNIT_MM.get(a.get("unit", "millimeter"), 1)
+
+    p = expat.ParserCreate()
+    p.StartElementHandler = start
+    # No entity tricks: a 3MF has no use for a DTD.
+    def no_dtd(*_):
+        raise Refused("unreadable")
+    p.StartDoctypeDeclHandler = no_dtd
+    p.Parse(data, True)
+    return out
+
+
+IDENTITY = (1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+
+def matrix(text):
+    v = [float(n) for n in text.split()] if text else []
+    return tuple(v) if len(v) == 12 else IDENTITY
+
+
+def times(a, b):
+    """a then b, as 3MF writes them (row vectors, 4x3)."""
+    rows = []
+    for r in range(4):
+        x, y, z = a[r * 3 : r * 3 + 3]
+        t = 1 if r == 3 else 0
+        rows += [x * b[c] + y * b[3 + c] + z * b[6 + c] + t * b[9 + c] for c in range(3)]
+    return tuple(rows)
+
+
+def items_of_3mf(path):
+    """A list of triangle lists, one per printable item."""
+    with zipfile.ZipFile(path) as z:
+        infos = [i for i in z.infolist() if i.filename.lower().endswith(".model")]
+        if not infos or sum(i.file_size for i in infos) > MAX_XML:
+            raise Refused("too-detailed" if infos else "unreadable")
+        models = {"/" + i.filename.lstrip("/"): read_model(z.read(i)) for i in infos}
+        rels = next((z.read(n).decode("utf8", "replace") for n in z.namelist() if n.lower() == "_rels/.rels"), "")
+    m = re.search(r'Target="([^"]+\.model)"', rels, re.I)
+    root = "/" + m[1].lstrip("/") if m else next((p for p in models if p.lower() == "/3d/3dmodel.model"), None)
+    if root not in models:
+        raise Refused("unreadable")
+
+    total = 0
+
+    def emit(out, path, oid, mat, depth):
+        nonlocal total
+        model = models.get(path)
+        obj = model and model["objects"].get(oid)
+        if not obj or depth > 16:
+            return
+        verts, tris, comps = obj
+        if tris:
+            total += len(tris)
+            if total > MAX_TRIANGLES:
+                raise Refused("too-detailed")
+            u = model["unit"]
+            a, b, c, d, e, f, g, h, i, x, y, w = mat
+            v = [(p * u * a + q * u * d + r * u * g + x, p * u * b + q * u * e + r * u * h + y, p * u * c + q * u * f + r * u * i + w) for p, q, r in verts]
+            flip = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g) < 0
+            n = len(v)
+            for t in tris:
+                if max(t) < n:
+                    out.append((v[t[0]], v[t[2]], v[t[1]]) if flip else (v[t[0]], v[t[1]], v[t[2]]))
+        for cpath, cid, ct in comps:
+            emit(out, cpath or path, cid, times(matrix(ct), mat), depth + 1)
+
+    items = []
+    for ipath, oid, t in models[root]["items"]:
+        out = []
+        emit(out, ipath or root, oid, matrix(t), 0)
+        if out:
+            items.append(out)
+        if len(items) > MAX_ITEMS:
+            raise Refused("too-many-parts")
+    if not items:
+        raise Refused("unreadable")
+    return items
+
+
+def write_stl(path, tris):
+    pack = struct.Struct("<12fH").pack
+    with open(path, "wb") as f:
+        f.write(b"\0" * 80 + struct.pack("<I", len(tris)))
+        f.writelines(pack(0, 0, 0, *a, *b, *c, 0) for a, b, c in tris)
+
+
+# --- Slicing ----------------------------------------------------------------
+
+def orca(work, files, quality, material, scale):
+    out = work / "out"
+    out.mkdir()
+    cmd = [
+        ORCA, "--debug", "1",
+        "--load-settings", f"{PROFILES}/machine.json;{PROFILES}/process-{quality}.json",
+        "--load-filaments", f"{PROFILES}/filament-{material}.json",
+        *(["--scale", str(scale)] if scale != 1 else []),
+        "--orient", "1", "--arrange", "1", "--slice", "0",
+        "--export-statistics", "--outputdir", str(out), *map(str, files),
+    ]
+    log = open(work / "log", "wb")
+    proc = subprocess.Popen(cmd, stdout=log, stderr=log, cwd=work, start_new_session=True, env={**os.environ, "HOME": str(work), "LC_ALL": "C"})
+    try:
+        code = proc.wait(TIMEOUT)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait()
+        raise Refused("too-slow")
+    finally:
+        log.close()
+    stats = [json.loads(p.read_text())["summary"] for p in sorted(out.glob("plate_*.statistics.json"))]
+    if code or not stats:
+        text = (work / "log").read_text(errors="replace")[-2000:]
+        print("slicer failed", code, text.replace("\n", " | "), file=sys.stderr, flush=True)
+        big = re.search(r"exceed|outside|too (large|big)|no object is fully inside|can not be arranged|out of", text, re.I)
+        raise Refused("too-big" if big else "wont-slice")
+    fils = [f for s in stats for f in s["filaments"]]
+    return {
+        "grams": round(sum(s["weight"] for s in stats), 2),
+        "hours": round(sum(s["time"] for s in stats) / 3600, 3),
+        "plates": len(stats),
+        "supportGrams": round(sum(f.get("support", {}).get("weight", 0) for f in fils), 2),
+    }
+
+
+def price_file(kind, body, quality, material, scale):
+    work = Path(tempfile.mkdtemp(prefix="slice-"))
+    try:
+        src = work / f"model.{kind}"
+        src.write_bytes(body)
+        if kind == "3mf":
+            files = []
+            for n, tris in enumerate(items_of_3mf(src)):
+                files.append(work / f"part-{n + 1}.stl")
+                write_stl(files[-1], tris)
+        else:
+            files = [src]
+        return orca(work, files, quality, material, scale)
+    except (zipfile.BadZipFile, expat.ExpatError, KeyError, ValueError, TypeError, IndexError):
+        raise Refused("unreadable")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def answer(self, status, obj):
+        data = json.dumps(obj).encode()
+        self.send_response(status)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        self.answer(200, {"ok": True})
+
+    def do_POST(self):
+        size = int(self.headers.get("content-length") or 0)
+        if not 0 < size <= MAX_BYTES:
+            self.close_connection = True
+            return self.answer(413, {"ok": False, "reason": "file-size"})
+        body = self.rfile.read(size)
+        url = urlsplit(self.path)
+        q = {k: v[0] for k, v in parse_qs(url.query).items()}
+        kind, quality, material = q.get("type"), q.get("quality", "standard"), q.get("material", "PLA")
+        try:
+            scale = float(q.get("scale", 1))
+        except ValueError:
+            scale = 0
+        if url.path != "/slice" or kind not in ("stl", "3mf") or quality not in QUALITIES or material not in MATERIALS or not 0 < scale <= 100:
+            return self.answer(400, {"ok": False, "reason": "bad-request"})
+        with busy:
+            started = time.monotonic()
+            try:
+                result = {"ok": True, **price_file(kind, body, quality, material, scale)}
+            except Refused as r:
+                result = {"ok": False, "reason": str(r)}
+            except Exception as e:  # noqa: BLE001 - answer something, whatever broke
+                print("slice error", repr(e), file=sys.stderr, flush=True)
+                result = {"ok": False, "reason": "wont-slice"}
+            result["seconds"] = round(time.monotonic() - started, 2)
+        result["sha256"] = hashlib.sha256(body).hexdigest()
+        # The most memory any slice (or this server) has used so far.
+        result["peakMb"] = max(resource.getrusage(w).ru_maxrss for w in (resource.RUSAGE_CHILDREN, resource.RUSAGE_SELF)) // 1024
+        self.answer(200, result)
+
+    def log_message(self, *_):
+        pass  # no file names or addresses in the logs
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8080"))), Handler).serve_forever()
