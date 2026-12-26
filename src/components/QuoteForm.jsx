@@ -12,6 +12,7 @@ import { NOT_VERIFIED, turnstileHeaders, useTurnstile } from "../lib/turnstile.j
 import { site, estimate as estimateConfig, personalise as personaliseConfig } from "../../site.config.js";
 import { personaliseForFiles, summaryLines, isEmpty, needsHandPricing } from "../personalise/model.js";
 import { modelScale } from "../personalise/units.js";
+import { Swatches } from "../colours/Swatches.jsx";
 import { pickupBanner, pickupTitle } from "../lib/pickup.js";
 
 const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".heic"];
@@ -133,6 +134,9 @@ export function QuoteForm({
   const [files, setFiles] = useState(initialFiles);
   // Text and images added to each model, by part key (src/personalise/).
   const [personalise, setPersonalise] = useState({});
+  // Colours: per model once one is attached, or just a wish list without one.
+  const [colours, setColours] = useState({});
+  const [wish, setWish] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [progress, setProgress] = useState(null);
   const [submitted, setSubmitted] = useState(null);
@@ -398,6 +402,20 @@ export function QuoteForm({
         <FileDrop files={files} onChange={setFiles} disabled={submitting} />
       </Field>
 
+      {!estimate.parts.length && (
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-ink/75">
+            What colour? <span className="font-normal text-ink/40">(pick up to four)</span>
+          </p>
+          <Swatches
+            label="Colours"
+            value={wish}
+            onPick={(k) => setWish((w) => (!k ? [] : w.includes(k) ? w.filter((x) => x !== k) : [...w, k]))}
+            isAllowed={() => wish.length < 4}
+          />
+        </div>
+      )}
+
       {/* With a model attached, material / quality / quantity sit inside the
           estimate so the price visibly follows them. */}
       <InstantEstimate
@@ -407,6 +425,8 @@ export function QuoteForm({
         quality={form.quality}
         onQuantity={(q) => setForm((f) => ({ ...f, quantity: String(q) }))}
         personalise={personalise}
+        colours={colours}
+        onColour={(key, v) => setColours((c) => ({ ...c, [key]: v }))}
         onPersonalise={(key, v) => setPersonalise((p) => ({ ...p, [key]: v }))}
       >
         {printOptions}

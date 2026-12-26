@@ -2,11 +2,12 @@
 // slowly turning, and lets them drag it around. Its own module so three.js is
 // only fetched once someone drops a model into the quote form.
 import {
-  WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, ACESFilmicToneMapping,
+  WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, ACESFilmicToneMapping, NeutralToneMapping,
   SRGBColorSpace, Box3, Group, DirectionalLight, Mesh, MeshStandardMaterial, Sphere, Vector3,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeParts, decalGeometry, decalImage, decalTexture, decalMaterial } from "../personalise/decals.js";
+import { paintedGeometry } from "../colours/paint.js";
 
 const ORANGE = 0xff5b1f;
 
@@ -92,12 +93,22 @@ export function mountPreview(canvas, { reducedMotion }) {
   // and reused when the customer switches back, so they aren't disposed here.
   // `decoration`: the customer's text and images, if any (see addDecals).
   let decals = [];
-  function show(geometries, decoration = null) {
+  let painted = [];
+  let shownFor = null;
+  // `paint`: { ids, hexFor } to colour each area (src/colours/).
+  function show(geometries, decoration = null, paint = null) {
+    const sameModel = shownFor === geometries;
+    shownFor = geometries;
     if (current) pivot.remove(current);
     disposeDecals(decals);
     current = new Group();
-    for (const g of geometries) current.add(new Mesh(g, material));
-    material.color.set(decoration?.partHex ?? ORANGE);
+    painted.forEach((g) => g.dispose());
+    painted = paint ? geometries.map((g, i) => paintedGeometry(g, paint.ids[i], paint.hexFor)) : [];
+    for (const g of paint ? painted : geometries) current.add(new Mesh(g, material));
+    material.vertexColors = Boolean(paint);
+    material.needsUpdate = true;
+    renderer.toneMapping = paint ? NeutralToneMapping : ACESFilmicToneMapping;
+    material.color.set(paint ? 0xffffff : decoration?.partHex ?? ORANGE);
     decals = addDecals(current, geometries, decoration);
     // Print files are Z-up; three.js is Y-up.
     current.rotation.x = -Math.PI / 2;
@@ -107,8 +118,11 @@ export function mountPreview(canvas, { reducedMotion }) {
     current.position.sub(centre);
     radius = box.getBoundingSphere(new Sphere()).radius || 50;
     pivot.add(current);
-    pivot.rotation.set(TILT, -0.6, 0);
-    spinBoost = 3;
+    // A new colour keeps the view; a new model gets a flourish.
+    if (!sameModel) {
+      pivot.rotation.set(TILT, -0.6, 0);
+      spinBoost = 3;
+    }
     frameModel();
     renderer.render(scene, camera);
   }

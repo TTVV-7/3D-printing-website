@@ -1,0 +1,130 @@
+import { useState } from "react";
+import { clsx } from "clsx";
+import { Paintbrush, Palette, Sparkles, Loader2, Undo2 } from "lucide-react";
+import { Swatches } from "./Swatches.jsx";
+import { EMPTY_COLOUR, coloursOf, hexOf, nameOf, MAX_COLOURS } from "./palette.js";
+import { askClaude } from "./ask.js";
+
+const MODES = [
+  { key: "one", icon: Palette, name: "One colour" },
+  { key: "parts", icon: Paintbrush, name: "Colour it myself" },
+  { key: "claude", icon: Sparkles, name: "Let Claude colour it" },
+];
+
+export function ColoursUsed({ value, count }) {
+  return (
+    <ul className="flex flex-wrap gap-1.5">
+      {coloursOf(value, count).map(({ key }) => (
+        <li key={key} className="flex items-center gap-1.5 rounded-full bg-white py-1 pl-1.5 pr-2.5 text-xs font-medium ring-1 ring-ink/10">
+          <span className="h-4 w-4 rounded-full ring-1 ring-inset ring-ink/15" style={{ background: hexOf(key) }} />
+          {nameOf(key)}
+          {value.names?.[key] && <span className="font-normal text-ink/50">{value.names[key]}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// "Ask Claude" box: a sentence in, colours for every area out.
+export function ClaudeBox({ part, areas, value, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  async function go() {
+    setBusy(true);
+    setError(null);
+    try {
+      const { areas: painted, base, names, note } = await askClaude({ part, areas, ask: value.ask, now: value.areas });
+      onChange({ ...value, mode: "claude", before: { base: value.base, areas: value.areas, names: value.names }, base, areas: painted, names, note });
+    } catch {
+      setError("Claude couldn't colour this one just now. You can colour it yourself, or describe the colours above.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="space-y-2.5">
+      <label className="block">
+        <span className="text-xs font-medium text-ink/60">{value.note ? "Want something different?" : "How should it look?"}</span>
+        <textarea
+          rows={2}
+          className="field mt-1 resize-none"
+          value={value.ask}
+          maxLength={300}
+          onChange={(e) => onChange({ ...value, ask: e.target.value })}
+          placeholder="e.g. Like a real one: yellow body, black tires, grey bucket."
+        />
+      </label>
+      {value.note && (
+        <p className="flex items-start gap-2 rounded-xl bg-white px-3 py-2 text-xs leading-relaxed text-ink/75 ring-1 ring-ink/10">
+          <Sparkles size={14} className="mt-0.5 flex-none text-flame" /> {value.note}
+        </p>
+      )}
+      {error && <p className="text-xs text-amber-700">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={go} disabled={busy} className="btn h-10 bg-ink px-4 text-sm text-white hover:bg-ink-800 disabled:opacity-60">
+          {busy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
+          {busy ? "Colouring…" : value.note ? "Try again" : "Colour it"}
+        </button>
+        {value.before && !busy && (
+          <button type="button" onClick={() => onChange({ ...value, ...value.before, before: null, note: null })} className="btn-outline-dark h-10 px-4 text-sm">
+            <Undo2 size={15} /> Undo
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// The colour question under the model preview.
+export function ColourPanel({ part, areas, value = EMPTY_COLOUR, onChange, onOpenStudio }) {
+  const pick = (mode) => {
+    onChange({ ...value, mode });
+    if (mode === "parts") onOpenStudio();
+  };
+  const painted = Object.keys(value.areas).length > 0;
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="font-medium text-ink/80">What colour should it be?</p>
+        <p className="text-xs text-ink/50">Up to {MAX_COLOURS} colours</p>
+      </div>
+      <div className="mt-2.5 grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="How to colour it">
+        {MODES.map(({ key, icon: Icon, name }) => (
+          <button
+            key={key}
+            type="button"
+            role="radio"
+            aria-checked={value.mode === key}
+            onClick={() => pick(key)}
+            className={clsx(
+              "flex flex-col items-center justify-start gap-1 rounded-xl px-1.5 py-2.5 text-center text-xs font-medium leading-tight ring-1 transition sm:flex-row sm:justify-center sm:gap-2 sm:text-sm",
+              value.mode === key ? "bg-ink text-white ring-ink" : "bg-white text-ink/75 ring-ink/10 hover:ring-ink/30",
+            )}
+          >
+            <Icon size={16} className={clsx("flex-none", value.mode !== key && "text-flame")} /> {name}
+          </button>
+        ))}
+      </div>
+      <div className="mt-3.5 space-y-3">
+        {value.mode === "one" && <Swatches label="Colour" value={value.base} onPick={(base) => onChange({ ...value, base })} />}
+        {value.mode === "parts" && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {painted ? <ColoursUsed value={value} count={areas?.count ?? 0} /> : <p className="text-xs text-ink/60">Tap each part and give it a colour.</p>}
+            <button type="button" onClick={onOpenStudio} className="btn-outline-dark h-10 px-4 text-sm">
+              <Paintbrush size={15} /> {painted ? "Change colours" : "Start colouring"}
+            </button>
+          </div>
+        )}
+        {value.mode === "claude" && (
+          <>
+            {painted && <ColoursUsed value={value} count={areas?.count ?? 0} />}
+            <ClaudeBox part={part} areas={areas} value={value} onChange={onChange} />
+          </>
+        )}
+        {value.mode !== "one" && painted && (
+          <p className="text-xs leading-relaxed text-ink/50">Extra colours cost a little more, because the printer swaps filament. Your firm price includes it.</p>
+        )}
+      </div>
+    </div>
+  );
+}

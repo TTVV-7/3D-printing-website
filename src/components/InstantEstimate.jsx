@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, AlertCircle, BadgeCheck, Calculator, Copy, Type } from "lucide-react";
 import { clsx } from "clsx";
 import { estimate as cfg, personalise as personaliseCfg } from "../../site.config.js";
+import { ColourPanel } from "../colours/ColourPanel.jsx";
+import { Swatches } from "../colours/Swatches.jsx";
+import { findAreas } from "../colours/regions.js";
+import { EMPTY_COLOUR, areaColour, coloursOf, hexOf as colourHex } from "../colours/palette.js";
 
 const MESH_EXTENSIONS = [".stl", ".3mf"];
 const INCH = 25.4;
@@ -78,7 +82,7 @@ function decorationOf(part, value) {
   };
 }
 
-function Preview({ part, personalised, children }) {
+function Preview({ part, personalised, areas, colour, children }) {
   // Rebuilt only when the model or its text and images change, not on every
   // keystroke in the form.
   const decoration = useMemo(
@@ -115,8 +119,9 @@ function Preview({ part, personalised, children }) {
   }, []);
 
   useEffect(() => {
-    if (ready && part) stage.current.show(part.geometries, decoration);
-  }, [ready, part?.key, part?.geometries, decoration]);
+    const paint = areas && colour && (colour.base || Object.keys(colour.areas).length) ? { ids: areas.ids, hexFor: (id) => colourHex(areaColour(colour, id)) } : null;
+    if (ready && part) stage.current.show(part.geometries, decoration, paint);
+  }, [ready, part?.key, part?.geometries, decoration, areas, colour]);
 
   if (failed) return null;
   return (
@@ -174,7 +179,7 @@ function PersonaliseButton({ part, value, onChange }) {
   );
 }
 
-function PartRow({ part, onToggleInches, selected, onSelect }) {
+function PartRow({ part, onToggleInches, selected, onSelect, colour, onColour }) {
   if (part.status === "loading") {
     return (
       <li className="flex items-center gap-2 text-ink/55">
@@ -212,6 +217,7 @@ function PartRow({ part, onToggleInches, selected, onSelect }) {
         )}
         <span className="text-xs text-ink/50">{fmtSize(measure.size)}</span>
       </div>
+      {onColour && <div className="pb-1 pt-0.5"><Swatches size="sm" label={`Colour of ${part.file.name}`} value={colour?.base ?? ""} onPick={onColour} /></div>}
       {(checks.tiny || part.inches) && (
         <label className="flex items-center gap-2 text-xs text-ink/60">
           <input type="checkbox" checked={part.inches} onChange={() => onToggleInches(part.key)} className="accent-flame" />
@@ -240,17 +246,36 @@ function PartRow({ part, onToggleInches, selected, onSelect }) {
 // gets a firm quote by email.
 // `children` are the material / quality / quantity fields, shown inside the box
 // so changing them visibly moves the price. `onQuantity` sets the quantity.
-export function InstantEstimate({ estimate, firm, material, quality, onQuantity, personalise, onPersonalise, children }) {
+export function InstantEstimate({ estimate, firm, material, quality, onQuantity, personalise, onPersonalise, colours = {}, onColour, children }) {
   const { parts, toggleInches } = estimate;
   const isFirm = firm?.state === "firm";
   const working = firm?.state === "working";
   const order = isFirm ? firm.order : estimate.order;
   const [selectedKey, setSelectedKey] = useState(null);
+  const [Studio, setStudio] = useState(null);
+  const [studioOpen, setStudioOpen] = useState(false);
+  const areasOf = useRef(new WeakMap());
   if (!parts.length) return null;
 
   // Preview the chosen part, or the first one that's been read.
   const viewable = parts.filter((p) => p.status === "ok");
   const shown = viewable.find((p) => p.key === selectedKey) || viewable[0];
+
+  // The areas of the model on show that can take a colour, found once per file.
+  const seen = areasOf.current;
+  if (shown && !seen.has(shown.geometries)) seen.set(shown.geometries, findAreas(shown.geometries));
+  const areas = shown ? seen.get(shown.geometries) : null;
+  const colour = (shown && colours[shown.key]) || EMPTY_COLOUR;
+  const setColour = (v) => onColour(shown.key, v);
+  const several = viewable.length > 1;
+  const nColours = shown && colour.mode !== "one" ? coloursOf(colour, areas.count).length : 1;
+  async function openStudio() {
+    if (!Studio) {
+      const mod = await import("../colours/Studio.jsx");
+      setStudio(() => mod.default);
+    }
+    setStudioOpen(true);
+  }
 
   const materialName = cfg.materials[material] ? material : cfg.defaultMaterial;
   // "Extra fine 0.08mm" -> "extra fine", "Adaptive" -> "adaptive".
@@ -265,7 +290,7 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
 
       <div className="mt-3">
         {viewable.length > 0 && (
-          <Preview part={shown} personalised={personalise?.[shown.key]}>
+          <Preview part={shown} personalised={personalise?.[shown.key]} areas={areas} colour={colour}>
             {onPersonalise && (
               <PersonaliseButton key={shown.key} part={shown} value={personalise?.[shown.key]} onChange={(v) => onPersonalise(shown.key, v)} />
             )}
@@ -279,11 +304,20 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
               onToggleInches={toggleInches}
               selected={p === shown}
               // Only worth a button when there's more than one to pick from.
-              onSelect={viewable.length > 1 && p.status === "ok" ? () => setSelectedKey(p.key) : null}
+              onSelect={several && p.status === "ok" ? () => setSelectedKey(p.key) : null}
+              colour={colours[p.key]}
+              onColour={several && onColour && p.status === "ok" ? (base) => { onColour(p.key, { ...EMPTY_COLOUR, base }); setSelectedKey(p.key); } : null}
             />
           ))}
         </ul>
       </div>
+
+      {onColour && shown && !several && (
+        <div className="mt-4 border-t border-ink/10 pt-4">
+          <ColourPanel part={shown} areas={areas} value={colour} onChange={setColour} onOpenStudio={openStudio} />
+        </div>
+      )}
+      {studioOpen && Studio && <Studio part={shown} areas={areas} value={colour} onChange={setColour} onClose={() => setStudioOpen(false)} />}
 
       {children && <div className="mt-4 border-t border-ink/10 pt-4">{children}</div>}
 
@@ -303,7 +337,7 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
             </span>
           </p>
           <p className="mt-1 text-xs leading-relaxed text-ink/55">
-            {materialName}{isFirm && order.colours > 1 && ` in ${order.colours} colours`}, {qualityName === "adaptive" ? "adaptive layer height" : `${qualityName} quality`}, {order.quantity} {order.quantity === 1 ? "copy" : "copies"}
+            {materialName}{isFirm && order.colours > 1 ? ` in ${order.colours} colours` : nColours > 1 ? ` in ${nColours} colours` : ""}, {qualityName === "adaptive" ? "adaptive layer height" : `${qualityName} quality`}, {order.quantity} {order.quantity === 1 ? "copy" : "copies"}
             {order.discount > 0 && ` (${Math.round(order.discount * 100)}% bulk discount)`}. CAD before tax and shipping.
           </p>
           {order.belowMinimum && (
