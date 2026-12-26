@@ -82,7 +82,7 @@ export function StartCard() {
             <FolderOpen size={15} /> Open a design file
           </button>
         </div>
-        <p className="mt-3 text-center text-[11px] text-ink/45">Your design stays in this browser as you work. Up to four colours print for the same price.</p>
+        <p className="mt-3 text-center text-[11px] text-ink/45">Your design stays in this browser as you work. It can print in up to four colours.</p>
       </div>
     </div>
   );

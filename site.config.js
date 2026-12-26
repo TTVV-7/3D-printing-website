@@ -106,7 +106,7 @@ export const pricing = {
       price: "from $10",
       unit: "per order",
       body: "You have an STL, 3MF or a MakerWorld / Printables link. I check it, pick settings and print it, in one colour or up to four.",
-      includes: ["Most small parts land between $10 and $40", "Multi-colour at no extra cost", "Free reprint if it's not right"],
+      includes: ["Most small parts land between $10 and $40", "Up to four colours in one print", "Free reprint if it's not right"],
     },
     {
       key: "design",
