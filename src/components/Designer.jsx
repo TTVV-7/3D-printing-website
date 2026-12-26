@@ -12,7 +12,7 @@ const FEATURES = [
   { icon: PenLine, title: "Parametric, step by step", body: "Sketch on the bed or any face and extrude. Every step stays in the history: change one size and the part rebuilds." },
   { icon: Type, title: "Names in 48 typefaces", body: "Raised, engraved, or inlaid flush in a second colour, on any flat face." },
   { icon: Library, title: "Presets sized to print", body: "Dowels, bolts and nuts, threaded holes, inserts, magnet pockets and screw-top jars." },
-  { icon: Layers, title: "Up to four colours", body: "By part or by layer height, for the same price as one colour." },
+  { icon: Layers, title: "Up to four colours", body: "By part or by layer height, printed together in one go." },
 ];
 
 // Photos of the real prints; each opens the editor on its template.

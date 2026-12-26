@@ -23,7 +23,7 @@ export function sliceQuery({ type, quality, material, scale }) {
 }
 
 // Until COLOUR_PRICES is "on" (wrangler.jsonc), a file sliced in several colours
-// gets no firm price: whether colour costs extra is the shop's decision.
+// gets no firm price and stays an estimate.
 const priced = (env, answer) => (answer.ok && answer.colours > 1 && env.COLOUR_PRICES !== "on" ? { ok: false, reason: "colours" } : answer);
 
 // An earlier answer for a file with this hash, or null.
