@@ -106,7 +106,7 @@ export const pricing = {
       price: "from $10",
       unit: "per order",
       body: "You have an STL, 3MF or a MakerWorld / Printables link. I check it, pick settings and print it, in one colour or up to four.",
-      includes: ["Most small parts land between $10 and $40", "Up to four colours in one print: black and white free, +$1 for each other", "Free reprint if it's not right"],
+      includes: ["Most small parts land between $10 and $40", "Up to four colours in one print: black and white free, +$1 for each other in PLA", "Free reprint if it's not right"],
     },
     {
       key: "design",
@@ -219,11 +219,14 @@ export const filamentTypes = [
 // It's a ballpark only: every request still lands in the admin panel for you
 // to review and price. DRAFT numbers -- tune them against a few real slices.
 export const estimate = {
-  // Per material: density (g/cm³) and what you charge per gram of filament.
+  // Per material: density (g/cm³), what you charge per gram of filament, and
+  // perColour: $ per order for each colour that isn't black or white, however
+  // many copies or files (src/lib/colourPrice.js). That's added on top of
+  // everything, the minimum included, and never discounted.
   materials: {
-    PLA: { density: 1.24, perGram: 0.08 },
-    PETG: { density: 1.27, perGram: 0.09 },
-    TPU: { density: 1.21, perGram: 0.15 },
+    PLA: { density: 1.24, perGram: 0.08, perColour: 1 },
+    PETG: { density: 1.27, perGram: 0.09, perColour: 2 },
+    TPU: { density: 1.21, perGram: 0.15, perColour: 5 },
   },
   defaultMaterial: "PLA",
   // Roughly how many grams per hour the printer lays down at each quality.
@@ -240,10 +243,6 @@ export const estimate = {
   machinePerHour: 3, // $ per hour of print time
   setupPerPart: 5, // $ per distinct file: checking, slicing, plate removal
   orderMinimum: 10, // $ -- matches "from $10" in Services
-  // $ per order for each colour that isn't black or white, however many copies
-  // or files (src/lib/colourPrice.js).
-  // Added on top of everything, the minimum included, and never discounted.
-  perColour: 1,
   // Slicer assumptions: solid skin this thick (mm) plus this infill inside,
   // plus a bit extra for supports and purge.
   wallMm: 0.9,

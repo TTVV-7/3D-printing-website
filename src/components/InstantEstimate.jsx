@@ -60,7 +60,7 @@ export function useInstantEstimate(files, options, colours = {}) {
       };
     });
     const priced = parts.filter((p) => p.status === "ok" && !p.checks.unreliable);
-    const order = lib && priced.length ? lib.estimateOrder(priced, { ...options, colourFee: colourFee(priced.flatMap((p) => coloursPicked(p, colours[p.key]) ?? [])) }, cfg) : null;
+    const order = lib && priced.length ? lib.estimateOrder(priced, { ...options, colourFee: colourFee(priced.flatMap((p) => coloursPicked(p, colours[p.key]) ?? []), options.material) }, cfg) : null;
     const toggleInches = (key) => setInches((s) => ({ ...s, [key]: !s[key] }));
     return { parts, order, toggleInches };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -340,10 +340,10 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
 
       {onColour && shown && !several && (
         <div className="mt-3">
-          <ColourPanel key={shown.key} part={shown} areas={areas} value={colour} claude={claude} onChange={setColour} onOpenStudio={openStudio} />
+          <ColourPanel key={shown.key} part={shown} areas={areas} value={colour} material={material} claude={claude} onChange={setColour} onOpenStudio={openStudio} />
         </div>
       )}
-      {studioOpen && Studio && <Studio part={shown} areas={areas} value={colour} claude={claude} onDone={(v) => { setColour(v); setStudioOpen(false); }} />}
+      {studioOpen && Studio && <Studio part={shown} areas={areas} value={colour} material={material} claude={claude} onDone={(v) => { setColour(v); setStudioOpen(false); }} />}
 
       {children && <div className="mt-4 border-t border-ink/10 pt-4">{children}</div>}
 

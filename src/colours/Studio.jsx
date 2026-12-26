@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { X, Undo2, RotateCcw, Check, PaintBucket } from "lucide-react";
-import { colourFee } from "../lib/colourPrice.js";
+import { perColour } from "../lib/colourPrice.js";
 import { Swatches } from "./Swatches.jsx";
 import { ColoursUsed, ClaudeBox } from "./ColourPanel.jsx";
 import { MAX_COLOURS, areaColour, coloursOf, hexOf, isFree, nameOf, settle } from "./palette.js";
@@ -11,7 +11,7 @@ import { freePaint } from "./free.js";
 // Full-screen colouring: pick a colour, tap the parts that should have it.
 // Works on a copy; `onDone` gets it when they close (any way they close), so
 // the price is only worked out once, not at every tap.
-export default function Studio({ part, areas, value, claude, onDone }) {
+export default function Studio({ part, areas, value, material, claude, onDone }) {
   const canvas = useRef(null);
   const stage = useRef(null);
   const tap = useRef(null);
@@ -99,7 +99,7 @@ export default function Studio({ part, areas, value, claude, onDone }) {
             <div>
               <p className="mb-2 text-xs font-medium text-ink/60">Pick a colour, then tap the model</p>
               <Swatches label="Colour to paint with" value={brush} onPick={setBrush} any={false} also={used} />
-              <p className="mt-2 text-xs text-ink/50">Black and white are free. Any other colour is +${colourFee(["red"])} each, once per order.</p>
+              <p className="mt-2 text-xs text-ink/50">Black and white are free. Any other colour is +${perColour(material)} each, once per order.</p>
             </div>
             {areas.count === 1 ? (
               <p className="rounded-xl bg-paper/70 p-3.5 text-xs leading-relaxed text-ink/70">

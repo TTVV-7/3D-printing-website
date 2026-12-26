@@ -188,3 +188,10 @@ test("the Worker charges for the colours picked, and doubts too few", async () =
     assert.equal((await withFirmPrice(await fakeEnv(), withColours(bad))).estimate.firm, false);
   }
 });
+
+test("a colour costs more in PETG and TPU; black and white stay free", () => {
+  const add = (material, picked) => firmPrice([answer], { quantity: 1, material, picked: [picked] }, cfg).colourFee;
+  assert.deepEqual(["PLA", "PETG", "TPU", "", null].map((m) => add(m, ["red"])), [1, 2, 5, 1, 1]);
+  assert.deepEqual(["PLA", "PETG", "TPU"].map((m) => add(m, ["black", "white"])), [0, 0, 0]);
+  assert.equal(add("TPU", ["red", "blue"]), 10);
+});
