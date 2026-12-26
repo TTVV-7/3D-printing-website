@@ -107,7 +107,7 @@ test("only the shop's colours come back from Claude", () => {
   assert.deepEqual(readAnswer('Sure: {"areas":{"1":"Yellow","2":"black","9":"red"},"names":{"black":"tires","pink":"x"},"note":"Done."}', 2), {
     areas: { 1: "yellow", 2: "black" }, names: { black: "tires" }, note: "Done.",
   });
-  assert.equal(readAnswer('{"areas":{"1":"pink"}}', 1), null);
+  assert.equal(readAnswer('{"areas":{"1":"plaid"}}', 1), null);
   assert.equal(readAnswer('{"areas":{"1":"red","2":"blue","3":"black","4":"white","5":"grey"}}', 5), null);
   assert.equal(readAnswer("I can't", 2), null);
 });
@@ -146,4 +146,9 @@ test("Claude's colouring stays off without the switch and the key, and keeps to 
   assert.equal((await post({ ...on, COLOUR_DAY_USD: "0.1" })).status, 429);
   assert.equal((await post({ ...on, COLOUR_PER_VISITOR: "1" })).status, 429);
   assert.equal(calls, 1);
+});
+
+test("a colour from the picker is named by its code", () => {
+  assert.equal(colourNote("a.stl", { mode: "one", base: "#ff88aa", areas: {} }), "Colour for a.stl: Custom #FF88AA.");
+  assert.equal(colourNote("a.stl", { mode: "one", base: "teal", areas: {} }), "Colour for a.stl: Teal.");
 });

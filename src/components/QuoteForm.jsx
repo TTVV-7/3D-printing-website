@@ -12,7 +12,7 @@ import { site, estimate as estimateConfig, personalise as personaliseConfig } fr
 import { personaliseForFiles, summaryLines, isEmpty, needsHandPricing } from "../personalise/model.js";
 import { modelScale } from "../personalise/units.js";
 import { Swatches } from "../colours/Swatches.jsx";
-import { EMPTY_COLOUR, FILAMENTS, colourNote, nameOf } from "../colours/palette.js";
+import { EMPTY_COLOUR, colourNote, nameOf, hexOf as paletteHex } from "../colours/palette.js";
 import { coloursPicked, areasOf, useColouredFiles } from "../colours/useColouredFiles.js";
 import { pickupBanner, pickupTitle } from "../lib/pickup.js";
 
@@ -158,7 +158,7 @@ export function QuoteForm({
   function onPersonalise(key, v) {
     setPersonalise((p) => ({ ...p, [key]: v }));
     const now = colours[key] ?? EMPTY_COLOUR;
-    if (v.items.length && now.mode === "one" && FILAMENTS.some((f) => f.key === v.partColour)) {
+    if (v.items.length && now.mode === "one" && v.partColour !== personaliseConfig.other.key) {
       setColours((c) => ({ ...c, [key]: { ...now, base: v.partColour } }));
     }
   }
@@ -296,7 +296,7 @@ export function QuoteForm({
     if (toPersonalise.length) {
       const { renderSnapshots } = await import("../personalise/EditorScene.js").catch(() => ({ renderSnapshots: null }));
       const { uploadPresigned } = await import("@vercel/blob/client");
-      const hexOf = (key) => [...personaliseConfig.filaments, personaliseConfig.other].find((f) => f.key === key)?.hex ?? "#9ca3af";
+      const hexOf = (key) => (key === personaliseConfig.other.key ? personaliseConfig.other.hex : paletteHex(key));
       const put = async (name, blob) => {
         const res = await uploadPresigned(`requests/${id}/${name}`, blob, { access: "private", handleUploadUrl: "/api/quote-upload" });
         const url = `${location.origin}/api/sticker-file?p=${encodeURIComponent(res.pathname)}`;
@@ -444,11 +444,13 @@ export function QuoteForm({
       </Field>
 
       {!estimate.parts.length && (
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-ink/75">
-            What colour? <span className="font-normal text-ink/40">(pick up to four)</span>
+        <div className="rounded-2xl bg-white p-4 ring-1 ring-ink/10">
+          <p className="mb-3 flex items-baseline justify-between gap-3">
+            <span className="font-display text-lg font-semibold">What colour?</span>
+            <span className="text-xs text-ink/50">Pick up to 4</span>
           </p>
           <Swatches
+            size="named"
             label="Colours"
             value={wish}
             onPick={(k) => setWish((w) => (!k ? [] : w.includes(k) ? w.filter((x) => x !== k) : [...w, k]))}

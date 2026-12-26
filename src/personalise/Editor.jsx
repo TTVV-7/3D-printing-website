@@ -3,6 +3,7 @@ import { X, Type, ImagePlus, Trash2, AlertTriangle, Loader2, Check } from "lucid
 import { clsx } from "clsx";
 import { personalise as cfg } from "../../site.config.js";
 import { FONTS } from "../stickers/fonts.js";
+import { hexOf as paletteHex } from "../colours/palette.js";
 import { newTextItem, newImageItem, isEmpty, canUseColour, sizeWarning, colourName, coloursUsed } from "./model.js";
 import { modelScale } from "./units.js";
 import { ensureFonts, textArt, imageArt } from "./art.js";
@@ -12,7 +13,7 @@ import { ensureFonts, textArt, imageArt } from "./art.js";
 // `value` is {partColour, items, art: {[id]: {canvas, aspect, thinnest, empty, file?, note?}}}.
 
 const swatches = [...cfg.filaments, cfg.other];
-const hexOf = (key) => swatches.find((s) => s.key === key)?.hex ?? "#9ca3af";
+const hexOf = (key) => (key === cfg.other.key ? cfg.other.hex : paletteHex(key));
 let nextId = 1;
 const newId = () => `p${Date.now().toString(36)}${nextId++}`;
 

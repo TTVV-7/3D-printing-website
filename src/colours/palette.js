@@ -1,9 +1,16 @@
 import { personalise as cfg } from "../../site.config.js";
 
-export const FILAMENTS = cfg.filaments;
+export const FILAMENTS = [...cfg.filaments, ...cfg.moreFilaments];
 export const MAX_COLOURS = cfg.maxColours;
-export const hexOf = (key) => cfg.filaments.find((f) => f.key === key)?.hex ?? "#b9bec6";
-export const nameOf = (key) => cfg.filaments.find((f) => f.key === key)?.name ?? "Any colour";
+// A colour that isn't in the list is its own hex code, e.g. "#ff88aa".
+export const isCustom = (key) => /^#[0-9a-f]{6}$/i.test(key ?? "");
+export const hexOf = (key) => (isCustom(key) ? key : FILAMENTS.find((f) => f.key === key)?.hex ?? "#b9bec6");
+export const nameOf = (key) => (isCustom(key) ? `Custom ${key.toUpperCase()}` : FILAMENTS.find((f) => f.key === key)?.name ?? "Any colour");
+// Whether dark marks show up better on it than white ones.
+export const isLight = (key) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hexOf(key).slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b > 165;
+};
 
 // `value` is one model's choice: { mode, base, areas: {[id]: colour key}, ask }.
 // mode is "one", "parts" (coloured by hand) or "claude". An empty colour key
