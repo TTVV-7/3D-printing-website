@@ -31,7 +31,7 @@ export const typeOf = (name) => String(name).toLowerCase().match(/\.(stl|3mf)$/)
 export function firmPrice(slices, options, cfg) {
   const quantity = Math.floor(Number(options.quantity) || 1);
   if (!slices.length || quantity < 1 || quantity > 10_000) return null;
-  const fees = feePerFile(slices.map((s, i) => fileColours(options.picked?.[i], s)), cfg);
+  const fees = feePerFile(slices.map((s, i) => fileColours(options.picked?.[i], s)), options.material, cfg);
   const colourFee = fees.reduce((a, b) => a + b, 0);
   const colours = Math.max(...slices.map((s) => s.colours || 1));
   const order = estimateOrder(slices.map((sliced) => ({ sliced })), { ...options, quantity, colourFee }, cfg);

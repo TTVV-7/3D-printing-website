@@ -1,5 +1,5 @@
 // What colours add to an order: black and white are free, and every other colour
-// is a flat `perColour` (site.config.js `estimate`), once per order, however many
+// is the material's flat `perColour` (site.config.js `estimate`), once per order, however many
 // copies or files. A colour is a key from `personalise.filaments` or a hex code
 // ("#ff88aa"); "" means any colour will do, which is free too.
 import { estimate, personalise } from "../../site.config.js";
@@ -18,7 +18,10 @@ export function isFree(key) {
 
 const paid = (keys) => [...new Set(keys.filter((k) => !isFree(k)).map(plain))];
 
-export const colourFee = (keys, cfg = estimate) => paid(keys).length * cfg.perColour;
+// No material picked yet means the default one, as in the rest of the price.
+export const perColour = (material, cfg = estimate) => (Object.hasOwn(cfg.materials, material || "") ? cfg.materials[material] : cfg.materials[cfg.defaultMaterial]).perColour;
+
+export const colourFee = (keys, material, cfg = estimate) => paid(keys).length * perColour(material, cfg);
 
 // The colours one file prints in: what was picked in the form, or, when nothing
 // was (null), what the slicer found in the file. A file that uses several
@@ -28,11 +31,11 @@ export const fileColours = (picked, sliced) =>
 
 // The fee split over files ([[keys], ...]): a colour is paid for by the first
 // file that uses it.
-export function feePerFile(files, cfg = estimate) {
+export function feePerFile(files, material, cfg = estimate) {
   const seen = new Set();
   return files.map((keys) => {
     const fresh = paid(keys).filter((k) => !seen.has(k));
     fresh.forEach((k) => seen.add(k));
-    return fresh.length * cfg.perColour;
+    return fresh.length * perColour(material, cfg);
   });
 }

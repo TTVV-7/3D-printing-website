@@ -452,6 +452,7 @@ export function QuoteForm({
           <Swatches
             size="named"
             label="Colours"
+            material={form.material}
             value={wish}
             onPick={(k) => setWish((w) => (!k ? [] : w.includes(k) ? w.filter((x) => x !== k) : [...w, k]))}
             isAllowed={() => wish.length < 4}

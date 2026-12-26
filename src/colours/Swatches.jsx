@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
 import { Check } from "lucide-react";
 import { personalise as cfg } from "../../site.config.js";
-import { colourFee } from "../lib/colourPrice.js";
+import { perColour } from "../lib/colourPrice.js";
 import { FILAMENTS, hexOf, isCustom, isLight, nameOf } from "./palette.js";
 
 // The easiest colours for the shop, and so the first ones offered.
@@ -33,7 +33,7 @@ function CustomColour({ named, box, disabled, onPick }) {
 // `size` is "named" (tiles with the colour's name), "md" (circles) or "sm"
 // (small circles, the longer list behind a button). `also` keeps colours from
 // the picker in the list when they're not the one selected.
-export function Swatches({ value, onPick, label, size = "md", any = true, anyLabel = "Any colour", isAllowed = () => true, also = [] }) {
+export function Swatches({ value, onPick, label, size = "md", any = true, anyLabel = "Any colour", isAllowed = () => true, also = [], material }) {
   const [all, setAll] = useState(size !== "sm");
   const named = size === "named";
   const box = size === "sm" ? "h-7 w-7" : "h-9 w-9";
@@ -77,7 +77,7 @@ export function Swatches({ value, onPick, label, size = "md", any = true, anyLab
           })}
         </div>
       )}
-      {named && <p className="mb-1 mt-3 text-xs font-medium text-ink/60">Any other colour: +${colourFee(["red"])} each, once per order</p>}
+      {named && <p className="mb-1 mt-3 text-xs font-medium text-ink/60">Any other colour: +${perColour(material)} each, once per order</p>}
       <div className={named ? "grid grid-cols-[repeat(auto-fill,minmax(3rem,1fr))] gap-x-1 gap-y-0.5" : "flex flex-wrap items-center gap-2"}>
         {keys.filter((k) => !named || !BASICS.includes(k)).map((key) => {
           const on = values.includes(key);

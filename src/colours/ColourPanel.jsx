@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { clsx } from "clsx";
 import { Paintbrush, Palette, Sparkles, Loader2, Undo2 } from "lucide-react";
+import { perColour } from "../lib/colourPrice.js";
 import { Swatches } from "./Swatches.jsx";
 import { EMPTY_COLOUR, coloursOf, hexOf, isFree, nameOf, MAX_COLOURS } from "./palette.js";
 import { askClaude } from "./ask.js";
@@ -78,7 +79,7 @@ export function ClaudeBox({ part, areas, value, onChange }) {
 // The colour question under the model preview. `claude` is whether Claude's
 // colouring is switched on (cloudflare/colour.js). `areas` is null until the
 // customer goes to colour parts.
-export function ColourPanel({ part, areas, value = EMPTY_COLOUR, claude, onChange, onOpenStudio }) {
+export function ColourPanel({ part, areas, value = EMPTY_COLOUR, material, claude, onChange, onOpenStudio }) {
   const modes = MODES.filter((m) => claude || m.key !== "claude");
   const pick = (mode) => {
     onChange({ ...value, mode });
@@ -110,7 +111,7 @@ export function ColourPanel({ part, areas, value = EMPTY_COLOUR, claude, onChang
         ))}
       </div>
       <div className="mt-3.5 space-y-3">
-        {value.mode === "one" && <Swatches size="named" label="Colour" anyLabel={part.coloured ? "As in my file" : undefined} value={value.base} onPick={(base) => onChange({ ...value, base })} />}
+        {value.mode === "one" && <Swatches size="named" label="Colour" material={material} anyLabel={part.coloured ? "As in my file" : undefined} value={value.base} onPick={(base) => onChange({ ...value, base })} />}
         {value.mode === "parts" && (
           <div className="flex flex-wrap items-center justify-between gap-3">
             {painted ? <ColoursUsed value={value} count={areas?.count ?? 0} /> : <p className="text-xs text-ink/60">Tap each part and give it a colour.</p>}
@@ -127,7 +128,7 @@ export function ColourPanel({ part, areas, value = EMPTY_COLOUR, claude, onChang
         )}
         {value.mode !== "one" && painted && (
           <p className="text-xs leading-relaxed text-ink/50">
-            Black and white are free, and each other colour adds $1 to the order, however many copies you get. The price below includes it.
+            Black and white are free, and each other colour adds ${perColour(material)} to the order, however many copies you get. The price below includes it.
           </p>
         )}
       </div>

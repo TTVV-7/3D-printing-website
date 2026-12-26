@@ -23,7 +23,7 @@ browser. If it can't be confirmed, the request arrives starting with "CHECK
 THE PRICE".
 
 Every file is sliced in one colour. Black and white are free, and each other colour
-adds a flat `perColour` to the order, once (`src/lib/colourPrice.js`). The colours are
+adds its material's flat `perColour` to the order, once (`src/lib/colourPrice.js`). The colours are
 the ones picked in the quote form or, for a 3MF saved in colours, the ones the slicer
 reads from the file (`filaments`). That doesn't cover every slow swap: on six files in
 December 2026, two colours really took $1.07 to $3.71 more, and four $1.46 to $4.13.
