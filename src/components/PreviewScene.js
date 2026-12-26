@@ -103,7 +103,7 @@ export function mountPreview(canvas, { reducedMotion }) {
     disposeDecals(decals);
     current = new Group();
     painted.forEach((g) => g.dispose());
-    painted = paint ? geometries.map((g, i) => paintedGeometry(g, paint.ids[i], paint.hexFor)) : [];
+    painted = paint ? geometries.map((g, i) => paintedGeometry(g, paint.ids?.[i], paint.hexFor)) : [];
     for (const g of paint ? painted : geometries) current.add(new Mesh(g, material));
     material.vertexColors = Boolean(paint);
     material.needsUpdate = true;
@@ -219,7 +219,8 @@ export function mountPreview(canvas, { reducedMotion }) {
 // A still of the part for the confirmation email and the admin panel: the
 // same orange, lighting and three-quarter view as the live preview, on white.
 // Returns a PNG data URL, or null if WebGL isn't available.
-export function snapshot(geometries, { width = 640, height = 480 } = {}) {
+// `paint` colours it, as in show() above.
+export function snapshot(geometries, { width = 640, height = 480, paint = null } = {}) {
   let renderer;
   try {
     const canvas = document.createElement("canvas");
@@ -231,7 +232,7 @@ export function snapshot(geometries, { width = 640, height = 480 } = {}) {
   }
   renderer.setSize(width, height, false);
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMapping = paint ? NeutralToneMapping : ACESFilmicToneMapping;
   renderer.setClearColor(0xffffff, 1);
 
   const scene = new Scene();
@@ -241,10 +242,11 @@ export function snapshot(geometries, { width = 640, height = 480 } = {}) {
   const key = new DirectionalLight(0xffffff, 1.2);
   key.position.set(2, 4, 3);
   scene.add(key);
-  const material = new MeshStandardMaterial({ color: 0xff5b1f, roughness: 0.55, metalness: 0, flatShading: true });
+  const material = new MeshStandardMaterial({ color: paint ? 0xffffff : 0xff5b1f, vertexColors: Boolean(paint), roughness: 0.55, metalness: 0, flatShading: true });
 
   const part = new Group();
-  for (const g of geometries) part.add(new Mesh(g, material));
+  const shapes = paint ? geometries.map((g, i) => paintedGeometry(g, paint.ids?.[i], paint.hexFor)) : geometries;
+  for (const g of shapes) part.add(new Mesh(g, material));
   part.rotation.x = -Math.PI / 2;
   part.updateMatrixWorld(true);
   const box = new Box3().setFromObject(part);
@@ -265,6 +267,7 @@ export function snapshot(geometries, { width = 640, height = 480 } = {}) {
 
   renderer.render(scene, camera);
   const url = renderer.domElement.toDataURL("image/png");
+  if (paint) shapes.forEach((g) => g.dispose());
   material.dispose();
   envMap.dispose();
   pmrem.dispose();

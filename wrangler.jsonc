@@ -33,6 +33,11 @@
   "vars": {
     // "on": firm prices for multi-colour files too, colour changes and waste included.
     "COLOUR_PRICES": "on",
+    // "Let Claude colour it" in the quote form (cloudflare/colour.js): "off",
+    // "admins" (only when signed in as an admin) or "on". Needs the secret
+    // ANTHROPIC_API_KEY. COLOUR_DAY_USD is the most it may spend in a UTC day.
+    "CLAUDE_COLOURS": "off",
+    "COLOUR_DAY_USD": "2",
     "AI_PER_VISITOR": "5",
     "AI_PER_DAY": "60"
   },

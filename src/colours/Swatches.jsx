@@ -4,7 +4,7 @@ import { FILAMENTS } from "./palette.js";
 
 const LIGHT = new Set(["white", "yellow"]);
 
-export function Swatches({ value, onPick, label, size = "md", any = true, isAllowed = () => true }) {
+export function Swatches({ value, onPick, label, size = "md", any = true, anyLabel = "Any colour", isAllowed = () => true }) {
   const box = size === "sm" ? "h-7 w-7" : any ? "h-9 w-9" : "h-9 w-9 lg:h-8 lg:w-8";
   const values = Array.isArray(value) ? value : [value];
   return (
@@ -35,7 +35,7 @@ export function Swatches({ value, onPick, label, size = "md", any = true, isAllo
           onClick={() => onPick("")}
           className={clsx("rounded-full px-3 text-xs font-medium ring-1 ring-inset", size === "sm" ? "h-7" : "h-9", !values.some(Boolean) ? "bg-ink text-white ring-ink" : "bg-white text-ink/70 ring-ink/15 hover:ring-ink/40")}
         >
-          Any colour
+          {anyLabel}
         </button>
       )}
     </div>

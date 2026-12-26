@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, AlertCircle, BadgeCheck, Calculator, Copy, Type } from "lucide-react";
+import { Loader2, AlertCircle, BadgeCheck, Calculator, Copy, Paintbrush, Type } from "lucide-react";
 import { clsx } from "clsx";
 import { estimate as cfg, personalise as personaliseCfg } from "../../site.config.js";
-import { ColourPanel } from "../colours/ColourPanel.jsx";
+import { ColourPanel, ColoursUsed } from "../colours/ColourPanel.jsx";
 import { Swatches } from "../colours/Swatches.jsx";
-import { findAreas } from "../colours/regions.js";
-import { EMPTY_COLOUR, areaColour, coloursOf, hexOf as colourHex } from "../colours/palette.js";
+import { EMPTY_COLOUR } from "../colours/palette.js";
+import { areasOf, colourCount } from "../colours/useColouredFiles.js";
+import { useClaudeColours } from "../colours/ask.js";
 
 const MESH_EXTENSIONS = [".stl", ".3mf"];
 const INCH = 25.4;
@@ -53,7 +54,7 @@ export function useInstantEstimate(files, options) {
       if (entry.status !== "ok" || !lib) return { file: f, key, status: entry.status };
       const measure = lib.scaleMeasure(entry.measure, inches[key] ? INCH : 1);
       return {
-        file: f, key, status: "ok", measure, geometries: entry.geometries,
+        file: f, key, status: "ok", measure, geometries: entry.geometries, coloured: entry.coloured,
         checks: lib.checkMeasure(measure, cfg), inches: !!inches[key],
       };
     });
@@ -119,8 +120,12 @@ function Preview({ part, personalised, areas, colour, children }) {
   }, []);
 
   useEffect(() => {
-    const paint = areas && colour && (colour.base || Object.keys(colour.areas).length) ? { ids: areas.ids, hexFor: (id) => colourHex(areaColour(colour, id)) } : null;
-    if (ready && part) stage.current.show(part.geometries, decoration, paint);
+    if (!ready || !part) return;
+    let live = true;
+    import("../colours/paint.js").then(({ paintOf }) => live && stage.current?.show(part.geometries, decoration, paintOf(colour, areas)));
+    return () => {
+      live = false;
+    };
   }, [ready, part?.key, part?.geometries, decoration, areas, colour]);
 
   if (failed) return null;
@@ -179,7 +184,7 @@ function PersonaliseButton({ part, value, onChange }) {
   );
 }
 
-function PartRow({ part, onToggleInches, selected, onSelect, colour, onColour }) {
+function PartRow({ part, onToggleInches, selected, onSelect, colour, onColour, onPaint }) {
   if (part.status === "loading") {
     return (
       <li className="flex items-center gap-2 text-ink/55">
@@ -217,7 +222,23 @@ function PartRow({ part, onToggleInches, selected, onSelect, colour, onColour })
         )}
         <span className="text-xs text-ink/50">{fmtSize(measure.size)}</span>
       </div>
-      {onColour && <div className="pb-1 pt-0.5"><Swatches size="sm" label={`Colour of ${part.file.name}`} value={colour?.base ?? ""} onPick={onColour} /></div>}
+      {onColour && (
+        <div className="space-y-1.5 pb-1 pt-0.5">
+          {!colour || colour.mode === "one" ? (
+            <Swatches size="sm" label={`Colour of ${part.file.name}`} anyLabel={part.coloured ? "As in my file" : undefined} value={colour?.base ?? ""} onPick={onColour} />
+          ) : (
+            <ColoursUsed value={colour} count={areasOf(part).count} />
+          )}
+          <p className="flex gap-4 text-xs font-medium text-ink/60">
+            <button type="button" onClick={onPaint} className="flex items-center gap-1.5 underline-offset-4 hover:text-flame hover:underline">
+              <Paintbrush size={12} /> Colour its parts
+            </button>
+            {colour && colour.mode !== "one" && (
+              <button type="button" onClick={() => onColour("")} className="underline-offset-4 hover:text-flame hover:underline">Back to one colour</button>
+            )}
+          </p>
+        </div>
+      )}
       {(checks.tiny || part.inches) && (
         <label className="flex items-center gap-2 text-xs text-ink/60">
           <input type="checkbox" checked={part.inches} onChange={() => onToggleInches(part.key)} className="accent-flame" />
@@ -254,21 +275,19 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
   const [selectedKey, setSelectedKey] = useState(null);
   const [Studio, setStudio] = useState(null);
   const [studioOpen, setStudioOpen] = useState(false);
-  const areasOf = useRef(new WeakMap());
+  const claude = useClaudeColours(parts.length > 0);
   if (!parts.length) return null;
 
   // Preview the chosen part, or the first one that's been read.
   const viewable = parts.filter((p) => p.status === "ok");
   const shown = viewable.find((p) => p.key === selectedKey) || viewable[0];
 
-  // The areas of the model on show that can take a colour, found once per file.
-  const seen = areasOf.current;
-  if (shown && !seen.has(shown.geometries)) seen.set(shown.geometries, findAreas(shown.geometries));
-  const areas = shown ? seen.get(shown.geometries) : null;
   const colour = (shown && colours[shown.key]) || EMPTY_COLOUR;
   const setColour = (v) => onColour(shown.key, v);
+  // The areas that can take a colour, once they're needed.
+  const areas = shown && (studioOpen || colour.mode !== "one") ? areasOf(shown) : null;
   const several = viewable.length > 1;
-  const nColours = shown && colour.mode !== "one" ? coloursOf(colour, areas.count).length : 1;
+  const nColours = Math.max(1, ...viewable.map((p) => colourCount(p, colours[p.key])));
   async function openStudio() {
     if (!Studio) {
       const mod = await import("../colours/Studio.jsx");
@@ -307,6 +326,7 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
               onSelect={several && p.status === "ok" ? () => setSelectedKey(p.key) : null}
               colour={colours[p.key]}
               onColour={several && onColour && p.status === "ok" ? (base) => { onColour(p.key, { ...EMPTY_COLOUR, base }); setSelectedKey(p.key); } : null}
+              onPaint={() => { setSelectedKey(p.key); openStudio(); }}
             />
           ))}
         </ul>
@@ -314,10 +334,10 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
 
       {onColour && shown && !several && (
         <div className="mt-4 border-t border-ink/10 pt-4">
-          <ColourPanel part={shown} areas={areas} value={colour} onChange={setColour} onOpenStudio={openStudio} />
+          <ColourPanel key={shown.key} part={shown} areas={areas} value={colour} isFirm={isFirm} claude={claude} onChange={setColour} onOpenStudio={openStudio} />
         </div>
       )}
-      {studioOpen && Studio && <Studio part={shown} areas={areas} value={colour} onChange={setColour} onClose={() => setStudioOpen(false)} />}
+      {studioOpen && Studio && <Studio part={shown} areas={areas} value={colour} claude={claude} onDone={(v) => { setColour(v); setStudioOpen(false); }} />}
 
       {children && <div className="mt-4 border-t border-ink/10 pt-4">{children}</div>}
 

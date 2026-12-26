@@ -33,10 +33,10 @@ export function ClaudeBox({ part, areas, value, onChange }) {
     setBusy(true);
     setError(null);
     try {
-      const { areas: painted, base, names, note } = await askClaude({ part, areas, ask: value.ask, now: value.areas });
+      const { areas: painted, base, names, note } = await askClaude({ part, areas, ask: value.ask });
       onChange({ ...value, mode: "claude", before: { base: value.base, areas: value.areas, names: value.names }, base, areas: painted, names, note });
-    } catch {
-      setError("Claude couldn't colour this one just now. You can colour it yourself, or describe the colours above.");
+    } catch (err) {
+      setError(err.say || "Claude couldn't colour this one just now. You can colour it yourself, or send this as it is and I'll follow what you wrote.");
     } finally {
       setBusy(false);
     }
@@ -61,7 +61,7 @@ export function ClaudeBox({ part, areas, value, onChange }) {
       )}
       {error && <p className="text-xs text-amber-700">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={go} disabled={busy} className="btn h-10 bg-ink px-4 text-sm text-white hover:bg-ink-800 disabled:opacity-60">
+        <button type="button" onClick={go} disabled={busy || value.ask.trim().length < 3} className="btn h-10 bg-ink px-4 text-sm text-white hover:bg-ink-800 disabled:opacity-60">
           {busy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
           {busy ? "Colouring…" : value.note ? "Try again" : "Colour it"}
         </button>
@@ -75,8 +75,11 @@ export function ClaudeBox({ part, areas, value, onChange }) {
   );
 }
 
-// The colour question under the model preview.
-export function ColourPanel({ part, areas, value = EMPTY_COLOUR, onChange, onOpenStudio }) {
+// The colour question under the model preview. `claude` is whether Claude's
+// colouring is switched on (cloudflare/colour.js). `areas` is null until the
+// customer goes to colour parts.
+export function ColourPanel({ part, areas, value = EMPTY_COLOUR, isFirm, claude, onChange, onOpenStudio }) {
+  const modes = MODES.filter((m) => claude || m.key !== "claude");
   const pick = (mode) => {
     onChange({ ...value, mode });
     if (mode === "parts") onOpenStudio();
@@ -88,8 +91,8 @@ export function ColourPanel({ part, areas, value = EMPTY_COLOUR, onChange, onOpe
         <p className="font-medium text-ink/80">What colour should it be?</p>
         <p className="text-xs text-ink/50">Up to {MAX_COLOURS} colours</p>
       </div>
-      <div className="mt-2.5 grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="How to colour it">
-        {MODES.map(({ key, icon: Icon, name }) => (
+      <div className={clsx("mt-2.5 grid gap-1.5", modes.length === 3 ? "grid-cols-3" : "grid-cols-2")} role="radiogroup" aria-label="How to colour it">
+        {modes.map(({ key, icon: Icon, name }) => (
           <button
             key={key}
             type="button"
@@ -106,7 +109,7 @@ export function ColourPanel({ part, areas, value = EMPTY_COLOUR, onChange, onOpe
         ))}
       </div>
       <div className="mt-3.5 space-y-3">
-        {value.mode === "one" && <Swatches label="Colour" value={value.base} onPick={(base) => onChange({ ...value, base })} />}
+        {value.mode === "one" && <Swatches label="Colour" anyLabel={part.coloured ? "As in my file" : undefined} value={value.base} onPick={(base) => onChange({ ...value, base })} />}
         {value.mode === "parts" && (
           <div className="flex flex-wrap items-center justify-between gap-3">
             {painted ? <ColoursUsed value={value} count={areas?.count ?? 0} /> : <p className="text-xs text-ink/60">Tap each part and give it a colour.</p>}
@@ -122,7 +125,9 @@ export function ColourPanel({ part, areas, value = EMPTY_COLOUR, onChange, onOpe
           </>
         )}
         {value.mode !== "one" && painted && (
-          <p className="text-xs leading-relaxed text-ink/50">Extra colours cost a little more, because the printer swaps filament. Your firm price includes it.</p>
+          <p className="text-xs leading-relaxed text-ink/50">
+            Extra colours usually add a few dollars, for the filament and time each swap takes. {isFirm ? "The price below includes them." : "Your quote will include them."}
+          </p>
         )}
       </div>
     </div>

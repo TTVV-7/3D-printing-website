@@ -24,6 +24,8 @@ THE PRICE".
 
 A 3MF saved in colours from Bambu Studio, OrcaSlicer or Snapmaker Orca is sliced in
 them, so its price includes the prime tower and the time to swap toolheads.
+So is a model the customer coloured in the quote form, which becomes a 3MF of the
+same kind (`src/colours/paint3mf.js`).
 
 It stays an estimate, for a person to confirm, when:
 

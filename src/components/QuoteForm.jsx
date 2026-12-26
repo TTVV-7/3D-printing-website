@@ -13,6 +13,8 @@ import { site, estimate as estimateConfig, personalise as personaliseConfig } fr
 import { personaliseForFiles, summaryLines, isEmpty, needsHandPricing } from "../personalise/model.js";
 import { modelScale } from "../personalise/units.js";
 import { Swatches } from "../colours/Swatches.jsx";
+import { EMPTY_COLOUR, FILAMENTS, colourNote, nameOf } from "../colours/palette.js";
+import { areasOf, useColouredFiles } from "../colours/useColouredFiles.js";
 import { pickupBanner, pickupTitle } from "../lib/pickup.js";
 
 const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".heic"];
@@ -147,12 +149,36 @@ export function QuoteForm({
   const [more, setMore] = useState(false);
 
   const estimate = useInstantEstimate(files, form);
+  // The text and image editor has a part colour of its own: keep it and the
+  // colour picked here the same.
+  const withText = Object.fromEntries(
+    estimate.parts.map((p) => {
+      const base = colours[p.key]?.base;
+      return [p.key, base ? { ...personalise[p.key], partColour: base } : personalise[p.key]];
+    }),
+  );
+  function onPersonalise(key, v) {
+    setPersonalise((p) => ({ ...p, [key]: v }));
+    const now = colours[key] ?? EMPTY_COLOUR;
+    if (v.items.length && now.mode === "one" && FILAMENTS.some((f) => f.key === v.partColour)) {
+      setColours((c) => ({ ...c, [key]: { ...now, base: v.partColour } }));
+    }
+  }
+
+  // Painted models are sliced, and sent, as coloured 3MFs made here.
+  const sentAs = useColouredFiles(estimate.parts, colours);
+  const toSlice = estimate.parts.map((p) => {
+    if (p.status !== "ok") return p;
+    const { file, inches, state } = sentAs(p);
+    return { ...p, file, inches, status: state === "making" ? "loading" : "ok" };
+  });
   // Things the slicer can't put a price on keep the whole request an estimate.
   const needsALook =
     Boolean(form.url.trim()) ||
     files.some((f) => ![...IMAGE_EXTENSIONS, ".stl", ".3mf"].some((x) => f.name.toLowerCase().endsWith(x))) ||
+    estimate.parts.some((p) => p.status === "ok" && sentAs(p).state === "failed") ||
     Object.values(personalise).some((v) => v?.items?.some((it) => !isEmpty(it)));
-  const firm = useFirmPrice(estimate, form, needsALook);
+  const firm = useFirmPrice({ ...estimate, parts: toSlice }, form, needsALook);
   const delivery = useDelivery(form, firm.order ? { ...estimate, order: firm.order } : estimate);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -184,6 +210,7 @@ export function QuoteForm({
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
     const uploaded = [];
+    const colourNotes = !estimate.parts.length && wish.length ? [`Colours wanted: ${wish.map(nameOf).join(", ")}.`] : [];
     try {
       // ~100 KB of client SDK, only loaded when something is attached.
       const { uploadPresigned } = files.length ? await import("@vercel/blob/client") : { uploadPresigned: null };
@@ -191,12 +218,22 @@ export function QuoteForm({
       for (const [i, file] of files.entries()) {
         setProgress(`Uploading ${i + 1} of ${files.length}: ${file.name}`);
         // Private store (api/quote-upload.js); the link opens it through this site.
-        const blob = await uploadPresigned(`requests/${id}/${file.name}`, file, {
-          access: "private",
-          handleUploadUrl: "/api/quote-upload",
-        });
-        const url = `${location.origin}/api/sticker-file?p=${encodeURIComponent(blob.pathname)}`;
-        uploaded.push({ name: file.name, size: file.size, url });
+        const put = async (f) => {
+          const blob = await uploadPresigned(`requests/${id}/${f.name}`, f, { access: "private", handleUploadUrl: "/api/quote-upload" });
+          return `${location.origin}/api/sticker-file?p=${encodeURIComponent(blob.pathname)}`;
+        };
+        const part = estimate.parts.find((p) => p.file === file && p.status === "ok");
+        const sent = part ? sentAs(part) : { file };
+        const url = await put(sent.file);
+        uploaded.push({ name: sent.file.name, size: sent.file.size, url });
+        if (!part) continue;
+        const colour = colours[part.key];
+        const note = colourNote(file.name, colour, colour && colour.mode !== "one" ? areasOf(part).count : 0, sent.coloured ? sent.file.name : null);
+        if (note) colourNotes.push(note);
+        // The coloured copy holds an STL's whole shape. A 3MF can hold more
+        // (plates, settings), so the original comes along as a link. It isn't
+        // in `files`, because everything there gets a price.
+        if (sent.coloured && /\.3mf$/i.test(file.name)) colourNotes.push(`${file.name} as it was sent: ${await put(file)}`);
       }
     } catch {
       setProgress(null);
@@ -216,6 +253,7 @@ export function QuoteForm({
     if (models.length) {
       const lib = await import("../lib/meshEstimate.js");
       const { snapshot } = await import("./PreviewScene.js").catch(() => ({ snapshot: null }));
+      const { paintOf } = await import("../colours/paint.js");
       for (const [i, part] of models.entries()) {
         const item = uploaded[files.indexOf(part.file)];
         if (!item) continue;
@@ -229,12 +267,13 @@ export function QuoteForm({
           grams: p.grams,
           hours: p.hours,
           price: [p.low, p.high],
-          inches: part.inches,
+          inches: sentAs(part).inches,
           tooBig: part.checks.tooBig,
         };
         try {
           setProgress(`Saving a preview of ${part.file.name}`);
-          const png = snapshot?.(part.geometries);
+          const colour = colours[part.key];
+          const png = snapshot?.(part.geometries, { paint: paintOf(colour, colour && colour.mode !== "one" ? areasOf(part) : null) });
           if (png) {
             const { uploadPresigned } = await import("@vercel/blob/client");
             const blob = await uploadPresigned(`requests/${id}/preview-${i + 1}.png`, await (await fetch(png)).blob(), {
@@ -253,7 +292,7 @@ export function QuoteForm({
     // upload here never stops the request.
     const personaliseNotes = [];
     let personaliseThumb = null;
-    const toPersonalise = personaliseForFiles(files, estimate.parts.filter((p) => p.status === "ok"), personalise);
+    const toPersonalise = personaliseForFiles(files, estimate.parts.filter((p) => p.status === "ok"), withText);
     if (toPersonalise.length) {
       const { renderSnapshots } = await import("../personalise/EditorScene.js").catch(() => ({ renderSnapshots: null }));
       const { uploadPresigned } = await import("@vercel/blob/client");
@@ -308,7 +347,7 @@ export function QuoteForm({
       // How it gets to them, in the details too, so it shows wherever the
       // request does (the store backend keeps only the fields it knows).
       // A flagged pickup spot (Burnaby) goes first, loudly, for the order email.
-      details: [...pickupBanner(delivery.spot), form.details.trim(), ...personaliseNotes, `Delivery: ${delivery.summary}`].filter(Boolean).join("\n\n"),
+      details: [...pickupBanner(delivery.spot), form.details.trim(), colourNotes.join("\n"), ...personaliseNotes, `Delivery: ${delivery.summary}`].filter(Boolean).join("\n\n"),
       url: form.url.trim() || null,
       material: form.material || null,
       quality: form.quality || null,
@@ -366,6 +405,8 @@ export function QuoteForm({
       setForm(EMPTY);
       setFiles([]);
       setPersonalise({});
+      setColours({});
+      setWish([]);
       turnstile.reset();
     } catch (err) {
       setError(err.message || "Something went wrong. Please try again.");
@@ -424,10 +465,10 @@ export function QuoteForm({
         material={form.material}
         quality={form.quality}
         onQuantity={(q) => setForm((f) => ({ ...f, quantity: String(q) }))}
-        personalise={personalise}
+        personalise={withText}
         colours={colours}
         onColour={(key, v) => setColours((c) => ({ ...c, [key]: v }))}
-        onPersonalise={(key, v) => setPersonalise((p) => ({ ...p, [key]: v }))}
+        onPersonalise={onPersonalise}
       >
         {printOptions}
       </InstantEstimate>
