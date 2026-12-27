@@ -1,16 +1,29 @@
 // A short copy of an order to the people who hand over pickups at its spot
-// (site.pickupSpots[].notify in site.config.js), e.g. the Burnaby contact.
+// (the secrets in api/_pickup.js), e.g. the South Surrey contact.
 // Only what they need to know an order is coming: what it is, how many and
 // the customer's first name. No email, files or prices.
-import { esc, layout, sendMail, EMAIL } from "../api/_mail.js";
+import { esc, layout, sendMail } from "../api/_mail.js";
+import { pickupContacts } from "../api/_pickup.js";
 import { deliveryOf } from "./accounts.js";
-import { spotLabel, spotNamed } from "../src/lib/pickup.js";
+import { contactNoted, spotLabel, spotNamed } from "../src/lib/pickup.js";
+
+// Customers sometimes type their email or phone into the description, which
+// is what the title is made from.
+const withoutContact = (s) =>
+  s.replace(/[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+/g, "(email)").replace(/(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, "(phone)");
+
+// The request with your order email's "Remember to forward this" line changed
+// when the spot has a contact.
+export function notePickupContact(entry) {
+  const spot = spotNamed(deliveryOf(entry));
+  return pickupContacts(spot).length ? { ...entry, details: contactNoted(entry.details, spot) } : entry;
+}
 
 export async function sendPickupCopy(entry) {
   const spot = spotNamed(deliveryOf(entry));
-  const to = (spot?.notify || []).filter((e) => EMAIL.test(e));
+  const to = pickupContacts(spot);
   if (!to.length) return false;
-  const what = String(entry.title || "An order").replace(/^\[[^\]]*pickup\]\s*/i, "").slice(0, 160);
+  const what = withoutContact(String(entry.title || "An order").replace(/^\[[^\]]*pickup\]\s*/i, "")).slice(0, 160);
   const first = String(entry.name || "").trim().split(/\s+/)[0].slice(0, 40) || "a customer";
   const qty = Number(entry.quantity) || 1;
   const heading = `New ${spot.name} pickup order`;

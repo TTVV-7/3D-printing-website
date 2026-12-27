@@ -7,7 +7,8 @@ import {
   priceColourEach, colourFinishOf, colourShapeOf, colourFits,
 } from "../src/stickers/pricing.js";
 import { parcelOf, fits } from "../src/stickers/shipping.js";
-import { pickupBanner, pickupTitle, spotOf } from "../src/lib/pickup.js";
+import { pickupContacts } from "./_pickup.js";
+import { contactNoted, pickupBanner, pickupTitle, spotOf } from "../src/lib/pickup.js";
 import { stickers } from "../site.config.js";
 import { RING_GROUPS } from "../src/stickers/library.js";
 import { STORE_API } from "./_stripe.js";
@@ -215,7 +216,7 @@ export async function fileOrder({ id, title, heading, notes, delivery, shipTo, p
     mode: "description",
     name,
     email,
-    details,
+    details: pickupContacts(spot).length ? contactNoted(details, spot) : details,
     url: null,
     material: "Sticker",
     quality: null,
