@@ -7,6 +7,7 @@ import { PRO_RIDES } from './rides/index.js';
 import { CARS, loadCar } from './cars.js';
 import { eiffel } from './magnet-eiffel.js';
 import { semi } from './magnet-semi.js';
+import { bright } from './magnet-bright.js';
 import * as moon from './hardware.js';
 import * as mars from './hardware-mars.js';
 
@@ -25,6 +26,7 @@ async function model( { from, id, node, clip, time = 0, hide = [], front } ) {
 	} else if ( from === 'moon' || from === 'mars' ) root = await ( from === 'moon' ? moon : mars )[ id ]();
 	else if ( from === 'eiffel' ) root = eiffel();
 	else if ( from === 'semi' ) root = semi();
+	else if ( from === 'bright' ) root = bright( id );
 	else if ( from === 'astronaut' ) {
 
 		// World Drive keeps one arm and one leg, and puts the figure together as it draws: so does this, one hand up.

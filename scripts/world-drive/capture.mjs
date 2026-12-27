@@ -20,7 +20,7 @@ for ( const { capture } of items ) if ( capture.from.startsWith( '/library/' ) )
 mkdirSync( out, { recursive: true } );
 const page_ = resolve( repo, 'src/drive-app/magnet-capture.js' );
 copyFileSync( new URL( 'capture-page.js', import.meta.url ), page_ );
-const drawn = [ 'eiffel', 'semi' ].map( n => [ new URL( n + '.js', import.meta.url ), resolve( repo, `src/drive-app/magnet-${ n }.js` ) ] );      // models drawn for the magnets
+const drawn = [ 'eiffel', 'semi', 'bright' ].map( n => [ new URL( n + '.js', import.meta.url ), resolve( repo, `src/drive-app/magnet-${ n }.js` ) ] );      // models drawn for the magnets
 for ( const [ a, b ] of drawn ) copyFileSync( a, b );
 const PORT = Number( process.env.PORT ) || 5599;
 const vite = await startVite( PORT, {}, 'vite.drive.config.js' );

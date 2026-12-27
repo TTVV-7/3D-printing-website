@@ -55,6 +55,10 @@ To add a piece: a line in `items.py`, run the steps, look at its picture, and fi
 The `--3d` pieces carry their name on the back in white, three layers deep and level with the black, and where they were
 made as a groove (`back()`). A plate too full for rows is fitted together by `nest()`.
 
+`bright.js` holds eight pieces drawn for blue, yellow, black and white (macaw, king penguin, honeybee, excavator, sailboat,
+research submarine, hot air balloon, a scene after van Gogh's Starry Night). They are our own drawings. A piece in
+`deep.json` with `colours` uses those filaments; `keep` is how much of its depth is kept.
+
 ## Credits
 
 Pieces from other people's models are CC BY 4.0. `catalog.py` stops if a licence is anything else, and the page lists

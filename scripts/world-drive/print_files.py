@@ -225,7 +225,7 @@ def tower(boxes, wide=36):
 
 def write(path, title, pieces, presets):
     """pieces: [(name, [(filament, solid)])]."""
-    colours = list(dict.fromkeys((["black", "grey", "white"] if MONO else []) + [c for _, ps in pieces for c, _ in ps]))
+    colours = list(dict.fromkeys((["black", "grey", "white"] if MONO and any(c == "grey" for _, ps in pieces for c, _ in ps) else []) + [c for _, ps in pieces for c, _ in ps]))
     assert len(colours) <= 4, (title, colours)
     size = [tuple(max(s.bounding_box()[3 + k] for _, s in ps) for k in (0, 1)) for _, ps in pieces]
     res, items, objs, inst, n = [], [], [], [], 0
@@ -270,6 +270,7 @@ def load(id, cap):
         keep = {k: v for k, v in items[id].get("make", {}).items() if k not in ("colours", "base", "force", "repaint", "ban")}
         make = keep | {"allowed": trio, "base": "black", "size": MONO_SIZE.get(id, 66)}
         if DEEP: make |= {"tall": TALL} | json.loads((HERE / "deep.json").read_text())[id]
+        if "colours" in make: make["allowed"] = make["colours"]      # a piece with four filaments of its own
         if FOUR: more, swap = make["fourth"]; make |= {"colours": trio + [more], "swap": make["swap"] | swap}
         return relief.plan(items[id] | {"nozzle": .4, "make": make}, cap)
     return relief.plan(items[id], cap) if id in items else worlds.plan(id)

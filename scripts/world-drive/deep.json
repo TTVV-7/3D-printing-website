@@ -11,5 +11,13 @@
  "planetarium": { "view": [ 0.35, 0.2, 1 ], "size": 78 },
  "eiffel-tower": { "item": { "name": "Eiffel Tower", "capture": { "from": "eiffel" } }, "view": [ 0, 0.1, 1 ], "size": 92 },
  "statue-of-liberty": { "view": [ 1, 0.08, 0.25 ], "size": 92, "crop": 0.812, "near": 0.06, "swap": { "#b5ae9f": "grey", "#aba496": "grey", "#9d9788": "grey", "#938c7e": "grey", "#857f72": "grey", "#7b7569": "grey", "#746f64": "grey", "#7e9a5c": "grey", "#6e8650": "grey", "#3b4642": "black", "#9cc3b0": "white", "#97bdab": "white", "#92b7a5": "white", "#8caf9e": "white", "#84a890": "white", "#789c90": "white", "#789084": "white", "#6c8478": "white", "#ffb52e": "white" } },
- "own-semi": { "item": { "name": "Semi truck", "capture": { "from": "semi" } }, "view": [ -0.42, 0.16, 1 ], "size": 84, "swap": { "#00c040": "white", "#e0a020": "black", "#fff0a0": "grey" }, "fourth": [ "red", { "#00c040": "red", "#e0a020": "white", "#fff0a0": "white" } ] }
+ "own-semi": { "item": { "name": "Semi truck", "capture": { "from": "semi" } }, "view": [ -0.42, 0.16, 1 ], "size": 84, "swap": { "#00c040": "white", "#e0a020": "black", "#fff0a0": "grey" }, "fourth": [ "red", { "#00c040": "red", "#e0a020": "white", "#fff0a0": "white" } ] },
+ "macaw": { "item": { "name": "Macaw", "capture": { "from": "bright", "id": "macaw" } }, "view": [ 0, 0, 1 ], "size": 92, "keep": 0.9, "colours": [ "blue", "yellow", "black", "white" ] },
+ "king-penguin": { "item": { "name": "King penguin", "capture": { "from": "bright", "id": "penguin" } }, "view": [ 0, 0, 1 ], "size": 84, "keep": 0.85, "colours": [ "blue", "yellow", "black", "white" ] },
+ "honeybee": { "item": { "name": "Honeybee", "capture": { "from": "bright", "id": "bee" } }, "view": [ 0, 0, 1 ], "size": 80, "keep": 0.8, "colours": [ "blue", "yellow", "black", "white" ] },
+ "excavator": { "item": { "name": "Excavator", "capture": { "from": "bright", "id": "excavator" } }, "view": [ -0.12, 0.12, 1 ], "size": 84, "colours": [ "blue", "yellow", "black", "white" ] },
+ "sailboat": { "item": { "name": "Sailboat", "capture": { "from": "bright", "id": "sailboat" } }, "view": [ 0, 0, 1 ], "size": 84, "keep": 0.95, "colours": [ "blue", "yellow", "black", "white" ] },
+ "research-submarine": { "item": { "name": "Research submarine", "capture": { "from": "bright", "id": "submarine" } }, "view": [ -0.1, 0.1, 1 ], "size": 82, "colours": [ "blue", "yellow", "black", "white" ] },
+ "hot-air-balloon": { "item": { "name": "Hot air balloon", "capture": { "from": "bright", "id": "balloon" } }, "view": [ 0, 0, 1 ], "size": 86, "keep": 0.85, "colours": [ "blue", "yellow", "black", "white" ] },
+ "starry-night": { "item": { "name": "Starry Night", "capture": { "from": "bright", "id": "starry" } }, "view": [ 0, 0, 1 ], "size": 84, "keep": 1, "colours": [ "blue", "yellow", "black", "white" ] }
 }
