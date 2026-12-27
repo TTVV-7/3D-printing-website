@@ -52,7 +52,10 @@ To add a piece: a line in `items.py`, run the steps, look at its picture, and fi
 - `GUARDED` in `tune.py`: buildings whose owners are known for guarding the name or outline on souvenirs (CN Tower,
   Space Needle, Tokyo Tower and others). This is caution, not legal advice.
 
+The `--3d` pieces carry their name on the back in white, three layers deep and level with the black, and where they were
+made as a groove (`back()`). A plate too full for rows is fitted together by `nest()`.
+
 ## Credits
 
 Pieces from other people's models are CC BY 4.0. `catalog.py` stops if a licence is anything else, and the page lists
-each one with its author, which the licence asks for. The piece's own name goes there too, in white, three layers deep and level with the black (`back()`). A plate too full for rows is fitted together by `nest()`.
+each one with its author, which the licence asks for.
