@@ -71,3 +71,28 @@ test("the slicer gets a limited time", () => {
   assert.equal(sliceLimitMs(1), 45_000);
   assert.equal(sliceLimitMs(5), 85_000);
 });
+
+test("sees the colours of a design from the /design editor (base materials)", async () => {
+  const { to3mf } = await import("../design/export/formats.js");
+  const { colourFee } = await import("./colourPrice.js");
+  const tet = { vertices: V.flat(), triangles: T.flat() };
+  const part = (name, key, hex) => ({ mesh: tet, name, colour: { key, name: key, hex } });
+  const file = (parts) => ({ name: "untitled-part.3mf", arrayBuffer: async () => to3mf(parts, null).slice().buffer });
+
+  const two = await measureFile(file([part("Box 1", "grey", "#9ca3af"), part("Box 2", "red", "#dc2626")]));
+  assert.equal(two.coloured, true);
+  assert.deepEqual(two.colours, ["#9ca3af", "#dc2626"]);
+  assert.deepEqual(two.geometries.map((g) => g.userData.hex), ["#9ca3af", "#dc2626"]);
+  assert.equal(colourFee(two.colours, "PLA"), 2);
+
+  // Black and white parts are free, as when picked in the form.
+  const bw = await measureFile(file([part("A", "black", "#1a1a1a"), part("B", "white", "#f5f5f4"), part("C", "red", "#dc2626")]));
+  assert.equal(colourFee(bw.colours, "PLA"), 1);
+
+  // One colour, or parts with no base material, is not a coloured file.
+  const single = await measureFile(file([part("A", "red", "#dc2626"), part("B", "red", "#dc2626")]));
+  assert.equal(single.coloured, false);
+  assert.equal(single.colours, null);
+  const plain = parse3mf(one(model(`<object id="1">${mesh()}</object><object id="2">${mesh()}</object>`, `<item objectid="1"/><item objectid="2"/>`)), {});
+  assert.deepEqual(plain.map((g) => g.userData.hex), [undefined, undefined]);
+});

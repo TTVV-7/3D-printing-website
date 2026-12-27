@@ -10,6 +10,7 @@ import { mergeParts, decalGeometry, decalImage, decalTexture, decalMaterial } fr
 import { paintedShapes } from "../colours/paint.js";
 
 const ORANGE = 0xff5b1f;
+const FILE_LOOK = { roughness: 0.55, metalness: 0, flatShading: true };
 
 // The customer's text and images on the part (src/personalise/), added to
 // `group` (which holds the part in file coordinates). `decoration` is
@@ -94,6 +95,7 @@ export function mountPreview(canvas, { reducedMotion }) {
   // `decoration`: the customer's text and images, if any (see addDecals).
   let decals = [];
   let painted = [];
+  let fileMaterials = new Map();
   let shownFor = null;
   // `paint`: from paintOf() in src/colours/paint.js.
   function show(geometries, decoration = null, paint = null) {
@@ -104,7 +106,15 @@ export function mountPreview(canvas, { reducedMotion }) {
     current = new Group();
     painted.forEach((g) => g.dispose());
     painted = paint ? paintedShapes(geometries, paint) : [];
-    for (const g of paint ? painted : geometries) current.add(new Mesh(g, material));
+    // A file whose parts carry their own colours shows them, until one is picked.
+    fileMaterials.forEach((m) => m.dispose());
+    fileMaterials = new Map();
+    const ownColour = (g) => {
+      if (paint || decoration?.partHex || !g.userData?.hex) return material;
+      if (!fileMaterials.has(g.userData.hex)) fileMaterials.set(g.userData.hex, new MeshStandardMaterial({ ...FILE_LOOK, color: g.userData.hex }));
+      return fileMaterials.get(g.userData.hex);
+    };
+    for (const g of paint ? painted : geometries) current.add(new Mesh(g, ownColour(g)));
     material.vertexColors = Boolean(paint);
     material.needsUpdate = true;
     renderer.toneMapping = paint ? NeutralToneMapping : ACESFilmicToneMapping;
@@ -209,6 +219,7 @@ export function mountPreview(canvas, { reducedMotion }) {
       canvas.removeEventListener("pointercancel", onUp);
       disposeDecals(decals);
       material.dispose();
+      fileMaterials.forEach((m) => m.dispose());
       envMap.dispose();
       pmrem.dispose();
       renderer.dispose();
@@ -246,7 +257,12 @@ export function snapshot(geometries, { width = 640, height = 480, paint = null }
 
   const part = new Group();
   const shapes = paint ? paintedShapes(geometries, paint) : geometries;
-  for (const g of shapes) part.add(new Mesh(g, material));
+  const own = new Map();
+  for (const g of shapes) {
+    const hex = !paint && g.userData?.hex;
+    if (hex && !own.has(hex)) own.set(hex, new MeshStandardMaterial({ ...FILE_LOOK, color: hex }));
+    part.add(new Mesh(g, hex ? own.get(hex) : material));
+  }
   part.rotation.x = -Math.PI / 2;
   part.updateMatrixWorld(true);
   const box = new Box3().setFromObject(part);
@@ -268,6 +284,7 @@ export function snapshot(geometries, { width = 640, height = 480, paint = null }
   renderer.render(scene, camera);
   const url = renderer.domElement.toDataURL("image/png");
   if (paint) shapes.forEach((g) => g.dispose());
+  own.forEach((m) => m.dispose());
   material.dispose();
   envMap.dispose();
   pmrem.dispose();

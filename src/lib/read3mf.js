@@ -49,8 +49,9 @@ class Numbers {
 
 const NONE = 0xffffffff;
 
-// Returns { unit, objects: { id: { vertices, triangles, components } }, items,
-// coloured }. vertices and triangles are Numbers (or null without a mesh);
+// Returns { unit, objects: { id: { vertices, triangles, components, hex } },
+// items, coloured }. hex is the object's colour from a core-spec base material
+// (pid/pindex), as "#rrggbb", or null. vertices and triangles are Numbers (or null without a mesh);
 // components and items are plain attributes by local name, in file order.
 export function readModel(bytes) {
   let b = bytes;
@@ -60,6 +61,9 @@ export function readModel(bytes) {
   }
   const out = { unit: "millimeter", objects: Object.create(null), items: [], coloured: false, found: false };
   let object = null, inMesh = false;
+  // Base material colours by group id, for objects that name one with pid.
+  const groups = Object.create(null);
+  let group = null;
   const end = b.length;
   // One tag's attributes, as positions: name from, name to, value from, value to.
   const at = [];
@@ -81,6 +85,7 @@ export function readModel(bytes) {
     if (closing) {
       if (is("mesh")) inMesh = false;
       else if (is("object")) object = null;
+      else if (is("basematerials")) group = null;
       continue;
     }
 
@@ -146,9 +151,16 @@ export function readModel(bytes) {
     if (is("model")) {
       out.found = true;
       out.unit = attrs().unit || out.unit;
+    } else if (is("basematerials")) {
+      group = groups[attrs().id] = [];
+      if (empty) group = null;
+    } else if (is("base") && group) {
+      const hex = /^#[0-9a-f]{6}/i.exec(attrs().displaycolor ?? "");
+      group.push(hex ? hex[0].toLowerCase() : null);
     } else if (is("object")) {
-      object = { vertices: null, triangles: null, components: [] };
-      out.objects[attrs().id] ??= object;
+      const a = attrs();
+      object = { vertices: null, triangles: null, components: [], hex: groups[a.pid]?.[Number(a.pindex) || 0] ?? null };
+      out.objects[a.id] ??= object;
       if (empty) object = null;
     } else if (is("mesh") && object && !empty) {
       object.vertices = new Numbers(Float64Array);

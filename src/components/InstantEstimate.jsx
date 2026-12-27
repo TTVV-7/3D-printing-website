@@ -58,12 +58,12 @@ export function useInstantEstimate(files, options, colours = {}) {
       if (entry.status !== "ok" || !lib) return { file: f, key, status: entry.status };
       const measure = lib.scaleMeasure(entry.measure, inches[key] ? INCH : 1);
       return {
-        file: f, key, status: "ok", measure, geometries: entry.geometries, coloured: entry.coloured,
+        file: f, key, status: "ok", measure, geometries: entry.geometries, coloured: entry.coloured, fileColours: entry.colours ?? null,
         checks: lib.checkMeasure(measure, cfg), inches: !!inches[key],
       };
     });
     const priced = parts.filter((p) => p.status === "ok" && !p.checks.unreliable);
-    const order = lib && priced.length ? lib.estimateOrder(priced, { ...options, colourFee: colourFee(priced.flatMap((p) => coloursPicked(p, colours[p.key]) ?? []), options.material) }, cfg) : null;
+    const order = lib && priced.length ? lib.estimateOrder(priced, { ...options, colourFee: colourFee(priced.flatMap((p) => coloursPicked(p, colours[p.key]) ?? p.fileColours ?? []), options.material) }, cfg) : null;
     const toggleInches = (key) => setInches((s) => ({ ...s, [key]: !s[key] }));
     return { parts, order, toggleInches };
     // eslint-disable-next-line react-hooks/exhaustive-deps
