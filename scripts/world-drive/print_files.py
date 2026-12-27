@@ -24,6 +24,7 @@ from lib import heightfield, text
 
 BED = 270
 MONO = DEEP = FOUR = False
+INK = .52                                 # how deep the name on the back goes: three layers (mm)
 TALL = 18                                 # height of a piece with real depth (mm)
 # Widths that keep the detail on a 0.4 mm nozzle (mm along the longer side)
 MONO_SIZE = {"orca": 74, "lunar-rover": 76, "base-observatory": 60, "science-world": 70, "astronaut": 70}
@@ -50,22 +51,46 @@ def surface(H, inside):
     return heightfield(Z, w, d).translate([w / 2, d / 2 + (ny - 1 - ys[-1]) * P, 0])
 
 
-def made_in(out, pockets, size=3.4, words=("MADE IN", "CANADA")):
-    """Where a piece was made, for the back (parcels to the US need it on the piece): the largest that fits near the middle, clear of the magnet. Reads right from behind."""
-    room = out.copy(); yy, xx = np.indices(out.shape) * P
-    for x, y in pockets: room &= np.hypot(xx - x, yy - y) > MAG_R + 1
-    sums = np.pad(room.astype(np.int64), ((1, 0), (1, 0))).cumsum(0).cumsum(1); cy, cx = yy[out].mean(), xx[out].mean()
-    for size in np.arange(size, size * .69, -.2):
-        two = text(words[0], size).translate([0, size * .8]) + text(words[1], size).translate([0, -size * .8]); best = None
-        for lines, turn in ((two, 0), (text(" ".join(words), size), 0), (two, 90), (text(" ".join(words), size), 90)):
-            t = lines.rotate(turn); a = t.bounds(); t = t.translate([-(a[0] + a[2]) / 2, -(a[1] + a[3]) / 2]); w, h = (round((d + 2) / P) for d in (a[2] - a[0], a[3] - a[1]))
-            if h >= out.shape[0] or w >= out.shape[1]: continue
+def fit(room, choices, sizes):
+    """The largest of some words that fits near the middle of the free part of a back, reading right from behind. choices: [(lines, turn)]. Takes its place out of `room`."""
+    sums = np.pad(room.astype(np.int64), ((1, 0), (1, 0))).cumsum(0).cumsum(1); yy, xx = np.indices(room.shape) * P; cy, cx = yy[room].mean(), xx[room].mean()
+    for size in sizes:
+        best = None
+        for lines, turn in choices:
+            t = sum((text(l, size).translate([0, ((len(lines) - 1) / 2 - k) * size * 1.6]) for k, l in enumerate(lines)), CrossSection()).rotate(turn)
+            a = t.bounds(); t = t.translate([-(a[0] + a[2]) / 2, -(a[1] + a[3]) / 2]); w, h = (round((d + 2.6) / P) for d in (a[2] - a[0], a[3] - a[1]))
+            if h >= room.shape[0] or w >= room.shape[1]: continue
             i, j = np.nonzero(sums[h:, w:] - sums[:-h, w:] - sums[h:, :-w] + sums[:-h, :-w] == w * h)
             if not len(i): continue
-            y, x = (i + h / 2) * P, (j + w / 2) * P; off = np.hypot(y - cy, x - cx); k = off.argmin()
-            if best is None or off[k] < best[0]: best = off[k], t.mirror([1, 0]).translate([x[k], (out.shape[0] - 1) * P - y[k]])
-        if best: return best[1]
-    raise ValueError("no room for the words on the back")
+            off = np.hypot((i + h / 2) * P - cy, (j + w / 2) * P - cx); k = off.argmin()
+            if best is None or off[k] < best[0]: best = off[k], t.mirror([1, 0]).translate([(j[k] + w / 2) * P, (room.shape[0] - 1) * P - (i[k] + h / 2) * P]), (slice(i[k], i[k] + h), slice(j[k], j[k] + w))
+        if best: room[best[2]] = False; return best[1]
+
+
+def clear(out, pockets):
+    """The back of a piece, less its magnet."""
+    room = out.copy(); yy, xx = np.indices(out.shape) * P
+    for x, y in pockets: room &= np.hypot(xx - x, yy - y) > MAG_R + 1
+    return room
+
+
+ORIGIN = [(("MADE IN", "CANADA"), 0), (("MADE IN CANADA",), 0), (("MADE IN", "CANADA"), 90), (("MADE IN CANADA",), 90)]
+
+
+def made_in(out, pockets, size=3.4):
+    """Where a piece was made, for the back (parcels to the US need it on the piece)."""
+    t = fit(clear(out, pockets), ORIGIN, np.arange(size, size * .69, -.2)); assert t is not None, "no room for the words on the back"
+    return t
+
+
+def back(out, pockets, name):
+    """(name, where it was made) for the back of a piece: the name as large as it goes with room left for the other."""
+    w = name.split(); ways = [(w,)] + [(" ".join(w[:k]), " ".join(w[k:])) for k in range(1, len(w))] + ([tuple(w)] if len(w) > 2 else [])
+    ways[0] = (name,); ways = [(v, turn) for turn in (0, 90) for v in ways]
+    for size in np.arange(8, 3.4, -.25):
+        room = clear(out, pockets); big = fit(room, ways, [size]); small = big is not None and fit(room, ORIGIN, np.arange(3.4, 2.3, -.2))
+        if small: return big, small
+    raise ValueError(f"no room for {name} on the back")
 
 
 def solids(p):
@@ -74,7 +99,8 @@ def solids(p):
     whole, face = outline(signed(out)), outline(signed(m)); face ^= whole
     pins = sum((CrossSection.circle(MAG_R, 72).translate([x, (m.shape[0] - 1) * P - y]) for x, y in p["pockets"]), CrossSection())
     hole = Manifold.extrude(pins, MAG_H + 1).translate([0, 0, -1]) if p["pockets"] else Manifold()
-    if DEEP: hole += Manifold.extrude(made_in(out, p["pockets"]), 1.5).translate([0, 0, -1])
+    if DEEP:                              # the name in white, level with the black round it, and where it was made as a groove
+        name, origin = back(out, p["pockets"], p["label"]); hole += Manifold.extrude(origin, 1.5).translate([0, 0, -1])
     top = surface(H, m); tall = Manifold.extrude(face, 40).translate([0, 0, EDGE_H]) ^ top
     votes = np.stack([nd.gaussian_filter((p["idx"] == i).astype(float) * 1, .7) for i in range(len(names))])
     near = nd.distance_transform_edt(~m, return_distances=False, return_indices=True); votes = votes[:, near[0], near[1]]
@@ -87,6 +113,7 @@ def solids(p):
         parts[n] = (Manifold.extrude(mine, 40).translate([0, 0, EDGE_H]) ^ tall) - hole
     edge = out & ~m
     base = Manifold.extrude(whole, EDGE_H) + (Manifold.extrude(whole - face, 40) ^ surface(H, edge)) + (Manifold.extrude(left, 40) ^ top)
+    if DEEP: ink = Manifold.extrude(name, INK); base -= Manifold.extrude(name, INK + 1).translate([0, 0, -1]); parts["white"] = parts.get("white", Manifold()) + ink
     res = [(p["base"], base - hole)] + [(n, s) for n, s in parts.items() if s.volume() > .05]
     assert len(res) <= 4, (p["id"], "needs more than four filaments")
     x, y = whole.bounds()[0], whole.bounds()[1]
@@ -146,7 +173,32 @@ def shelves(sizes, wide=BED - 50, gap=4):
     return [(at[i][0] + max((BED - 30 - W) / 2, 10), at[i][1] + (BED - D) / 2) for i in range(len(sizes))]
 
 
-def arrange(size):
+def nest(shapes, clear=13, gap=3, edge=6, tries=400):
+    """Pieces fitted into each other's hollows, for a plate that is too full for rows. The tower takes a corner first, then the pieces go in one by one, biggest first, each in the first place it fits; the order is shuffled until all of them do."""
+    from scipy.signal import fftconvolve
+    from skimage.draw import polygon2mask
+    disc = lambda r: np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r
+    cut = []
+    for c in shapes:
+        a = c.bounds(); m = np.zeros((math.ceil(a[2]) + 2, math.ceil(a[3]) + 2), bool)
+        for loop in c.to_polygons(): m ^= polygon2mask(m.shape, np.asarray(loop))
+        cut.append((nd.binary_dilation(m), nd.binary_dilation(np.pad(m, gap + 1), disc(gap + 1))))
+    rng, T = np.random.default_rng(1), 52              # the tower with its ribs and brim
+    for k in range(tries):
+        full = np.ones((BED, BED), bool); full[edge:-edge, edge:-edge] = False
+        tx = (16, BED - 16 - T)[k % 2]; ty = BED - 16 - T if k % 4 < 2 else 16
+        full[max(tx - clear, 0):tx + T + clear, max(ty - clear, 0):ty + T + clear] = True
+        order = sorted(range(len(cut)), key=lambda i: -cut[i][0].sum() * rng.uniform(.6, 1.4)); at = {}
+        for i in order:
+            m, fat = cut[i]; free = fftconvolve(full.astype(np.float32), m[::-1, ::-1].astype(np.float32), "valid") < .5
+            x, y = np.nonzero(free)
+            if not len(x): break
+            j = (y + x * rng.uniform(.02, .3) if k % 3 else x + y * .1).argmin(); at[i] = X, Y = int(x[j]), int(y[j])
+            u, v = X - gap - 1, Y - gap - 1; a, b = max(-u, 0), max(-v, 0); f = fat[a:BED - u, b:BED - v]; full[u + a:u + a + f.shape[0], v + b:v + b + f.shape[1]] |= f
+        if len(at) == len(cut): return [(at[i][0], at[i][1]) for i in range(len(cut))], [tx + 8, ty + 8]
+
+
+def arrange(size, shapes=()):
     """Where each piece goes, and the prime tower: the first row width that leaves the tower 15 mm clear, or else the one that leaves it the most."""
     tried = []
     for wide in range(BED - 50, BED - 19, 5):
@@ -155,7 +207,9 @@ def arrange(size):
         free, *spot = tower([(x + .5, y + 1, *s) for (x, y), s in zip(at, size)])
         if free >= 15: return at, spot
         tried.append((free, at, spot))
-    assert tried and max(t[0] for t in tried) >= 10, "does not fit on one plate"
+    if not tried or max(t[0] for t in tried) < 10:
+        close = shapes and next((n for gap in (6, 5, 4, 3) if (n := nest(shapes, gap=gap, tries=40))), None); assert close, "does not fit on one plate"
+        return close
     return max(tried, key=lambda t: t[0])[1:]
 
 
@@ -176,7 +230,7 @@ def write(path, title, pieces, presets):
     size = [tuple(max(s.bounding_box()[3 + k] for _, s in ps) for k in (0, 1)) for _, ps in pieces]
     res, items, objs, inst, n = [], [], [], [], 0
     plain = '<metadata key="ironing_type" value="no ironing"/>'
-    at, (tx, ty) = arrange(size)
+    at, (tx, ty) = arrange(size, [ps[0][1].project().simplify(.05) for _, ps in pieces])
     for (name, ps), (x, y) in zip(pieces, at):
         comps = parts = ""
         for c, s in ps:
@@ -225,7 +279,7 @@ if __name__ == "__main__":
     repo, cap, out, *ids = [a for a in sys.argv[1:] if a not in ("--mono", "--3d", "--four")]; DEEP, FOUR = "--3d" in sys.argv, "--four" in sys.argv; MONO = DEEP or "--mono" in sys.argv; worlds.start(repo); out = Path(out); out.mkdir(parents=True, exist_ok=True); presets = Presets()
     called = {k: i["name"] for k, i in catalog().items()}
     label = lambda id: called.get(id) or worlds.name(id)
-    one = lambda id: (label(id.split(":")[0]).replace("&", "and") + " plain" * id.endswith(":plain"), solids(load(id.split(":")[0], cap)))
+    one = lambda id: (label(id.split(":")[0]).replace("&", "and") + " plain" * id.endswith(":plain"), solids(load(id.split(":")[0], cap) | {"label": label(id.split(":")[0]).replace("&", "and")}))
     if ids[0] == "--plate": print(ids[1], write(out / f"{ids[1]}.3mf", ids[1], [one(i) for i in ids[2:]], presets))
     else:
         for id in ids: print(id, write(out / f"{id.replace(':', '-')}.3mf", id, [one(id)], presets), flush=True)

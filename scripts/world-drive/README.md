@@ -55,4 +55,4 @@ To add a piece: a line in `items.py`, run the steps, look at its picture, and fi
 ## Credits
 
 Pieces from other people's models are CC BY 4.0. `catalog.py` stops if a licence is anything else, and the page lists
-each one with its author, which the licence asks for.
+each one with its author, which the licence asks for. The piece's own name goes there too, in white, three layers deep and level with the black (`back()`). A plate too full for rows is fitted together by `nest()`.
