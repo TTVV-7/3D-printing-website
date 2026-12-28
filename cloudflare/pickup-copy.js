@@ -7,6 +7,9 @@ import { pickupContacts } from "../api/_pickup.js";
 import { deliveryOf } from "./accounts.js";
 import { contactNoted, spotLabel, spotNamed } from "../src/lib/pickup.js";
 
+// Copied on every one of these, and where replies go.
+const SHOP = "inquiries@printyours.ca";
+
 // Customers sometimes type their email or phone into the description, which
 // is what the title is made from.
 const withoutContact = (s) =>
@@ -28,19 +31,17 @@ export async function sendPickupCopy(entry) {
   const qty = Number(entry.quantity) || 1;
   const heading = `New ${spot.name} pickup order`;
   const intro = `${esc(first)} asked to pick up their order in ${esc(spotLabel(spot))}. Tom will let you know when it's printed and when they're coming.`;
-  const sent = await Promise.all(
-    to.map((addr) =>
-      sendMail({
-        to: addr,
-        subject: `${heading}: ${what.slice(0, 60)}`,
-        html: layout({
-          heading,
-          intro,
-          body: `<p style="margin:0;font-size:15px;line-height:1.55"><strong>${esc(what)}</strong>${qty > 1 ? ` × ${qty}` : ""}</p>`,
-        }),
-        text: `${heading}\n\n${first} asked to pick up their order in ${spotLabel(spot)}.\n${what}${qty > 1 ? ` x ${qty}` : ""}\n\nTom will let you know when it's printed and when they're coming.`,
-      }),
-    ),
-  );
-  return sent.some(Boolean);
+  // One email to them and the shop, so both have it and can reply to each other.
+  return sendMail({
+    to,
+    cc: [SHOP],
+    replyTo: SHOP,
+    subject: `${heading}: ${what.slice(0, 60)}`,
+    html: layout({
+      heading,
+      intro,
+      body: `<p style="margin:0;font-size:15px;line-height:1.55"><strong>${esc(what)}</strong>${qty > 1 ? ` × ${qty}` : ""}</p>`,
+    }),
+    text: `${heading}\n\n${first} asked to pick up their order in ${spotLabel(spot)}.\n${what}${qty > 1 ? ` x ${qty}` : ""}\n\nTom will let you know when it's printed and when they're coming.`,
+  });
 }
