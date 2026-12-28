@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { UploadCloud, File as FileIcon, X, AlertCircle } from "lucide-react";
 import { clsx } from "clsx";
 import { MAX_FILE_MB } from "../lib/limits.js";
+import { PHOTO_EXTENSIONS, extensionOf, withPhotoExtension } from "../lib/photos.js";
 
 // Matches the limits enforced by api/quote-upload.js.
 export const ACCEPTED = [
   ".stl", ".3mf", ".obj", ".step", ".stp", ".gcode", ".zip",
-  ".jpg", ".jpeg", ".png", ".heic", ".pdf", ".svg", ".ai", ".eps",
+  ...PHOTO_EXTENSIONS, ".pdf", ".svg", ".ai", ".eps",
 ];
 export const MAX_FILES = 5;
 
@@ -16,27 +17,25 @@ function formatSize(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-// A small preview of an attached photo (HEIC can't show in most browsers,
-// so it keeps the file icon).
+// A small preview of an attached photo. One the browser can't show (HEIC,
+// outside Safari) keeps the file icon.
 function Thumb({ file }) {
   const [url, setUrl] = useState(null);
   useEffect(() => {
-    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return;
+    if (!PHOTO_EXTENSIONS.includes(extensionOf(file.name))) return;
     const u = URL.createObjectURL(file);
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [file]);
   if (!url) return <FileIcon size={14} className="flex-shrink-0 text-flame" />;
-  return <img src={url} alt="" className="h-8 w-8 flex-shrink-0 rounded-md object-cover" />;
+  return <img src={url} alt="" onError={() => setUrl(null)} className="h-8 w-8 flex-shrink-0 rounded-md object-cover" />;
 }
 
-function extensionOf(name) {
-  const i = name.lastIndexOf(".");
-  return i === -1 ? "" : name.slice(i).toLowerCase();
-}
+const hasFiles = (e) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
 export function FileDrop({ files, onChange, disabled }) {
   const inputRef = useRef(null);
+  const boxRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [rejected, setRejected] = useState([]);
 
@@ -44,7 +43,7 @@ export function FileDrop({ files, onChange, disabled }) {
     const problems = [];
     const next = [...files];
 
-    for (const file of incoming) {
+    for (const file of incoming.map(withPhotoExtension)) {
       if (next.length >= MAX_FILES) {
         problems.push(`${file.name}: limit is ${MAX_FILES} files`);
         continue;
@@ -65,18 +64,48 @@ export function FileDrop({ files, onChange, disabled }) {
     onChange(next);
   }
 
+  // Files can land anywhere on the form, not just in the box. Dropped elsewhere
+  // on the page they do nothing: left alone, the browser would open the photo
+  // in place of the site.
+  const latest = useRef(null);
+  latest.current = { accept, disabled };
+  useEffect(() => {
+    const area = boxRef.current.closest("form") ?? boxRef.current;
+    const over = (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (!latest.current.disabled) setDragging(true);
+    };
+    const leave = (e) => { if (!area.contains(e.relatedTarget)) setDragging(false); };
+    const drop = (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      // The design editor takes dropped files too, behind its quote form.
+      e.stopPropagation();
+      setDragging(false);
+      if (!latest.current.disabled) latest.current.accept(Array.from(e.dataTransfer.files));
+    };
+    const ignore = (e) => { if (hasFiles(e)) e.preventDefault(); };
+    area.addEventListener("dragover", over);
+    area.addEventListener("dragleave", leave);
+    area.addEventListener("drop", drop);
+    window.addEventListener("dragover", ignore);
+    window.addEventListener("drop", ignore);
+    return () => {
+      area.removeEventListener("dragover", over);
+      area.removeEventListener("dragleave", leave);
+      area.removeEventListener("drop", drop);
+      window.removeEventListener("dragover", ignore);
+      window.removeEventListener("drop", ignore);
+    };
+  }, []);
+
   const open = () => !disabled && inputRef.current?.click();
 
   return (
     <div className="space-y-2">
       <div
-        onDragOver={(e) => { e.preventDefault(); if (!disabled) setDragging(true); }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          if (!disabled) accept(Array.from(e.dataTransfer.files || []));
-        }}
+        ref={boxRef}
         onClick={open}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
@@ -92,10 +121,14 @@ export function FileDrop({ files, onChange, disabled }) {
       >
         <UploadCloud size={22} className={clsx("mx-auto mb-2", dragging ? "text-flame" : "text-ink/40")} />
         <p className="text-sm text-ink/70">
-          <span className="font-medium text-flame">Choose files</span> or drag them here
+          {dragging ? (
+            <span className="font-medium text-flame">Drop to add</span>
+          ) : (
+            <><span className="font-medium text-flame">Choose photos or files</span>, or drop them here</>
+          )}
         </p>
         <p className="mt-1 text-xs text-ink/45">
-          A model (STL, 3MF, STEP, OBJ, ZIP) or a photo or sketch of what you need · up to {MAX_FILE_MB} MB each
+          Photos or a sketch of what you need, or a model (STL, 3MF, STEP, OBJ, ZIP) · up to {MAX_FILES} files, {MAX_FILE_MB} MB each
         </p>
         <input
           ref={inputRef}

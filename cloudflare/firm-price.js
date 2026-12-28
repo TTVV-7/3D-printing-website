@@ -5,11 +5,11 @@
 // maths the form uses (src/lib/firmPrice.js).
 import { estimate as cfg } from "../site.config.js";
 import { firmPrice, sliceOptions, typeOf } from "../src/lib/firmPrice.js";
+import { isPhoto } from "../src/lib/photos.js";
 import { findSlice, sliceQuery } from "./slice.js";
 
 const FILE = /^requests\/[\w-]{1,40}\/[^/\\]{1,140}$/;
 const COLOUR = /^(#[0-9a-f]{6}|[a-z-]{0,20})$/i;
-const PHOTO = /\.(jpe?g|png|heic)$/i;
 const MAX_MODELS = 10;
 
 // The R2 key in a file's link (/api/sticker-file?p=...), or null.
@@ -36,7 +36,7 @@ async function priceOf(env, entry) {
   const files = Array.isArray(entry.files) ? entry.files : [];
   // Anything besides sliced models and photos needs a look first.
   if (!env.SLICER || entry.url || files.some((f) => f?.kind === "personalise")) return null;
-  const models = files.filter((f) => !PHOTO.test(f?.name || ""));
+  const models = files.filter((f) => !isPhoto(f?.name));
   const options = sliceOptions(entry, cfg);
   if (!options || !models.length || models.length > MAX_MODELS) return null;
 

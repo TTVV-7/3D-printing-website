@@ -8,11 +8,12 @@
 // short-lived presigned URL for exactly one requests/<id>/<file> path.
 // Files are private; api/sticker-file.js serves them by link.
 import { MAX_FILE_BYTES } from "../src/lib/limits.js";
+import { PHOTO_EXTENSIONS } from "../src/lib/photos.js";
 import { handleUploadPresigned } from "@vercel/blob/client";
 import { issueSignedToken } from "@vercel/blob";
 
 // Logos come as .svg, .ai or .eps too; api/sticker-file.js serves those as downloads.
-export const QUOTE_EXTENSIONS = [".stl", ".3mf", ".obj", ".step", ".stp", ".gcode", ".zip", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".pdf", ".svg", ".ai", ".eps"];
+export const QUOTE_EXTENSIONS = [".stl", ".3mf", ".obj", ".step", ".stp", ".gcode", ".zip", ...PHOTO_EXTENSIONS, ".pdf", ".svg", ".ai", ".eps"];
 const PATH = /^requests\/[\w-]{1,40}\/[^/\\]{1,120}$/;
 
 export default async function handler(req, res) {
