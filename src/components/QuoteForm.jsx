@@ -14,9 +14,8 @@ import { modelScale } from "../personalise/units.js";
 import { Swatches } from "../colours/Swatches.jsx";
 import { EMPTY_COLOUR, colourNote, nameOf, hexOf as paletteHex } from "../colours/palette.js";
 import { coloursPicked, areasOf, useColouredFiles } from "../colours/useColouredFiles.js";
+import { PHOTO_EXTENSIONS } from "../lib/photos.js";
 import { pickupBanner, pickupTitle } from "../lib/pickup.js";
-
-const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".heic"];
 
 const MATERIALS = [
   { value: "", label: "Not sure, recommend one" },
@@ -197,7 +196,7 @@ export function QuoteForm({
   // Things the slicer can't put a price on keep the whole request an estimate.
   const needsALook =
     Boolean(form.url.trim()) ||
-    files.some((f) => ![...IMAGE_EXTENSIONS, ".stl", ".3mf"].some((x) => f.name.toLowerCase().endsWith(x))) ||
+    files.some((f) => ![...PHOTO_EXTENSIONS, ".stl", ".3mf"].some((x) => f.name.toLowerCase().endsWith(x))) ||
     estimate.parts.some((p) => p.status === "ok" && sentAs(p).state === "failed") ||
     Object.values(personalise).some((v) => v?.items?.some((it) => !isEmpty(it)));
   const firm = useFirmPrice({ ...estimate, parts: toSlice }, form, needsALook);
@@ -399,7 +398,7 @@ export function QuoteForm({
             // Some of what was sent still needs pricing by hand.
             partial:
               Boolean(form.url.trim()) ||
-              uploaded.some((f) => needsHandPricing(f, IMAGE_EXTENSIONS)),
+              uploaded.some((f) => needsHandPricing(f, PHOTO_EXTENSIONS)),
           }
         : null,
       shipping: deliveryEntry(delivery),

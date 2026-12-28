@@ -5,11 +5,12 @@
 // panel; without the random suffix Blob adds to every name a file can't be
 // found, so the links can't be guessed.
 import { get } from "@vercel/blob";
+import { PHOTO_TYPES } from "../src/lib/photos.js";
 import { QUOTE_EXTENSIONS } from "./quote-upload.js";
 
 const STICKER = /^stickers\/[\w-]+\/[\w-]+\.png$/;
 const QUOTE = /^requests\/[\w-]{1,40}\/[^/\\]{1,140}$/;
-const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".heic": "image/heic", ".pdf": "application/pdf" };
+const TYPES = { ...PHOTO_TYPES, ".pdf": "application/pdf" };
 const extOf = (p) => p.slice(p.lastIndexOf(".")).toLowerCase();
 
 export default async function handler(req, res) {
