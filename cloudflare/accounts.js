@@ -14,11 +14,12 @@
 //   POST /api/account/designs        save a design {id, kind, title, preview, data}
 //   GET  /api/account/designs?id=    one design, whole (to open a part again)
 //   DELETE /api/account/designs?id=
-//   GET  /api/account/orders         every order (admins only)
+//   GET  /api/account/orders         every order (admins; viewers get them
+//                                    without prices or contact details)
 //   POST /api/account/orders         set an order's status {id, status, note,
 //                                    tracking}; "shipped" and "ready" email the
 //                                    customer (admins only)
-//   GET  /api/account/order-files?id= every file on an order (admins only)
+//   GET  /api/account/order-files?id= every file on an order (admins, viewers)
 //   /api/account/timelapses, /api/account/timelapse
 //                                    print timelapses on orders: see
 //                                    cloudflare/timelapses.js
@@ -29,6 +30,7 @@
 import { site } from "../site.config.js";
 import { esc, layout, sendMail, EMAIL } from "../api/_mail.js";
 import { ensureColumns } from "./events.js";
+import { viewerOrder } from "../src/lib/orderView.js";
 import { spotOf } from "../src/lib/pickup.js";
 import { adminTimelapses, serveTimelapse, timelapsesFor } from "./timelapses.js";
 
@@ -82,6 +84,13 @@ export const admins = (env) =>
     .split(",")
     .map(normal)
     .filter(Boolean);
+
+// People who can look at every order but change nothing: the emails in the
+// secret ORDER_VIEWERS (comma-separated). They get viewerOrder()'s copy
+// (src/lib/orderView.js) and none of the other admin pages. A secret, never
+// site.config.js: this repo is public.
+const viewers = (env) => (env.ORDER_VIEWERS || "").split(",").map(normal).filter(Boolean);
+const canView = (env, user) => Boolean(user && (admins(env).includes(user.email) || viewers(env).includes(user.email)));
 
 export async function currentUser(request, env) {
   const token = cookies(request).py_session;
@@ -334,6 +343,7 @@ async function me(request, env) {
   return json({
     user,
     admin: admins(env).includes(user.email),
+    viewer: viewers(env).includes(user.email) && !admins(env).includes(user.email),
     statuses: STATUSES,
     orders: orders.results.map((o) => ({ ...orderOut(o), timelapses: videos[o.id] || [] })),
     designs: designs.results.map((d) => ({ ...d, data: d.kind === "part" ? null : JSON.parse(d.data) })),
@@ -380,9 +390,12 @@ async function designs(request, env) {
 
 async function adminOrders(request, env) {
   const user = await currentUser(request, env);
-  if (!user || !admins(env).includes(user.email)) return json({ error: "Not found" }, 404);
+  if (!canView(env, user)) return json({ error: "Not found" }, 404);
+  const admin = admins(env).includes(user.email);
+  if (!admin && request.method !== "GET") return json({ error: "You can look at orders but not change them" }, 403);
   if (request.method === "GET") {
     const rows = await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 200").all();
+    if (!admin) return json({ orders: rows.results.map((o) => viewerOrder(adminOrderOut(o))), statuses: STATUSES });
     const videos = await timelapsesFor(env, rows.results);
     return json({ orders: rows.results.map((o) => ({ ...adminOrderOut(o), timelapses: videos[o.id] || [] })), statuses: STATUSES });
   }
@@ -433,7 +446,7 @@ async function adminOrders(request, env) {
 const uploadName = (key) => key.split("/").pop().replace(/-[0-9a-f]{21}(?=\.[^.]*$|$)/, "");
 async function orderFiles(request, env) {
   const user = await currentUser(request, env);
-  if (!user || !admins(env).includes(user.email)) return json({ error: "Not found" }, 404);
+  if (!canView(env, user)) return json({ error: "Not found" }, 404);
   const id = new URL(request.url).searchParams.get("id") || "";
   const order = await env.DB.prepare("SELECT * FROM orders WHERE id = ?").bind(id).first();
   if (!order) return json({ error: "No such order" }, 404);
