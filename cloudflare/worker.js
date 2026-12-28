@@ -31,7 +31,7 @@ import modelFile from "./model-file.js";
 import { event, stats } from "./events.js";
 import { passesTurnstile } from "./turnstile.js";
 import { accountRoutes, recordOrder } from "./accounts.js";
-import { sendPickupCopy } from "./pickup-copy.js";
+import { notePickupContact, sendPickupCopy } from "./pickup-copy.js";
 import { galleryPage, galleryRoutes } from "./gallery.js";
 import { adminStats } from "./stats.js";
 import { etransfers, receiveEmail } from "./etransfers.js";
@@ -102,6 +102,15 @@ function proxyToStore(request, url, body) {
   });
 }
 
+// The same text with the pickup contact noted (pickup-copy.js).
+function withPickupNote(text) {
+  try {
+    return JSON.stringify(notePickupContact(JSON.parse(text)));
+  } catch {
+    return text;
+  }
+}
+
 // A quote form request with its firm price worked out again (firm-price.js).
 // Anything that isn't JSON goes through as it came.
 async function checkedPrice(request, env, options) {
@@ -125,7 +134,7 @@ async function confirmQuote(request, env, ctx) {
 // A quote request on its way to the store backend: once it's saved there,
 // it's also recorded for the customer's account (cloudflare/accounts.js).
 async function quoteRequest(request, env, url) {
-  const text = await checkedPrice(request, env, { note: true });
+  const text = withPickupNote(await checkedPrice(request, env, { note: true }));
   const res = await proxyToStore(request, url, text);
   if (res.ok) {
     try {
@@ -182,6 +191,6 @@ async function handle(request, env, ctx) {
   const route = Object.hasOwn(routes, name) ? routes[name] : null;
   if (route) return route(request, env, ctx);
   if (name === "print-requests" && request.method === "POST") return quoteRequest(request, env, url);
-  if (name === "notify-request" && request.method === "POST") return proxyToStore(request, url, await checkedPrice(request, env, { note: true }));
+  if (name === "notify-request" && request.method === "POST") return proxyToStore(request, url, withPickupNote(await checkedPrice(request, env, { note: true })));
   return proxyToStore(request, url);
 }

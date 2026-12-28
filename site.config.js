@@ -44,9 +44,8 @@ export const site = {
   //   area    the neighbourhood, shown beside the name
   //   note    shown to the customer when they pick it
   //   flag    true: the order email you get is marked loudly with this spot
-  //   notify  email addresses that get a copy of each order picked up here
-  //           (the person who hands it over). Empty: nobody, and your order
-  //           email says to forward it instead.
+  // Someone else hands over pickups at a spot? Put their email in the Worker
+  // secret PICKUP_NOTIFY_<KEY>, never here (CLOUDFLARE.md, "Pickup contacts").
   pickupSpots: [
     { key: "vancouver", name: "Vancouver", area: "Mount Pleasant" },
     {
@@ -55,14 +54,12 @@ export const site = {
       area: "near BCIT / Deer Lake",
       note: "Burnaby pickup isn't available for every order. I'll confirm it with your quote.",
       flag: true,
-      notify: [],
     },
     {
       key: "south-surrey",
       name: "South Surrey",
       note: "South Surrey pickup isn't available for every order. I'll confirm it with your quote.",
       flag: true,
-      notify: [],
     },
   ],
 

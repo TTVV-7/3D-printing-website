@@ -105,6 +105,16 @@ Interac's "You've received..." emails become payments on `/account/` → Stats
 3. Gmail filter: from `notify@payments.interac.ca`, subject `You've received`
    → forward to that address. Leave "forward all mail" off.
 
+## Pickup contacts
+
+Someone else can hand over the pickups at a spot. Add a Worker secret named
+`PICKUP_NOTIFY_` plus the spot's key (`PICKUP_NOTIFY_SOUTH_SURREY`,
+`PICKUP_NOTIFY_BURNABY`) holding their email, or several separated by commas.
+They get a short copy of each new request picked up there: what it is, how
+many and the customer's first name (`cloudflare/pickup-copy.js`).
+inquiries@printyours.ca is copied on the same email. Delete the
+secret to stop. Keep the addresses out of this repo.
+
 ## Not carried over
 
 - Files uploaded before the switch stay in Vercel Blob. Their links in old
