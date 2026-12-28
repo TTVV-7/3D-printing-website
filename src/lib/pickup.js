@@ -38,3 +38,11 @@ export const pickupTitle = (spot) => (spot?.flag ? `[${spot.name} pickup] ` : ""
 // need to forward it. Only the server knows (api/_pickup.js).
 export const contactNoted = (details, spot) =>
   String(details || "").replace(forwardLine(spot), `Your ${spot.name} contact gets their own short copy of this.`);
+
+// The details without those lines, for the customer's own email.
+export function withoutBanner(details, spot) {
+  const banner = pickupBanner(spot).filter(Boolean);
+  if (!banner.length) return String(details || "");
+  const drop = new Set([...banner, ...banner.map((line) => contactNoted(line, spot))]);
+  return String(details || "").split("\n").filter((line) => !drop.has(line)).join("\n").trim();
+}
