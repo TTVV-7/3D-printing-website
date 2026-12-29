@@ -4,10 +4,13 @@
 // sending files. Read from the events table (cloudflare/events.js) and the
 // orders and users tables (cloudflare/accounts.js).
 //
-//   GET /api/account/stats?days=30   admins only (anyone else gets a 404)
+//   GET /api/account/stats?days=30   admins; viewers (ORDER_VIEWERS) get it
+//                                    without money, customers or the activity
+//                                    list; anyone else gets a 404
 //
 // Times are bucketed in Vancouver time, so "3 pm" means 3 pm in the shop.
-import { currentUser, admins } from "./accounts.js";
+import { viewerStats } from "../src/lib/orderView.js";
+import { currentUser, admins, canView } from "./accounts.js";
 import { ensureColumns } from "./events.js";
 
 const TZ = "America/Vancouver";
@@ -61,7 +64,7 @@ const place = (r) => [r.city, r.region, r.country].filter(Boolean).join(", ");
 export async function adminStats(request, env) {
   if (!env.DB) return json({ error: "No database bound (DB)" }, 503);
   const user = await currentUser(request, env);
-  if (!user || !admins(env).includes(user.email)) return json({ error: "Not found" }, 404);
+  if (!canView(env, user)) return json({ error: "Not found" }, 404);
   await ensureColumns(env);
 
   const asked = Number(new URL(request.url).searchParams.get("days"));
@@ -161,7 +164,7 @@ export async function adminStats(request, env) {
   }
   const newAccounts = users.filter((u) => u.created_at > new Date(Date.now() - days * 86400000).toISOString().replace("T", " ").slice(0, 19)).length;
 
-  return json({
+  const out = {
     days,
     tz: TZ,
     totals: {
@@ -190,5 +193,6 @@ export async function adminStats(request, env) {
     events: names,
     customers: [...customers.values()].sort((a, b) => b.last.localeCompare(a.last)),
     recent: recent.map((r) => ({ ...r, detail: parse(r.detail, null), place: place(r) })),
-  });
+  };
+  return json(admins(env).includes(user.email) ? out : viewerStats(out));
 }

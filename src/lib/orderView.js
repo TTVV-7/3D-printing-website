@@ -70,3 +70,28 @@ export function viewerOrder(o) {
     },
   };
 }
+
+// What a viewer gets of the Stats tab (cloudflare/stats.js): counts only. No
+// quoted value, no customers, and no activity list (its details can hold
+// prices and follow one person around). Listed one by one, so anything added
+// to the stats later stays hidden until it's added here.
+export function viewerStats(s) {
+  const { visits, pageViews, visitors, returning, remembered, orders, kinds, files, uploaders, newAccounts } = s.totals;
+  return {
+    days: s.days,
+    tz: s.tz,
+    totals: { visits, pageViews, visitors, returning, remembered, orders, kinds, files, uploaders, newAccounts },
+    previous: s.previous,
+    daily: s.daily,
+    heat: s.heat,
+    pages: s.pages,
+    // A checkout button's label can hold what someone was about to pay.
+    clicks: s.clicks.map((c) => ({ ...c, label: String(c.label).replace(/\$\s?\d[\d,.]*/g, "$…") })),
+    sources: s.sources,
+    countries: s.countries,
+    cities: s.cities,
+    orderPlaces: s.orderPlaces,
+    devices: s.devices,
+    events: s.events,
+  };
+}

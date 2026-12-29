@@ -87,10 +87,11 @@ export const admins = (env) =>
 
 // People who can look at every order but change nothing: the emails in the
 // secret ORDER_VIEWERS (comma-separated). They get viewerOrder()'s copy
-// (src/lib/orderView.js) and none of the other admin pages. A secret, never
+// (src/lib/orderView.js), the Stats tab without money or customers, and none
+// of the other admin pages. A secret, never
 // site.config.js: this repo is public.
 const viewers = (env) => (env.ORDER_VIEWERS || "").split(",").map(normal).filter(Boolean);
-const canView = (env, user) => Boolean(user && (admins(env).includes(user.email) || viewers(env).includes(user.email)));
+export const canView = (env, user) => Boolean(user && (admins(env).includes(user.email) || viewers(env).includes(user.email)));
 
 export async function currentUser(request, env) {
   const token = cookies(request).py_session;

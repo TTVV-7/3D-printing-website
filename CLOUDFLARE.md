@@ -121,8 +121,9 @@ Add a Worker secret `ORDER_VIEWERS` holding their email (or several, separated
 by commas). When they sign in at `/account/` with it, they get an **All orders**
 tab: every order, its files and status, the customer's first name and where it's
 going. No prices, emails, phones, addresses, notes or tracking numbers
-(`src/lib/orderView.js` picks what goes out), no Stats, and nothing they can
-change. Delete the secret to stop. Keep the addresses out of this repo.
+(`src/lib/orderView.js` picks what goes out). They also get a **Stats** tab:
+visits, orders and files as counts, with no money, e-transfers, customer list or
+latest activity. They can't change anything. Delete the secret to stop. Keep the addresses out of this repo.
 
 ## Not carried over
 

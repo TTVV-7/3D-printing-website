@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { viewerDetails, viewerOrder } from "./orderView.js";
+import { viewerDetails, viewerOrder, viewerStats } from "./orderView.js";
 
 const order = {
   id: "abc", email: "owen.sample@example.com", kind: "quote", title: "[Burnaby pickup] Stove knob, call 604-555-0123 or owen.sample@example.com",
@@ -40,4 +40,16 @@ test("keeps a delivery line the customer wrote, and says where pickups go", () =
 
 test("an order from before requests were saved still shows", () => {
   assert.equal(viewerOrder({ ...order, request: null }).request, null);
+});
+
+test("a viewer's stats have counts, and no money, customers or activity", () => {
+  const out = viewerStats({
+    days: 30, tz: "America/Vancouver", totals: { visits: 9, orders: 2, revenue: 41.5, added_later: "hush" }, previous: { visits: 4 }, daily: [], heat: {}, pages: [{ page: "/", n: 3 }],
+    clicks: [{ label: "Pay $1,041.50 now", n: 1 }], sources: [], countries: [], cities: [], orderPlaces: [], devices: [], events: [],
+    customers: [{ email: "owen@example.com", total: 41.5 }], recent: [{ detail: { price: 41.5 } }], added_later: "hush",
+  });
+  const text = JSON.stringify(out);
+  for (const hidden of ["41.5", "1,041", "@", "revenue", "customers", "recent", "hush"]) assert.ok(!text.includes(hidden), hidden);
+  assert.equal(out.totals.orders, 2);
+  assert.equal(out.clicks[0].label, "Pay $… now");
 });
