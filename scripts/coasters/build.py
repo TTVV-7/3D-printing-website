@@ -64,7 +64,7 @@ class Presets:
     """Snapmaker's own settings from the repository of its Orca app, with the G-code of the app installed on the Mac (2.4.2)."""
     BASE = "https://raw.githubusercontent.com/Snapmaker/OrcaSlicer/v2.4.1/resources/profiles/"; V = "Snapmaker"
     MACHINE, PROCESS, FILAMENT = "Snapmaker U1 (0.4 nozzle)", "0.20mm Standard @Snapmaker U1 (0.4 nozzle)", "Generic PLA"
-    GCODE, SHIFT, TOWER = "u1-0.4-nozzle.json", (.5, 1), ("217", "118")
+    BED, GCODE, SHIFT, TOWER = 270, "u1-0.4-nozzle.json", (.5, 1), ("217", "118")
     def __init__(s): idx = s.get(s.V + ".json"); s.path = {(k.split("_")[0], e["name"]): e["sub_path"] for k in ("machine_list", "process_list", "filament_list") for e in idx[k]}
     def get(s, sub):
         f = Path("/tmp/profiles") / s.V / sub
@@ -88,8 +88,9 @@ class Presets:
 
 def arrays(m): k = m.to_mesh(); V, F = np.array(k.vert_properties)[:, :3], np.asarray(k.tri_verts); V[V[:, 2] < .02, 2] = 0; return V, F
 
-def write(path, title, pieces, at, colours, presets, extra):
-    """pieces: [(name, [(filament, solid)])], at: where the middle of each goes on the bed."""
+def write(path, title, pieces, at, colours, presets, extra, plate=None, names=None):
+    """pieces: [(name, [(filament, solid)])], at: where the middle of each goes on the bed. plate: which plate each is on (0, 1), names: the plates' names."""
+    plate = plate or [0] * len(pieces); names = names or [title]; at = [(x + p * presets.BED * 1.2, y) for (x, y), p in zip(at, plate)]
     res, items, objs, inst, n = [], [], [], [], 0
     for (name, ps), (x, y) in zip(pieces, at):
         comps = parts = ""
@@ -108,8 +109,8 @@ def write(path, title, pieces, at, colours, presets, extra):
         z.writestr("_rels/.rels", head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
         z.writestr("3D/3dmodel.model", head + '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">'
                    f'<metadata name="Application">BambuStudio-02.00.00.00</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><metadata name="Title">{title}</metadata><resources>{"".join(res)}</resources><build>{"".join(items)}</build></model>')
-        z.writestr("Metadata/model_settings.config", head + "<config>" + "".join(objs) + f'<plate><metadata key="plater_id" value="1"/><metadata key="plater_name" value="{title}"/><metadata key="locked" value="false"/>{"".join(inst)}</plate></config>')
-        z.writestr("Metadata/project_settings.config", json.dumps(presets.settings(colours, extra) | {"wipe_tower_x": [presets.TOWER[0]], "wipe_tower_y": [presets.TOWER[1]]}, indent=1))
+        z.writestr("Metadata/model_settings.config", head + "<config>" + "".join(objs) + "".join(f'<plate><metadata key="plater_id" value="{k + 1}"/><metadata key="plater_name" value="{t}"/><metadata key="locked" value="false"/>{"".join(m for m, p in zip(inst, plate) if p == k)}</plate>' for k, t in enumerate(names)) + "</config>")
+        z.writestr("Metadata/project_settings.config", json.dumps(presets.settings(colours, extra) | {"wipe_tower_x": [presets.TOWER[0]] * len(names), "wipe_tower_y": [presets.TOWER[1]] * len(names)}, indent=1))
 
 if __name__ == "__main__":
     P = Presets(); TILES = [(55, 187), (159, 187), (55, 83), (159, 83)]

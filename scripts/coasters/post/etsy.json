@@ -1,6 +1,6 @@
 {
- "title": "Drink Coasters Set of 4, Truck, Tugboat, Moon Rover and UFO, Double Sided 3D Printed Coasters, Made in Canada",
- "description": "Four coasters with a picture on the front and a message on the back. Flip them over when the mood changes.\n\nTHE SET\n- Highway truck: \"Take the long way\"\n- Tugboat: \"Small boat, big pull\"\n- Moon rover: \"No traffic up here\"\n- Flying saucer: \"Just visiting\"\n\nThe drawings are our own, made for World Drive. The backs also say World Drive and Made in Canada.\n\nDETAILS\n- Set of 4, one of each design\n- 100 mm across (about 4 inches) and 4.4 mm thick\n- Black, white, blue and yellow. The colours are printed in, not painted or stuck on\n- The picture is level, so your mug or glass stands flat, and a raised rim helps hold drips\n- 3D printed in PLA, a plant-based plastic, in Vancouver, Canada\n\nGOOD TO KNOW\n- Best for cold and warm drinks. PLA can soften under a very hot mug or pot, so please don't use them as trivets\n- Wipe clean with a damp cloth. Not dishwasher safe\n- You may see fine layer lines, which are normal for 3D printing\n\nEach set is printed to order.\n\nThe designs were made with the help of AI tools, and the coasters are printed and checked by us.",
+ "title": "Drink Coasters Set of 4 with Optional Skyline Holder, Truck, Tugboat, Moon Rover and UFO, 3D Printed, Made in Canada",
+ "description": "Four coasters with a picture on the front and a message on the back. Flip them over when the mood changes.\n\nTHE SET\n- Highway truck: \"Take the long way\"\n- Tugboat: \"Small boat, big pull\"\n- Moon rover: \"No traffic up here\"\n- Flying saucer: \"Just visiting\"\n\nThe drawings are our own, made for World Drive. The backs also say World Drive and Made in Canada.\n\nTHE HOLDER (optional)\nA black city skyline that keeps all four coasters stacked, with a gap on two sides so you can lift them out. Choose \"Set of 4 with holder\" to add it.\n\nDETAILS\n- Set of 4, one of each design\n- 100 mm across (about 4 inches) and 4.4 mm thick\n- Black, white, blue and yellow. The colours are printed in, not painted or stuck on\n- The picture is level, so your mug or glass stands flat, and a raised rim helps hold drips\n- 3D printed in PLA, a plant-based plastic, in Vancouver, Canada\n\nGOOD TO KNOW\n- Best for cold and warm drinks. PLA can soften under a very hot mug or pot, so please don't use them as trivets\n- Wipe clean with a damp cloth. Not dishwasher safe\n- You may see fine layer lines, which are normal for 3D printing\n\nEach set is printed to order.\n\nThe designs were made with the help of AI tools, and the coasters are printed and checked by us.",
  "tags": [
   "coaster set",
   "drink coasters",
@@ -21,8 +21,10 @@
  "category": "Home & Living > Kitchen & Dining > Drink & Barware > Coasters",
  "photos_in_order": [
   "0-front-plain.jpg",
+  "5-in-holder.jpg",
   "2-backs.jpg",
   "3-mug-and-glass.jpg",
+  "6-holder-empty.jpg",
   "4-stack.jpg"
  ],
  "who_made": "I did",
@@ -33,11 +35,24 @@
  ],
  "processing_profile": "Made to order (3-5 days)",
  "delivery_profile": "Home / Default (Calculated)",
- "packed_weight_g": 150,
+ "packed_weight_g": 200,
  "packed_size_cm": [
   15,
-  12,
-  4
+  13,
+  6
  ],
- "width_cm": 10
+ "width_cm": 10,
+ "variations": {
+  "name": "Set",
+  "options": [
+   {
+    "option": "Set of 4 coasters",
+    "price_CAD": 28
+   },
+   {
+    "option": "Set of 4 with holder",
+    "price_CAD": 38
+   }
+  ]
+ }
 }
