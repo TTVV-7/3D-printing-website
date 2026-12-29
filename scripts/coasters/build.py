@@ -43,12 +43,15 @@ def opening(a, half=.34):
     """1 away from the two finger gaps (front and back), 0 inside them."""
     d = min(abs((a - g + math.pi) % (2 * math.pi) - math.pi) for g in (math.pi / 2, 3 * math.pi / 2)); return min(max((d - half) / .06, 0), 1)
 
+FLOOR = 2.4
 def holder(kind, logo=True):
     """The holder, with the Print Yours logo level with its underside: white, or beige on the log."""
     parts = tray(kind)
     if not logo: return parts
     ink = "beige" if kind == "log" else "white"; mark = slab(af.scale(backs.logo(), -1, 1, origin=(0, 0)), 0, INK); (base, body), rest = parts[0], dict(parts[1:])
-    return [(base, body - mark - mark.translate([0, 0, -.3]))] + list({**rest, ink: rest.get(ink, Manifold()) + mark}.items())
+    body = body - mark - mark.translate([0, 0, -.3]); inside = {"west-coast": backs.sea_level, "log": backs.out_of_logs}.get(kind)          # World Drive's stays plain, as photographed
+    if inside: top = slab(inside().buffer(-.2).buffer(.2), FLOOR - INK, FLOOR); body = body - top - top.translate([0, 0, .3]); mark = mark + top
+    return [(base, body)] + list({**rest, ink: rest.get(ink, Manifold()) + mark}.items())
 
 def tray(kind):
     if kind == "log":

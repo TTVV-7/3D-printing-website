@@ -74,3 +74,29 @@ def logo(mark=46, word=80):
     def put(g, k, y): a, b, c, d = g.bounds; return af.translate(af.scale(g, k, k, origin=(0, 0)), -k * (a + c) / 2, y - k * (b + d) / 2)
     m, w = svg(MARK), svg(WORDMARK); h = lambda g: g.bounds[3] - g.bounds[1]
     g = put(m, mark / h(m), 9).buffer(-.12).union(put(w, word / (w.bounds[2] - w.bounds[0]), -24)); return g.buffer(.03).simplify(.01)
+
+# inside the holders: what you see once the last coaster is out, in the holder's own second colour
+def sea_level():
+    sail = unary_union([poly((-1, 25), (-1, 43), (-13, 25), r=.4), poly((1.2, 25), (1.2, 39), (10.5, 25), r=.4), poly((-13, 23), (12, 23), (8, 18), (-9, 18), r=.6)])
+    waves_ = [ripple(2.2, y, 1.4, 14, s, -x, x) for y, s, x in ((13.6, 3.5, 39), (8.4, 3.5, 42))]
+    f = ell(0, 0, 10, 4.6).union(poly((7, 0), (15.5, 5.6), (13, 0), (15.5, -5.6), r=.5)).difference(circ(-5.6, 1.1, 1.1)).difference(line(.9, *curve((-2, 3.4), (-.6, 0), (-2, -3.4), closed=False)))
+    from shapely import affinity as af
+    small = af.translate(af.scale(f, -.62, .62, origin=(0, 0)), 17, -33)
+    bubbles = [circ(x, y, r) for x, y, r in ((-21, -17.5, 1.5), (-24, -13.6, 1), (8.4, -28.6, 1.1), (6, -25, .8))]
+    star5 = Polygon([((5 if k % 2 == 0 else 2.3) * math.sin(k * math.pi / 5), (5 if k % 2 == 0 else 2.3) * math.cos(k * math.pi / 5)) for k in range(10)]).buffer(.7)
+    weed = [line(1.8, *[(x + 1.3 * math.sin(k * .55 + p), y0 + k * h / 12) for k in range(13)]) for x, y0, h, p in ((-19, -38, 11, 0), (-14, -40.5, 13, 1.4), (-9, -41.5, 10, .4))]
+    return unary_union([sail, *waves_, lettering("SEA LEVEL", 13, -9, 74), af.translate(f, -9 + 2, -19), small, *bubbles, *weed, af.translate(af.rotate(star5, 12), 27, -22)])
+
+def out_of_logs():
+    flame = blob((0, 36), (3.4, 27), (9.6, 21), (11.4, 12), (7, 3.6), (0, 1.6), (-7, 3.6), (-11.4, 12), (-8.6, 19), (-6, 16), (-3.4, 25))
+    inner = blob((.6, 20), (4.6, 13), (4.6, 7.4), (0, 4.4), (-4.6, 7.4), (-4.2, 12), (-1.4, 14))
+    fire = flame.difference(inner.buffer(.9)).union(inner.buffer(-.5))
+    logs = []
+    for s in (1, -1):
+        bar = line(6.4, (-17 * s, -7.4), (17 * s, .6 - 1)); end = circ(17 * s, -.4, 3.2)
+        g = bar.difference(end.exterior.buffer(.45)).difference(circ(17 * s, -.4, 1.3).exterior.buffer(.4)); logs.append(g)
+    top = logs[0]; under = logs[1].difference(line(6.4, (-17, -7.4), (17, -.4)).buffer(1))
+    fire = fire.difference(unary_union([line(6.4, (-17 * s, -7.4), (17 * s, -.4)) for s in (1, -1)]).buffer(1))
+    woods = [tree(x, y, h, w) for x, y, h, w in ((-33, -7, 25, 7.4), (-23, 5, 17, 5), (33, -7, 25, 7.4), (23, 5, 17, 5))]
+    stars = [star(x, y, r) for x, y, r in ((-14, 33, 3.4), (15, 35, 3), (-24, 30, 2.4), (24, 29, 2.6))]
+    return unary_union([fire, top, under, lettering("OUT OF", 11.5, -24, 60), lettering("LOGS", 11.5, -37.4, 60), *woods, *stars])
