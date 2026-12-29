@@ -5,15 +5,11 @@
 import { esc, layout, sendMail } from "../api/_mail.js";
 import { pickupContacts } from "../api/_pickup.js";
 import { deliveryOf } from "./accounts.js";
+import { withoutContact } from "../src/lib/orderView.js";
 import { contactNoted, spotLabel, spotNamed } from "../src/lib/pickup.js";
 
 // Copied on every one of these, and where replies go.
 const SHOP = "inquiries@printyours.ca";
-
-// Customers sometimes type their email or phone into the description, which
-// is what the title is made from.
-const withoutContact = (s) =>
-  s.replace(/[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+/g, "(email)").replace(/(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, "(phone)");
 
 // The request with your order email's "Remember to forward this" line changed
 // when the spot has a contact.
