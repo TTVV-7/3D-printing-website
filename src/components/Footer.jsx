@@ -22,6 +22,8 @@ const PAGES = [
   { href: "/stickers/", label: "Thermal stickers" },
   { href: "/models/", label: "Shop" },
   { href: "/gridfinity/", label: "Gridfinity" },
+  { href: "/guides/", label: "Guides" },
+  { href: "/work/", label: "Projects" },
 ];
 
 export function Footer({ home = "" }) {

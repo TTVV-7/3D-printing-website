@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { AREAS, areaKeys, areaPath, faqFor, spotFor } from "./src/area/areas.js";
+import { contentPages, hubs } from "./src/content/pages.js";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
@@ -213,6 +214,8 @@ const pageData = {
     breadcrumbs("Gridfinity", "/gridfinity/"),
   ],
   ...Object.fromEntries(areaKeys.map((k) => [`${areaPath(k)}index.html`, areaData(k)])),
+  // The other guide and project pages get theirs in scripts/prerender.js.
+  "/guides/index.html": [breadcrumbs(hubs["/guides/"].h1, "/guides/")],
   "/design/index.html": [
     {
       "@context": "https://schema.org",
@@ -277,6 +280,10 @@ function llmsTxt() {
     "",
     ...areaKeys.map((k) => `- [${AREAS[k].h1}](${url}${areaPath(k)}): ${AREAS[k].description}`),
     "",
+    "## Guides and projects",
+    "",
+    ...contentPages.map((p) => `- [${p.h1}](${url}${p.path}): ${p.description}`),
+    "",
     "## Services and prices (CAD, before tax)",
     "",
     services,
@@ -305,6 +312,13 @@ function llmsTxt() {
 
 // %AREA_*% in a pickup-area page's HTML (3d-printing/<key>/index.html).
 const attr = (v) => v.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+// %PAGE_*% in guides/index.html, the guides list (and, via scripts/prerender.js,
+// the template for every guide and project page).
+function fillPage(html, path) {
+  if (path !== "/guides/index.html") return html;
+  const h = hubs["/guides/"];
+  return html.replaceAll("%PAGE_TITLE%", attr(h.title)).replaceAll("%PAGE_DESCRIPTION%", attr(h.description)).replaceAll("%PAGE_H1%", attr(h.h1));
+}
 function fillArea(html, path) {
   const key = /^\/3d-printing\/([\w-]+)\/index\.html$/.exec(path)?.[1];
   if (!key || !AREAS[key]) return html;
@@ -322,7 +336,7 @@ function seo() {
     // "pre" so placeholders are filled before Vite parses the URLs in <link> tags.
     transformIndexHtml: {
       order: "pre",
-      handler: (html, ctx) => fillArea(html, ctx.path)
+      handler: (html, ctx) => fillPage(fillArea(html, ctx.path), ctx.path)
         .replaceAll("%SITE_URL%", url)
         .replaceAll("%SITE_TITLE%", `${site.name} | ${site.tagline}`)
         .replaceAll("%SITE_DESCRIPTION%", site.description)
@@ -352,6 +366,9 @@ function seo() {
           `  <url><loc>${url}/stickers/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
           `  <url><loc>${url}/gridfinity/</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>\n` +
           areaKeys.map((k) => `  <url><loc>${url}${areaPath(k)}</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>\n`).join("") +
+          [...Object.keys(hubs), ...contentPages.map((p) => p.path)]
+            .map((p) => `  <url><loc>${url}${p}</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>${p.split("/").length > 3 ? 0.7 : 0.6}</priority></url>\n`)
+            .join("") +
           `  <url><loc>${url}/design/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
           `  <url><loc>${url}/gallery/</loc><lastmod>${lastmod}</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>\n` +
           // /bike/ is parked (still served, not listed).
@@ -395,6 +412,7 @@ export default defineConfig({
         design: fileURLToPath(new URL("./design/index.html", import.meta.url)),
         gallery: fileURLToPath(new URL("./gallery/index.html", import.meta.url)),
         gridfinity: fileURLToPath(new URL("./gridfinity/index.html", import.meta.url)),
+        guides: fileURLToPath(new URL("./guides/index.html", import.meta.url)),
         ...Object.fromEntries(areaKeys.map((k) => [`area-${k}`, fileURLToPath(new URL(`./3d-printing/${k}/index.html`, import.meta.url))])),
       },
     },
