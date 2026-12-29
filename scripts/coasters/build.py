@@ -43,7 +43,14 @@ def opening(a, half=.34):
     """1 away from the two finger gaps (front and back), 0 inside them."""
     d = min(abs((a - g + math.pi) % (2 * math.pi) - math.pi) for g in (math.pi / 2, 3 * math.pi / 2)); return min(max((d - half) / .06, 0), 1)
 
-def holder(kind):
+def holder(kind, logo=True):
+    """The holder, with the Print Yours logo level with its underside: white, or beige on the log."""
+    parts = tray(kind)
+    if not logo: return parts
+    ink = "beige" if kind == "log" else "white"; mark = slab(af.scale(backs.logo(), -1, 1, origin=(0, 0)), 0, INK); (base, body), rest = parts[0], dict(parts[1:])
+    return [(base, body - mark - mark.translate([0, 0, -.3]))] + list({**rest, ink: rest.get(ink, Manifold()) + mark}.items())
+
+def tray(kind):
     if kind == "log":
         o, i = draw.bark(55.6), draw.circ(0, 0, 51.6); return [("brown", ring(o, i, lambda a: LOW + opening(a) * (15.6 + 1.6 * math.sin(3 * a) + 1.1 * math.sin(7 * a + 1) - LOW)))]
     o, i = draw.circ(0, 0, 53.8), draw.circ(0, 0, 51.2)

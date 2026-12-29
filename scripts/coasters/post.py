@@ -11,7 +11,7 @@ class Bambu(B.Presets):
         return d | {"enable_prime_tower": "1", "flush_volumes_matrix": [str(vol(a, b)) for a in colours for b in colours], "flush_volumes_vector": ["140"] * (2 * n), "flush_multiplier": ["1"]}
 C = ["black", "white", "blue", "yellow"]; series, arts = draw.SETS["world-drive"]
 pieces = [(n, [({"orange": "yellow"}.get(c, c), m) for c, m in B.coaster(f(), n, series)]) for n, f in arts.items()]
-hold = ("World Drive holder", B.holder("world-drive"))
+hold = ("World Drive holder", B.holder("world-drive", logo=False))
 for site, P, at in (("snapmaker-U1", B.Presets(), [(55, 187), (159, 187), (55, 83), (159, 83)]), ("bambu-P1S", Bambu(), [(54, 183), (158, 183), (54, 77), (158, 77)])):
     raw, f = f"/tmp/coast/{site}.3mf", B.OUT / f"world-drive-coasters-{site}-0.4-nozzle.3mf"
     B.write(raw, "4 coasters: black, white, blue, yellow PLA, 0.4", pieces, at, C, P, {"ironing_type": "top"})
