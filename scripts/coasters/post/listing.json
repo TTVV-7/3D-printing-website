@@ -1,0 +1,33 @@
+{
+ "title": "World Drive coasters: truck, tug, rover, UFO",
+ "tags": [
+  "coaster",
+  "coasters",
+  "multicolor",
+  "truck",
+  "tugboat",
+  "space",
+  "ufo",
+  "drink coaster"
+ ],
+ "photos_in_order": [
+  "pictures/1-cover-all-four.jpg",
+  "pictures/2-backs.jpg",
+  "pictures/3-mug-and-glass.jpg",
+  "pictures/4-stack.jpg"
+ ],
+ "cover": "pictures/1-cover-all-four.jpg",
+ "license": "Standard Digital File License",
+ "price": "free",
+ "visibility": "public",
+ "snapmaker_space": {
+  "file": "files/world-drive-coasters-snapmaker-U1-0.4-nozzle.3mf",
+  "profile_name": "4 coasters: black, white, blue, yellow PLA, 0.4",
+  "text": "A set of four drink coasters with a flush four-colour picture on the front and a message on the back.\n\nThe four designs:\n- Highway truck: \"Take the long way\"\n- Tugboat: \"Small boat, big pull\"\n- Moon rover: \"No traffic up here\"\n- Flying saucer: \"Just visiting\"\n\nThey were drawn for World Drive (worlddrive.app). The backs also say World Drive and Made in Canada, because that is where ours were printed.\n\nEach coaster is 100 mm across and 4.4 mm thick. The picture is all one height, so a mug or glass stands flat, with thin grooves between the colours and a raised rim to hold drips.\n\nPrint settings: four colours of PLA (black, white, blue, yellow), 0.4 mm nozzle, 0.2 mm layers, no supports. Print them as placed, message side down. All four fit on one plate. The plate takes about 5 h 50 min and 94 g on a Snapmaker U1. Ironing is on for smooth tops. Turning it off saves about two hours on the U1 and gives a rougher top.\n\nYou can swap in any four colours. Keep a dark one for the base and a light one for the lettering.\n\nPLA can soften under a very hot mug. If you use yours for hot drinks, print them in PETG.\n\nThe photos show a real set printed in PLA with these four colours.\n\nThese models were made with AI tools."
+ },
+ "makerworld": {
+  "file": "files/world-drive-coasters-bambu-P1S-0.4-nozzle.3mf",
+  "profile_name": "4 coasters: black, white, blue, yellow PLA, 0.4",
+  "text": "A set of four drink coasters with a flush four-colour picture on the front and a message on the back.\n\nThe four designs:\n- Highway truck: \"Take the long way\"\n- Tugboat: \"Small boat, big pull\"\n- Moon rover: \"No traffic up here\"\n- Flying saucer: \"Just visiting\"\n\nThey were drawn for World Drive (worlddrive.app). The backs also say World Drive and Made in Canada, because that is where ours were printed.\n\nEach coaster is 100 mm across and 4.4 mm thick. The picture is all one height, so a mug or glass stands flat, with thin grooves between the colours and a raised rim to hold drips.\n\nPrint settings: four colours of PLA (black, white, blue, yellow), 0.4 mm nozzle, 0.2 mm layers, no supports. Print them as placed, message side down. All four fit on one plate. Our set was printed on a Snapmaker U1, where the plate takes about 5 h 50 min. The Bambu profile here uses the same models, but we have not printed it on a Bambu ourselves. It needs an AMS, and purging between colours adds time and filament. Ironing is on for smooth tops. Turning it off saves about two hours on the U1 and gives a rougher top.\n\nYou can swap in any four colours. Keep a dark one for the base and a light one for the lettering.\n\nPLA can soften under a very hot mug. If you use yours for hot drinks, print them in PETG.\n\nThe photos show a real set printed in PLA with these four colours.\n\nThese models were made with AI tools."
+ }
+}

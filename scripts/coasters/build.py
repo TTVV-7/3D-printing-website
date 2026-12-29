@@ -9,7 +9,7 @@ import backs, draw
 HERE = Path(__file__).parent; OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent; OUT.mkdir(parents=True, exist_ok=True); TMP = Path("/tmp/coast"); TMP.mkdir(exist_ok=True)
 INK = .4                                  # how deep the colours on the back go: two layers
 BASE, TILE, RIM = 2.6, 3.4, 4.4          # tops of the base, the picture and the rim (mm); a stack of four is 17.6
-COLOURS = {"black": "#1C1C1E", "white": "#F6F4EE", "blue": "#2456B8", "orange": "#F2711C", "brown": "#5A3A24", "beige": "#DDBE92"}
+COLOURS = {"black": "#1C1C1E", "white": "#F6F4EE", "blue": "#2456B8", "orange": "#F2711C", "yellow": "#F5C518", "brown": "#5A3A24", "beige": "#DDBE92"}
 
 def cs(g):
     loops = [np.array(r.coords)[:-1] for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" for r in (p.exterior, *p.interiors)]
@@ -64,9 +64,10 @@ class Presets:
     """Snapmaker's own settings from the repository of its Orca app, with the G-code of the app installed on the Mac (2.4.2)."""
     BASE = "https://raw.githubusercontent.com/Snapmaker/OrcaSlicer/v2.4.1/resources/profiles/"; V = "Snapmaker"
     MACHINE, PROCESS, FILAMENT = "Snapmaker U1 (0.4 nozzle)", "0.20mm Standard @Snapmaker U1 (0.4 nozzle)", "Generic PLA"
+    GCODE, SHIFT, TOWER = "u1-0.4-nozzle.json", (.5, 1), ("217", "118")
     def __init__(s): idx = s.get(s.V + ".json"); s.path = {(k.split("_")[0], e["name"]): e["sub_path"] for k in ("machine_list", "process_list", "filament_list") for e in idx[k]}
     def get(s, sub):
-        f = Path("/tmp/profiles") / sub
+        f = Path("/tmp/profiles") / s.V / sub
         if not f.exists(): f.parent.mkdir(parents=True, exist_ok=True); subprocess.run(["curl", "-sSf", "-m", "60", "-o", str(f), s.BASE + urllib.parse.quote(sub)], check=True)
         return json.loads(f.read_text("utf-8-sig"))
     def flat(s, kind, name):
@@ -76,7 +77,7 @@ class Presets:
     def settings(s, colours, extra):
         drop = ("name", "type", "from", "instantiation", "setting_id", "compatible_printers", "compatible_prints", "description", "renamed_from")
         part = {k: {a: b for a, b in s.flat(k, n).items() if a not in drop} for k, n in (("machine", s.MACHINE), ("process", s.PROCESS), ("filament", s.FILAMENT))}
-        part["machine"] |= {k: v for k, v in json.loads((HERE / "u1-0.4-nozzle.json").read_text()).items() if k.endswith("gcode")}
+        if s.GCODE: part["machine"] |= {k: v for k, v in json.loads((HERE / s.GCODE).read_text()).items() if k.endswith("gcode")}
         for k, v in part["machine"].items():
             if k.endswith("gcode") and isinstance(v, str): part["machine"][k] = v.replace("\\n", "\n").replace('\\"', '"')
         fid, n = part["filament"].pop("filament_id", ""), len(colours); own = {"wall_generator": "arachne"} | extra
@@ -98,7 +99,7 @@ def write(path, title, pieces, at, colours, presets, extra):
             comps += f'<component objectid="{n}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>'
             parts += f'<part id="{n}" subtype="normal_part"><metadata key="name" value="{name}, {c}"/><metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/><metadata key="extruder" value="{colours.index(c) + 1}"/></part>'
         n += 1; res.append(f'<object id="{n}" type="model"><components>{comps}</components></object>')
-        items.append(f'<item objectid="{n}" transform="1 0 0 0 1 0 0 0 1 {x + .5:.3f} {y + 1:.3f} 0" printable="1"/>')
+        items.append(f'<item objectid="{n}" transform="1 0 0 0 1 0 0 0 1 {x + presets.SHIFT[0]:.3f} {y + presets.SHIFT[1]:.3f} 0" printable="1"/>')
         objs.append(f'<object id="{n}"><metadata key="name" value="{name}"/><metadata key="extruder" value="{colours.index(ps[0][0]) + 1}"/>{parts}</object>')
         inst.append(f'<model_instance><metadata key="object_id" value="{n}"/><metadata key="instance_id" value="0"/><metadata key="identify_id" value="{1000 + n}"/></model_instance>')
     head = '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -108,7 +109,7 @@ def write(path, title, pieces, at, colours, presets, extra):
         z.writestr("3D/3dmodel.model", head + '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">'
                    f'<metadata name="Application">BambuStudio-02.00.00.00</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><metadata name="Title">{title}</metadata><resources>{"".join(res)}</resources><build>{"".join(items)}</build></model>')
         z.writestr("Metadata/model_settings.config", head + "<config>" + "".join(objs) + f'<plate><metadata key="plater_id" value="1"/><metadata key="plater_name" value="{title}"/><metadata key="locked" value="false"/>{"".join(inst)}</plate></config>')
-        z.writestr("Metadata/project_settings.config", json.dumps(presets.settings(colours, extra) | {"wipe_tower_x": ["217"], "wipe_tower_y": ["118"]}, indent=1))
+        z.writestr("Metadata/project_settings.config", json.dumps(presets.settings(colours, extra) | {"wipe_tower_x": [presets.TOWER[0]], "wipe_tower_y": [presets.TOWER[1]]}, indent=1))
 
 if __name__ == "__main__":
     P = Presets(); TILES = [(55, 187), (159, 187), (55, 83), (159, 83)]
