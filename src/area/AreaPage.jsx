@@ -6,7 +6,7 @@ import { AREAS, areaKeys, areaPath, faqFor, spotFor } from "./areas.js";
 // A pickup-area landing page (/3d-printing/<area>/): what's printed, where
 // pickup is, prices and questions, with the quote form one click away on the
 // home page. The words for each area are in areas.js.
-const POINTS = ["Free quote in 1 business day", "Up to 4 colours, same price", "Free pickup, or shipped across Canada"];
+const POINTS = ["Free quote in 1 business day", "Up to 4 colours in one print", "Free pickup, or shipped across Canada"];
 
 export function AreaPage({ area }) {
   const a = AREAS[area];

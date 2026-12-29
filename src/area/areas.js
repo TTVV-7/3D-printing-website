@@ -11,7 +11,7 @@ export const AREAS = {
     title: "3D printing in Vancouver: custom parts, prototypes and gifts",
     h1: "3D printing in Vancouver",
     description:
-      "Custom 3D printing in Vancouver: replacement parts, prototypes, gifts and small batches, in up to four colours at no extra cost. Free quote in one business day and free pickup in Mount Pleasant, or shipped.",
+      "Custom 3D printing in Vancouver: replacement parts, prototypes, gifts and small batches, in up to four colours in one print. Free quote in one business day and free pickup in Mount Pleasant, or shipped.",
     lead:
       "A small 3D printing shop in Mount Pleasant. Send a file, a link or a photo of the broken part, get a quote within one business day, and pick it up free in Mount Pleasant or have it shipped.",
     where:
@@ -27,7 +27,7 @@ export const AREAS = {
     title: "3D printing in Burnaby: custom parts and prototypes, free pickup",
     h1: "3D printing in Burnaby",
     description:
-      "Custom 3D printing with free pickup in Burnaby, near BCIT and Deer Lake: replacement parts, prototypes, student projects and gifts, in up to four colours at no extra cost. Free quote in one business day.",
+      "Custom 3D printing with free pickup in Burnaby, near BCIT and Deer Lake: replacement parts, prototypes, student projects and gifts, in up to four colours in one print. Free quote in one business day.",
     lead:
       "Custom 3D printing with free pickup in Burnaby, near BCIT and Deer Lake. Send a file, a link or a photo of what you need, get a quote within one business day, and collect it in Burnaby instead of crossing town.",
     where:
@@ -47,7 +47,7 @@ export const AREAS = {
     title: "3D printing in South Surrey: custom parts and gifts, free pickup",
     h1: "3D printing in South Surrey",
     description:
-      "Custom 3D printing with free pickup in South Surrey: replacement parts, prototypes, gifts and small batches, in up to four colours at no extra cost. Free quote in one business day, or shipped anywhere in Canada.",
+      "Custom 3D printing with free pickup in South Surrey: replacement parts, prototypes, gifts and small batches, in up to four colours in one print. Free quote in one business day, or shipped anywhere in Canada.",
     lead:
       "Custom 3D printing with free pickup in South Surrey. Send a file, a link or a photo of the broken part, get a quote within one business day, and collect it south of the Fraser instead of driving into Vancouver.",
     where:
@@ -69,7 +69,7 @@ export const COMMON_FAQ = [
   },
   {
     q: "How much does it cost?",
-    a: "Printing from your file starts at $10 an order, and most small parts land between $10 and $40. Up to four colours in one part cost the same as one. No model? Custom design is a flat $30, and printing is priced separately. Pickup is free; shipping is at cost.",
+    a: "Printing from your file starts at $10 an order, and most small parts land between $10 and $40. Up to four colours can go in one print: black and white cost nothing extra, and each other colour adds $1 an order in PLA, $2 in PETG or $5 in TPU. No model? Custom design is a flat $30, and printing is priced separately. Pickup is free; shipping is at cost.",
   },
   {
     q: "I don't have a 3D model. Can you still print it?",
