@@ -209,6 +209,10 @@ export const contentPages = [
         ],
       },
     ],
+    links: [
+      { href: site.social.makerworld, label: "Print Yours designs on MakerWorld" },
+      { href: site.social.snapmaker, label: "Print Yours designs on Snapmaker Space" },
+    ],
     related: ["/guides/free-online-cad-for-3d-printing/", "/guides/3d-printing-replacement-parts/", "/guides/3d-printing-cost-canada/"],
   },
   {
@@ -451,6 +455,7 @@ export const contentPages = [
       },
     ],
     cta: { href: "/models/", label: "See them in the shop" },
+    links: [{ href: "https://makerworld.com/en/models/3907154", label: "Free print files on MakerWorld" }],
     related: ["/guides/multi-colour-3d-printing/", "/work/pocket-capybaras/"],
   },
   {

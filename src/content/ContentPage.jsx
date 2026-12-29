@@ -101,6 +101,15 @@ function Article({ p }) {
                 )}
               </div>
             ))}
+            {p.links && (
+              <ul className="mb-10 space-y-2">
+                {p.links.filter((l) => l.href).map((l) => (
+                  <li key={l.href}>
+                    <a className="font-semibold text-flame underline" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>
+                  </li>
+                ))}
+              </ul>
+            )}
             {p.video && (
               <p className="mb-10">
                 <a className="font-semibold text-flame underline" href={p.video} target="_blank" rel="noreferrer">Watch it on YouTube</a>

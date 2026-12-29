@@ -84,7 +84,8 @@ export const site = {
     youtube: "https://www.youtube.com/@tom-sp1sx",
     linkedin: "",
     facebook: "",
-    makerworld: "",
+    makerworld: "https://makerworld.com/en/@user_729856567",
+    snapmaker: "https://space.snapmaker.com/en/creator/167464",
     // Your Etsy shop (e.g. https://www.etsy.com/shop/PrintYours): shown in the
     // footer, and on the 3D models page as "Shop on Etsy". Each model can also
     // link its own listing (`etsy` in src/models/catalog.js).

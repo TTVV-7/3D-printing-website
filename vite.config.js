@@ -257,7 +257,7 @@ const lastmod = (() => {
 
 // printyours.ca/llms.txt (https://llmstxt.org): who Print Yours is, what it
 // costs and how to order, in plain Markdown for AI assistants and search tools.
-const SOCIAL_NAMES = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn", facebook: "Facebook", makerworld: "MakerWorld", etsy: "Etsy" };
+const SOCIAL_NAMES = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn", facebook: "Facebook", makerworld: "MakerWorld", snapmaker: "Snapmaker Space", etsy: "Etsy" };
 function llmsTxt() {
   const services = pricing.services
     .map((s) => `- **${s.title}** (${s.price} ${s.unit}): ${s.body} ${s.includes.join(". ")}.`)

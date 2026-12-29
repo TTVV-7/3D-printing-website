@@ -11,6 +11,7 @@ const LABELS = {
   linkedin: "LinkedIn",
   facebook: "Facebook",
   makerworld: "MakerWorld",
+  snapmaker: "Snapmaker Space",
   etsy: "Etsy",
 };
 
