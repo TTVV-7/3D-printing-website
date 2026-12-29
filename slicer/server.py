@@ -34,7 +34,8 @@ from xml.parsers import expat
 
 ORCA = os.environ.get("ORCA", "/opt/orcaslicer/bin/orca-slicer")
 PROFILES = Path(__file__).parent / "profiles"
-QUALITIES = ("draft", "standard", "fine", "extra-fine")
+QUALITIES = ("draft", "standard", "fine", "extra-fine", "fine-nozzle")
+FINE_NOZZLE = "fine-nozzle"  # a 0.2 mm nozzle: its own printer and filament profiles, and no TPU
 MATERIALS = ("PLA", "PETG", "TPU")
 MAX_BYTES = 90 * 1024 * 1024
 MAX_XML = 600 * 1024 * 1024  # a 3MF unzipped: a small zip can hold a huge file
@@ -255,10 +256,11 @@ def write_stl(path, tris):
 def orca(work, files, quality, material, scale):
     out = work / "out"
     out.mkdir()
+    nozzle = "-fine-nozzle" if quality == FINE_NOZZLE else ""
     cmd = [
         ORCA, "--debug", "1",
-        "--load-settings", f"{PROFILES}/machine.json;{PROFILES}/process-{quality}.json",
-        "--load-filaments", f"{PROFILES}/filament-{material}.json",
+        "--load-settings", f"{PROFILES}/machine{nozzle}.json;{PROFILES}/process-{quality}.json",
+        "--load-filaments", f"{PROFILES}/filament-{material}{nozzle}.json",
         *(["--scale", str(scale)] if scale != 1 else []),
         "--orient", "1", "--arrange", "1", "--slice", "0",
         "--export-statistics", "--outputdir", str(out), *map(str, files),
@@ -334,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
             scale = float(q.get("scale", 1))
         except ValueError:
             scale = 0
-        if url.path != "/slice" or kind not in ("stl", "3mf") or quality not in QUALITIES or material not in MATERIALS or not 0 < scale <= 100:
+        if url.path != "/slice" or kind not in ("stl", "3mf") or quality not in QUALITIES or material not in MATERIALS or (quality == FINE_NOZZLE and material == "TPU") or not 0 < scale <= 100:
             return self.answer(400, {"ok": False, "reason": "bad-request"})
         with busy:
             started = time.monotonic()

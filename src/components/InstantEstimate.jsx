@@ -7,6 +7,7 @@ import { Swatches } from "../colours/Swatches.jsx";
 import { EMPTY_COLOUR, hexOf as paletteHex } from "../colours/palette.js";
 import { colourFee } from "../lib/colourPrice.js";
 import { areasOf, colourCount, coloursPicked } from "../colours/useColouredFiles.js";
+import { FINE_NOZZLE } from "../lib/firmPrice.js";
 import { useClaudeColours } from "../colours/ask.js";
 
 const MESH_EXTENSIONS = [".stl", ".3mf"];
@@ -314,7 +315,7 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
 
   const materialName = cfg.materials[material] ? material : cfg.defaultMaterial;
   // "Extra fine 0.08mm" -> "extra fine", "Adaptive" -> "adaptive".
-  const qualityName = quality ? quality.replace(/\s*[\d.]+mm$/, "").toLowerCase() : "standard";
+  const qualityName = quality === FINE_NOZZLE ? "fine detail (0.2 mm nozzle)" : quality ? quality.replace(/\s*[\d.]+mm$/, "").toLowerCase() : "standard";
 
   return (
     <div className="rounded-2xl border border-ink/10 bg-paper/60 p-4 text-sm" aria-live="polite">
@@ -353,14 +354,14 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
         </ul>
       </div>
 
+      {children && <div className="mt-4 border-t border-ink/10 pt-4">{children}</div>}
+
       {onColour && shown && !several && (
-        <div className="mt-3">
+        <div className="mt-4">
           <ColourPanel key={shown.key} part={shown} areas={areas} value={colour} material={material} claude={claude} onChange={setColour} onOpenStudio={openStudio} />
         </div>
       )}
       {studioOpen && Studio && <Studio part={shown} areas={areas} value={colour} material={material} claude={claude} onDone={(v) => { setColour(v); setStudioOpen(false); }} />}
-
-      {children && <div className="mt-4 border-t border-ink/10 pt-4">{children}</div>}
 
       {order && (
         <div className="mt-4 border-t border-ink/10 pt-3">
@@ -378,7 +379,7 @@ export function InstantEstimate({ estimate, firm, material, quality, onQuantity,
             </span>
           </p>
           <p className="mt-1 text-xs leading-relaxed text-ink/55">
-            {materialName}{isFirm && order.colours > 1 ? ` in ${order.colours} colours` : nColours > 1 ? ` in ${nColours} colours` : ""}{order.colourFee > 0 && ` (colour +${fmtMoney(order.colourFee)})`}, {qualityName === "adaptive" ? "adaptive layer height" : `${qualityName} quality`}, {order.quantity} {order.quantity === 1 ? "copy" : "copies"}
+            {materialName}{isFirm && order.colours > 1 ? ` in ${order.colours} colours` : nColours > 1 ? ` in ${nColours} colours` : ""}{order.colourFee > 0 && ` (colour +${fmtMoney(order.colourFee)})`}, {qualityName === "adaptive" ? "adaptive layer height" : quality === FINE_NOZZLE ? qualityName : `${qualityName} quality`}, {order.quantity} {order.quantity === 1 ? "copy" : "copies"}
             {order.discount > 0 && ` (${Math.round(order.discount * 100)}% bulk discount)`}. CAD before tax and shipping.
           </p>
           {order.belowMinimum && (

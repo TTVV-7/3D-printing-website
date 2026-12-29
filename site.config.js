@@ -127,7 +127,7 @@ export const pricing = {
   extras: [
     "Rush (under 48 h): +50%",
     "Local pickup in Vancouver, Burnaby or South Surrey: free",
-    "Shipping: at cost",
+    "Shipping: $15 flat for small parcels",
   ],
 };
 
@@ -236,6 +236,9 @@ export const estimate = {
     "Extra fine 0.08mm": 10,
     // Varies with the model; somewhere between standard and fine on average.
     Adaptive: 22,
+    // The 0.2 mm nozzle at 0.10 mm layers: 4.8 to 5.9 on five sliced parts,
+    // which took 4 to 5.5 times as long as on the 0.4.
+    "Fine detail 0.2mm nozzle": 5.3,
   },
   machinePerHour: 3, // $ per hour of print time
   setupPerPart: 5, // $ per distinct file: checking, slicing, plate removal
@@ -266,52 +269,20 @@ export const estimate = {
   },
 };
 
-// Shipping on quote requests (src/lib/quoteShipping.js): a guide price and
-// time on the form, from the model's size or the customer's rough one. Never
-// binding; the real price goes in the quote. Prices are Canada Post's
-// consumer prices (canadapost.ca/prices, effective September 7, 2026), before
-// tax. Zones and days in the mail are the stickers' (stickers.shipping,
-// stickers.delivery).
+// Shipping on quote requests (src/lib/quoteShipping.js): one flat price for a
+// small parcel to anywhere in Canada, tracked. Bigger ones are quoted.
 export const quoteShipping = {
-  // Around the parts in their envelope or box (mm each side), and what the
-  // packaging weighs (g).
-  packing: { padMm: 10, envelopeGrams: 25, boxGrams: 180 },
-  // Untracked, flat in a padded envelope (Oversized Lettermail): the most it
-  // can measure (mm, packed) and weigh (g), and the stamp price up to each weight.
-  envelope: {
-    maxMm: [380, 270, 20],
-    maxGrams: 500,
-    rates: [[100, 2.61], [200, 4.29], [300, 5.98], [400, 6.85], [500, 7.36]],
-    daysLike: "lettermail",
-  },
-  // Tracked, cheapest for small boxes: Regular Parcel. Billed on the actual
-  // weight or the size weight (cm³ / divisor, in kg), whichever is more.
-  // Its price depends on a rate code for the two postal codes, which Canada
-  // Post doesn't publish, so the form shows the lowest and highest price
-  // across all rate codes for each weight: [up to g, low $, high $]. `days`
-  // is a rough guide to business days in the mail, by stickers.shipping zone.
-  regular: {
-    divisor: 6000,
-    rates: [
-      [500, 11.24, 16.23], [750, 11.49, 17.12], [1000, 12.41, 18.92],
-      [1500, 12.5, 19.75], [2000, 12.62, 19.89], [2500, 12.81, 21.01],
-      [3000, 12.99, 21.42], [3500, 13.25, 22.23], [4000, 13.43, 22.99],
-      [4500, 13.61, 23.74], [5000, 13.98, 24.73],
-    ],
-    days: { local: [2, 3], bc: [2, 4], prairies: [3, 6], central: [5, 8], atlantic: [6, 9], north: [8, 12] },
-  },
-  // Tracked: Canada Post flat rate boxes, one price anywhere in Canada, up to
-  // 5 kg. The parts go in the smallest box they fit (inside size, mm).
-  boxes: {
-    sizes: [
-      { key: "xs", name: "extra small", mm: [241, 165, 89], price: 18.99 },
-      { key: "s", name: "small", mm: [350, 260, 50], price: 21.99 },
-      { key: "m", name: "medium", mm: [390, 260, 120], price: 24.99 },
-      { key: "l", name: "large", mm: [400, 300, 190], price: 32.99 },
-    ],
-    maxGrams: 5000,
-    daysLike: "tracked",
-  },
+  flat: 15, // $ before tax
+  freeOver: 100, // $ of printing: small parcels ship free from here
+  // A small parcel: up to this much billed weight, packed. Post is billed on the
+  // real weight or the size (cm³ / divisor, in kg), whichever is more. At 1 kg,
+  // Canada Post's Regular Parcel is $12.41 to $18.92 (prices of Sept 7, 2026).
+  smallGrams: 1000,
+  divisor: 6000,
+  // Padding round the parts (mm each side), and what the packaging weighs (g).
+  packing: { padMm: 10, boxGrams: 180 },
+  // Business days in the mail, a rough guide, by stickers.shipping zone.
+  days: { local: [2, 3], bc: [2, 4], prairies: [3, 6], central: [5, 8], atlantic: [6, 9], north: [8, 12] },
   // Without a model: how solid a print is, roughly, to guess its weight from
   // its size (walls and infill, by volume of its bounding box).
   solidGuess: 0.25,

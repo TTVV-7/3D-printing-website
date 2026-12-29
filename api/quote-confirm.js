@@ -21,13 +21,10 @@ function deliveryText(s) {
     return `Pickup in ${spotLabel(spot)}${spot.note ? `. ${spot.note}` : ""}`;
   }
   const postal = text(s.postal, 10);
-  if (!(Number(s.price) > 0)) return `Shipping to ${postal || "you"}, price with the quote`;
-  const by = { envelope: "Envelope, untracked", regular: "Regular Parcel, tracked" }[s.by] || "Tracked parcel";
-  const low = Number(s.priceLow);
-  const price = low > 0 && low < Number(s.price) ? `$${low.toFixed(2)}–$${Number(s.price).toFixed(2)}` : `$${Number(s.price).toFixed(2)}`;
   const [d0, d1] = Array.isArray(s.days) ? s.days.map((n) => Math.round(Number(n))) : [];
   const days = d0 >= 0 && d1 >= d0 && d1 < 60 ? ` (${d0}–${d1} business days in the mail)` : "";
-  return `${by} to ${postal}, about ${price}${days}`;
+  const price = s.by === "free" ? "free" : s.by === "flat" && Number(s.price) > 0 ? `$${Math.round(Number(s.price))} flat` : "price with the quote";
+  return `Shipping to ${postal || "you"}, ${price}${days}`;
 }
 
 // A [low, high] dollar pair from the form, or null. Only ever numbers.
