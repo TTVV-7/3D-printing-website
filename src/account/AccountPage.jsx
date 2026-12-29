@@ -739,7 +739,7 @@ export function AccountPage() {
                   ["orders", `Orders (${me.orders.length})`],
                   ["designs", `My designs (${me.designs.length})`],
                   ...(me.admin ? [["admin", "All orders (admin)"], ["stats", "Stats (admin)"]] : []),
-                  ...(me.viewer ? [["viewer", "All orders"]] : []),
+                  ...(me.viewer ? [["viewer", "All orders"], ["stats", "Stats"]] : []),
                 ].map(([k, label]) => (
                   <button
                     key={k}
@@ -780,9 +780,9 @@ export function AccountPage() {
                 {tab === "designs" && <Designs designs={me.designs} onChange={reload} />}
                 {tab === "admin" && me.admin && <Admin statuses={me.statuses} account={me.user.email} />}
                 {tab === "viewer" && me.viewer && <Viewer statuses={me.statuses} />}
-                {tab === "stats" && me.admin && (
+                {tab === "stats" && (me.admin || me.viewer) && (
                   <Suspense fallback={<Loader2 className="animate-spin text-ink/40" />}>
-                    <AdminStats />
+                    <AdminStats viewer={!me.admin} />
                   </Suspense>
                 )}
               </div>
