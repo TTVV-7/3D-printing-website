@@ -16,7 +16,7 @@
   "funny coasters",
   "gift for dad"
  ],
- "price_CAD": 28,
+ "price_CAD": 24,
  "quantity": 5,
  "category": "Home & Living > Kitchen & Dining > Drink & Barware > Coasters",
  "photos_in_order": [
@@ -47,11 +47,11 @@
   "options": [
    {
     "option": "Set of 4 coasters",
-    "price_CAD": 28
+    "price_CAD": 24
    },
    {
     "option": "Set of 4 with holder",
-    "price_CAD": 38
+    "price_CAD": 30
    }
   ]
  }
