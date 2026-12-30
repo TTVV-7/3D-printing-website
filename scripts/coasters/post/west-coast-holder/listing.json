@@ -1,0 +1,31 @@
+{
+ "title": "West Coast coaster holder with hidden sea picture",
+ "tags": [
+  "coaster",
+  "coaster holder",
+  "coasters",
+  "mountains",
+  "multicolor",
+  "sailboat",
+  "ocean",
+  "west coast"
+ ],
+ "photos_in_order": [
+  "pictures/1-inside.jpg",
+  "pictures/2-bottom.jpg"
+ ],
+ "cover": "pictures/1-inside.jpg",
+ "license": "Standard Digital File License",
+ "price": "free",
+ "visibility": "public",
+ "makerworld": {
+  "file": "files/west-coast-holder-bambu-P1S-0.4-nozzle.3mf",
+  "profile_name": "Holder: blue and white PLA, 0.4 nozzle",
+  "text": "A holder for four round coasters, with a snow-capped mountain ridge for a rim. Lift out the last coaster and you find what's under the waves: a sailboat, fish and \"SEA LEVEL\" on the floor of the holder.\n\nIt takes coasters up to 100 mm across. It is sized for a stack of four that are 4.4 mm thick each. The wall is open at the front and back so you can lift the coasters out. The holder is 107.6 mm across and 22 mm tall.\n\nThis post is the holder only. The coasters are not included.\n\nPrint settings: two colours of PLA (blue and white), 0.4 mm nozzle, 0.2 mm layers, no supports, no brim. Print it as placed. On our Snapmaker U1 it takes about 1 h 20 min and 37 g. On a Bambu it needs an AMS, and purging between colours adds time and filament.\n\nThe picture inside and the logo underneath are each two layers deep and level with the surface. You can swap in any two colours that contrast. The bottom has our printyours.ca logo in the second colour.\n\nThe photos show a real print in PLA, made on a Snapmaker U1. The Bambu profile here uses the same model, but we have not printed it on a Bambu ourselves. After that print we turned the brim off and slowed the top surfaces in this file for a cleaner finish.\n\nThis model was made with AI tools."
+ },
+ "snapmaker_space": {
+  "file": "files/west-coast-holder-snapmaker-U1-0.4-nozzle-orca.3mf",
+  "profile_name": "Holder: blue and white PLA, 0.4 nozzle",
+  "text": "A holder for four round coasters, with a snow-capped mountain ridge for a rim. Lift out the last coaster and you find what's under the waves: a sailboat, fish and \"SEA LEVEL\" on the floor of the holder.\n\nIt takes coasters up to 100 mm across. It is sized for a stack of four that are 4.4 mm thick each. The wall is open at the front and back so you can lift the coasters out. The holder is 107.6 mm across and 22 mm tall.\n\nThis post is the holder only. The coasters are not included.\n\nPrint settings: two colours of PLA (blue and white), 0.4 mm nozzle, 0.2 mm layers, no supports, no brim. Print it as placed. On a Snapmaker U1 it takes about 1 h 20 min and 37 g.\n\nThe picture inside and the logo underneath are each two layers deep and level with the surface. You can swap in any two colours that contrast. The bottom has our printyours.ca logo in the second colour.\n\nThe photos show a real print in PLA, made on a Snapmaker U1. After that print we turned the brim off and slowed the top surfaces in this file for a cleaner finish.\n\nThis model was made with AI tools."
+ }
+}
