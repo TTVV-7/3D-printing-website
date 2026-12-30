@@ -30,7 +30,7 @@ const AdminStats = lazy(() =>
 // details or controls.
 // Server side: cloudflare/accounts.js and cloudflare/stats.js.
 
-const KIND = { quote: "Print quote", club: "Club & team order", sticker: "Sticker order", "sticker-request": "Sticker request" };
+const KIND = { quote: "Print quote", email: "Emailed request", club: "Club & team order", sticker: "Sticker order", "sticker-request": "Sticker request" };
 // The usual path an order takes, for the progress bar.
 const STEPS = {
   quote: ["received", "quoted", "printing", "shipped", "done"],
@@ -623,6 +623,12 @@ function Admin({ statuses, account }) {
     await fetch(`/api/account/timelapses?id=${encodeURIComponent(t.id)}`, { method: "DELETE" });
     load();
   }
+  async function removeEmailed(o) {
+    if (!confirm("Remove this from your orders? The email stays in your inbox.")) return;
+    const r = await fetch(`/api/account/orders?id=${encodeURIComponent(o.id)}`, { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) return setSaved((s) => ({ ...s, [o.id]: "Didn't remove. Try again." }));
+    load();
+  }
   const set = (o, k) => (ev) => setEdits((x) => ({ ...x, [o.id]: { ...x[o.id], [k]: ev.target.type === "checkbox" ? ev.target.checked : ev.target.value } }));
   const pickFilter = (f) => {
     setFilter(f);
@@ -681,6 +687,11 @@ function Admin({ statuses, account }) {
               )}
               {saved[o.id] && <p className="mt-1.5 text-xs text-ink/55">{saved[o.id] === "saving" ? "Saving…" : saved[o.id]}</p>}
               <AddTimelapse order={o} onDone={load} />
+              {o.kind === "email" && (
+                <button type="button" onClick={() => removeEmailed(o)} className="mt-3 inline-flex items-center gap-1 text-xs text-ink/60 hover:text-red-600">
+                  <Trash2 size={13} /> Not an order, remove it
+                </button>
+              )}
             </OrderCard>
           );
         })}

@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS login_links (token_hash TEXT PRIMARY KEY, email TEXT 
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL,
-  kind TEXT NOT NULL,            -- quote, club, sticker, sticker-request
+  kind TEXT NOT NULL,            -- quote, email, club, sticker, sticker-request
   title TEXT,
   status TEXT NOT NULL,          -- see STATUSES in cloudflare/accounts.js
   quantity INTEGER,

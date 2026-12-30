@@ -111,6 +111,23 @@ The store backend emails each new request to its owner. The Worker also sends
 a full copy to inquiries@printyours.ca (`cloudflare/shop-copy.js`), and Email
 Routing forwards that to the shared inbox. Replying writes to the customer.
 
+## Emailed quote requests
+
+New requests sent to hello@, inquiries@, orders@ or info@ show up in **All
+orders** as "Emailed request" (`cloudflare/email-quotes.js`). Every email is
+forwarded to the shop's inbox before anything else happens. Setup, once:
+
+1. Worker secret `SHARED_INBOX`: the inbox's address, which has to be a
+   verified Email Routing destination. Keep it out of this repo. Without it,
+   mail goes to the first of `site.admins`.
+2. Email Routing: change each address's rule to Send to a Worker →
+   `3d-printing-website`. Try one address first. To stop, change it back to
+   Send to an email.
+
+Replies, mail from printyours.ca itself, automated mail and mailing lists are
+never added. A Workers AI model sorts the rest, up to 100 emails a day. If it
+gets one wrong, use **Not an order, remove it** on the order.
+
 ## Pickup contacts
 
 Someone else can hand over the pickups at a spot. Add a Worker secret named
