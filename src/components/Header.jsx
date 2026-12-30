@@ -16,6 +16,8 @@ const NAV = [
   // wide: left out of the bar between md and lg, where it would wrap; still in the phone menu.
   { href: "#materials", label: "Materials", wide: true },
   { href: "/models/", label: "Shop" },
+  // menu: only in the phone menu; the bar has no room left (the shop page and the footer link to it too).
+  { href: "/magnets/", label: "Magnets", menu: true },
   { href: "/gridfinity/", label: "Gridfinity", wide: true },
   hasReviews && { href: "#reviews", label: "Reviews", wide: true },
 ].filter(Boolean);
@@ -66,7 +68,7 @@ export function Header({ home = "" }) {
         </a>
 
         <nav className="hidden md:flex items-center gap-5 xl:gap-7 text-sm text-white/75" aria-label="Main">
-          {NAV.map((n) => (
+          {NAV.filter((n) => !n.menu).map((n) => (
             <a
               key={n.href}
               href={link(home, n.href)}

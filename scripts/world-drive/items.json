@@ -1,0 +1,2952 @@
+[
+ {
+  "id": "muscle-car",
+  "name": "Muscle car",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "muscle-car"
+  }
+ },
+ {
+  "id": "retro-wedge",
+  "name": "Retro wedge",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "retro-wedge"
+  }
+ },
+ {
+  "id": "cyber-muscle",
+  "name": "Cyber muscle car",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "cyber-muscle"
+  }
+ },
+ {
+  "id": "neon-racer",
+  "name": "Neon racer",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "neon-racer"
+  }
+ },
+ {
+  "id": "formula-racer",
+  "name": "Formula racer",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "formula-racer"
+  }
+ },
+ {
+  "id": "dune-buggy",
+  "name": "Dune buggy",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "dune-buggy"
+  }
+ },
+ {
+  "id": "farm-truck",
+  "name": "Farm truck",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "farm-truck"
+  }
+ },
+ {
+  "id": "ice-cream-van",
+  "name": "Ice-cream van",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "ice-cream-van"
+  },
+  "make": {
+   "colours": [
+    "white",
+    "red",
+    "sky",
+    "charcoal"
+   ],
+   "bright": 1.25
+  }
+ },
+ {
+  "id": "tuk-tuk",
+  "name": "Tuk-tuk",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "tuk-tuk"
+  }
+ },
+ {
+  "id": "golf-cart",
+  "name": "Golf cart",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "golf-cart"
+  }
+ },
+ {
+  "id": "lawn-tractor",
+  "name": "Lawn tractor",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "lawn-tractor"
+  }
+ },
+ {
+  "id": "police-cruiser",
+  "name": "Police cruiser",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "police-cruiser"
+  }
+ },
+ {
+  "id": "chopper",
+  "name": "Chopper",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "chopper"
+  }
+ },
+ {
+  "id": "sport-bike",
+  "name": "Sport bike",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "sport-bike"
+  }
+ },
+ {
+  "id": "dirt-bike",
+  "name": "Dirt bike",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "dirt-bike"
+  }
+ },
+ {
+  "id": "delivery-moped",
+  "name": "Delivery moped",
+  "collection": "Rides",
+  "capture": {
+   "from": "car",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "delivery-moped"
+  }
+ },
+ {
+  "id": "sports-coupe",
+  "name": "Sports coupe",
+  "collection": "Rides",
+  "capture": {
+   "from": "pro",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "sports-coupe"
+  }
+ },
+ {
+  "id": "monster-truck",
+  "name": "Monster truck",
+  "collection": "Rides",
+  "capture": {
+   "from": "pro",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "monster-truck"
+  }
+ },
+ {
+  "id": "city-bus",
+  "name": "City bus",
+  "collection": "Rides",
+  "capture": {
+   "from": "pro",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "city-bus"
+  }
+ },
+ {
+  "id": "hovercraft",
+  "name": "Hovercraft",
+  "collection": "Rides",
+  "capture": {
+   "from": "pro",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "hovercraft"
+  }
+ },
+ {
+  "id": "lunar-rover",
+  "name": "Lunar rover",
+  "collection": "Rides",
+  "capture": {
+   "from": "pro",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "lunar-rover"
+  }
+ },
+ {
+  "id": "flying-saucer",
+  "name": "Flying saucer",
+  "collection": "Rides",
+  "capture": {
+   "from": "pro",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "flying-saucer"
+  }
+ },
+ {
+  "id": "rocket-dragster",
+  "name": "Rocket dragster",
+  "collection": "Rides",
+  "capture": {
+   "from": "pro",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "rocket-dragster"
+  }
+ },
+ {
+  "id": "road-bike",
+  "name": "Road bike",
+  "collection": "Rides",
+  "capture": {
+   "from": "pro",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "road-bike"
+  }
+ },
+ {
+  "id": "pickup-truck",
+  "name": "Pickup truck",
+  "collection": "Rides",
+  "capture": {
+   "from": "/library/pickup-truck.glb",
+   "view": [
+    1,
+    0.42,
+    -0.85
+   ]
+  },
+  "make": {
+   "colours": [
+    "red",
+    "black",
+    "white"
+   ],
+   "repaint": {
+    "white": "red"
+   },
+   "bright": 1.15
+  }
+ },
+ {
+  "id": "odysseus",
+  "name": "Odysseus lander",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "moon",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "odysseus"
+  }
+ },
+ {
+  "id": "blue-ghost",
+  "name": "Blue Ghost lander",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "moon",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "blueGhost"
+  }
+ },
+ {
+  "id": "apollo-descent-stage",
+  "name": "Apollo descent stage",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "moon",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "apolloDescentStage"
+  }
+ },
+ {
+  "id": "curiosity",
+  "name": "Curiosity",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "mars",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "curiosity"
+  },
+  "make": {
+   "base": "black"
+  }
+ },
+ {
+  "id": "perseverance",
+  "name": "Perseverance",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "mars",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "perseverance"
+  },
+  "make": {
+   "base": "charcoal"
+  }
+ },
+ {
+  "id": "ingenuity",
+  "name": "Ingenuity helicopter",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "mars",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "ingenuity"
+  }
+ },
+ {
+  "id": "sojourner",
+  "name": "Sojourner",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "mars",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "sojourner"
+  }
+ },
+ {
+  "id": "opportunity",
+  "name": "Spirit & Opportunity",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "mars",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "merRover"
+  }
+ },
+ {
+  "id": "viking",
+  "name": "Viking lander",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "mars",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "viking"
+  }
+ },
+ {
+  "id": "pathfinder",
+  "name": "Pathfinder",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "mars",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "pathfinder"
+  }
+ },
+ {
+  "id": "phoenix",
+  "name": "Phoenix",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "mars",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "phoenix"
+  }
+ },
+ {
+  "id": "insight",
+  "name": "InSight",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "mars",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "insight"
+  }
+ },
+ {
+  "id": "zhurong",
+  "name": "Zhurong rover",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "mars",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "zhurong"
+  }
+ },
+ {
+  "id": "beagle-2",
+  "name": "Beagle 2",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "mars",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "id": "beagle2"
+  }
+ },
+ {
+  "id": "moon-buggy",
+  "name": "Moon buggy",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "/rides/hw-lrv.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  },
+  "make": {
+   "ban": [
+    "tan",
+    "terracotta",
+    "cream",
+    "brown"
+   ],
+   "force": [
+    "yellow"
+   ]
+  }
+ },
+ {
+  "id": "lunokhod",
+  "name": "Lunokhod",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "/rides/hw-lunokhod.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  },
+  "make": {
+   "ban": [
+    "tan",
+    "terracotta",
+    "cream",
+    "brown"
+   ],
+   "force": [
+    "yellow"
+   ]
+  }
+ },
+ {
+  "id": "change-4",
+  "name": "Chang'e 4",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "/rides/hw-change-4.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  },
+  "make": {
+   "ban": [
+    "tan",
+    "terracotta",
+    "cream",
+    "brown"
+   ],
+   "force": [
+    "yellow"
+   ]
+  }
+ },
+ {
+  "id": "yutu-2",
+  "name": "Yutu-2",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "/rides/hw-yutu-2.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  },
+  "make": {
+   "ban": [
+    "tan",
+    "terracotta",
+    "cream",
+    "brown"
+   ],
+   "force": [
+    "yellow"
+   ]
+  }
+ },
+ {
+  "id": "vikram",
+  "name": "Vikram",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "/rides/hw-vikram.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  },
+  "make": {
+   "ban": [
+    "tan",
+    "terracotta",
+    "cream",
+    "brown"
+   ],
+   "force": [
+    "yellow"
+   ]
+  }
+ },
+ {
+  "id": "pragyan",
+  "name": "Pragyan",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "/rides/hw-pragyan.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  },
+  "make": {
+   "ban": [
+    "tan",
+    "terracotta",
+    "cream",
+    "brown"
+   ],
+   "force": [
+    "yellow"
+   ]
+  }
+ },
+ {
+  "id": "slim",
+  "name": "SLIM",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "/rides/hw-slim.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  },
+  "make": {
+   "ban": [
+    "tan",
+    "terracotta",
+    "cream",
+    "brown"
+   ],
+   "force": [
+    "yellow"
+   ]
+  }
+ },
+ {
+  "id": "luna-9",
+  "name": "Luna 9",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "/rides/hw-luna-9.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  },
+  "make": {
+   "ban": [
+    "tan",
+    "terracotta",
+    "cream",
+    "brown"
+   ],
+   "force": [
+    "yellow"
+   ]
+  }
+ },
+ {
+  "id": "luna-17",
+  "name": "Luna 17",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "/rides/hw-luna-17.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  },
+  "make": {
+   "ban": [
+    "tan",
+    "terracotta",
+    "cream",
+    "brown"
+   ],
+   "force": [
+    "yellow"
+   ]
+  }
+ },
+ {
+  "id": "change-5",
+  "name": "Chang'e 5",
+  "collection": "Landers & rovers",
+  "capture": {
+   "from": "/rides/hw-change-5.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  },
+  "make": {
+   "ban": [
+    "tan",
+    "terracotta",
+    "cream",
+    "brown"
+   ],
+   "force": [
+    "yellow"
+   ]
+  }
+ },
+ {
+  "id": "base-greenhouse",
+  "name": "Moon greenhouse",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/base-greenhouse.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "base-habitat",
+  "name": "Moon habitat",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/base-habitat.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "base-hauler",
+  "name": "Tank hauler",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/base-hauler.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "base-helium",
+  "name": "Helium-3 harvester",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/base-helium.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "base-launch",
+  "name": "Launch pad",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/base-launch.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "base-observatory",
+  "name": "Observatory",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/base-observatory.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "base-refinery",
+  "name": "Refinery",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/base-refinery.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "base-solar",
+  "name": "Solar panels",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/base-solar.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "base-trade-port",
+  "name": "Trade port",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/base-trade-port.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "base-lander",
+  "name": "Base lander",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/base-lander.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "colony-hq",
+  "name": "Colony HQ",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/colony-hq.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "colony-drill",
+  "name": "Mars drill",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/colony-drill.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "colony-electrolyser",
+  "name": "Electrolyser",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/colony-electrolyser.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "colony-habitat",
+  "name": "Mars habitat",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/colony-habitat.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "colony-reactor",
+  "name": "Reactor",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/colony-reactor.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "colony-silo",
+  "name": "Silo",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/colony-silo.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "colony-smelter",
+  "name": "Smelter",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/colony-smelter.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "colony-spaceport",
+  "name": "Spaceport",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/colony-spaceport.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "colony-monument",
+  "name": "Colony monument",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/colony-monument.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "colony-martian",
+  "name": "Martian",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/colony-martian.glb",
+   "view": [
+    -0.5,
+    0.15,
+    1
+   ]
+  }
+ },
+ {
+  "id": "colony-dome",
+  "name": "Mars dome",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/colony-dome.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "colony-ore-truck",
+  "name": "Ore truck",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/colony-ore-truck.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "colony-workshop",
+  "name": "Mars workshop",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/colony-workshop.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "rocket",
+  "name": "World Drive rocket",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/rides/rocket.glb",
+   "view": [
+    -0.6,
+    0.25,
+    -1
+   ]
+  },
+  "make": {
+   "base": "red"
+  }
+ },
+ {
+  "id": "astronaut",
+  "name": "Astronaut",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "astronaut",
+   "view": [
+    -0.3,
+    0.1,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "lunar-garage",
+  "name": "Lunar garage",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/garages/lunar-garage.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "dome-hangar",
+  "name": "Dome hangar",
+  "collection": "Moon base & Mars colony",
+  "capture": {
+   "from": "/garages/dome-hangar.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "pup",
+  "name": "Moon pup",
+  "collection": "Pets",
+  "capture": {
+   "from": "/rides/pets.glb",
+   "view": [
+    -0.8,
+    0.3,
+    1
+   ],
+   "node": [
+    "pup-body",
+    "pup-head",
+    "pup-leg-0",
+    "pup-leg-1",
+    "pup-leg-2",
+    "pup-leg-3",
+    "pup-tail"
+   ]
+  }
+ },
+ {
+  "id": "cat",
+  "name": "Garage cat",
+  "collection": "Pets",
+  "capture": {
+   "from": "/rides/pets.glb",
+   "view": [
+    -0.6,
+    0.25,
+    1
+   ],
+   "node": [
+    "cat-body",
+    "cat-head",
+    "cat-tail"
+   ]
+  }
+ },
+ {
+  "id": "robo-pup",
+  "name": "Robo-pup",
+  "collection": "Pets",
+  "capture": {
+   "from": "/rides/pets.glb",
+   "view": [
+    -0.7,
+    0.3,
+    1
+   ],
+   "node": [
+    "bot-antenna",
+    "bot-body",
+    "bot-eyes",
+    "bot-head",
+    "bot-wheel-0",
+    "bot-wheel-1",
+    "bot-wheel-2",
+    "bot-wheel-3",
+    "bot-wheel-4",
+    "bot-wheel-5"
+   ]
+  }
+ },
+ {
+  "id": "plane-heli",
+  "name": "Helicopter",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/planes.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "heli"
+  }
+ },
+ {
+  "id": "plane-jumbo-hump",
+  "name": "Jumbo jet",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/planes.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "jumbo-hump"
+  }
+ },
+ {
+  "id": "plane-jet",
+  "name": "Private jet",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/planes.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "jet"
+  }
+ },
+ {
+  "id": "plane-light",
+  "name": "Light plane",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/planes.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "light"
+  }
+ },
+ {
+  "id": "plane-regional",
+  "name": "Propliner",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/planes.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "regional"
+  }
+ },
+ {
+  "id": "boat-fishing",
+  "name": "Fishing boat",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/boats.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "fishing"
+  }
+ },
+ {
+  "id": "boat-runabout",
+  "name": "Runabout",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/boats.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "node": "runabout"
+  }
+ },
+ {
+  "id": "boat-sailing",
+  "name": "Sailboat",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/boats.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "sailing-up"
+  }
+ },
+ {
+  "id": "boat-yacht",
+  "name": "Yacht",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/boats.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "yacht"
+  }
+ },
+ {
+  "id": "boat-rib",
+  "name": "Inflatable",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/boats.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ],
+   "node": "rib"
+  }
+ },
+ {
+  "id": "ship-cargo",
+  "name": "Container ship",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/ships.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "cargo"
+  }
+ },
+ {
+  "id": "ship-tanker",
+  "name": "Tanker",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/ships.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "tanker"
+  }
+ },
+ {
+  "id": "ship-passenger",
+  "name": "Cruise ship",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/ships.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "passenger"
+  }
+ },
+ {
+  "id": "ship-ferry",
+  "name": "Ferry",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/ships.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "ferry"
+  }
+ },
+ {
+  "id": "ship-icebreaker",
+  "name": "Icebreaker",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/ships.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "icebreaker"
+  }
+ },
+ {
+  "id": "ship-tug",
+  "name": "Tugboat",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/ships.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "tug"
+  }
+ },
+ {
+  "id": "ship-pilot",
+  "name": "Pilot boat",
+  "collection": "Planes & boats",
+  "capture": {
+   "from": "/rides/ships.glb",
+   "view": [
+    -0.85,
+    0.42,
+    1
+   ],
+   "node": "pilot"
+  }
+ },
+ {
+  "id": "mini-excavator-cad",
+  "name": "Mini excavator",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/mini-excavator-cad.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "excavator-40t",
+  "name": "Big excavator",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/excavator-40t.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "excavator-wheeled-13t",
+  "name": "Wheeled excavator",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/excavator-wheeled-13t.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "backhoe-loader-cad",
+  "name": "Backhoe loader",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/backhoe-loader-cad.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "crawler-dozer-20t",
+  "name": "Bulldozer",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/crawler-dozer-20t.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "wheel-loader",
+  "name": "Wheel loader",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/wheel-loader.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "skid-steer-loader-cad",
+  "name": "Skid steer",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/skid-steer-loader-cad.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "compact-track-loader",
+  "name": "Track loader",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/compact-track-loader.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "articulated-dump-truck",
+  "name": "Dump truck",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/articulated-dump-truck.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "concrete-mixer-truck",
+  "name": "Mixer truck",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/concrete-mixer-truck.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "roller-single-drum-84in",
+  "name": "Road roller",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/roller-single-drum-84in.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "forklift-5000lb",
+  "name": "Forklift",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/forklift-5000lb.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "fire-engine-pumper",
+  "name": "Fire engine",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/fire-engine-pumper.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "school-bus",
+  "name": "School bus",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/school-bus.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "semi-truck",
+  "name": "Semi truck",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/semi-tractor-t800.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "hydrovac-truck",
+  "name": "Hydrovac truck",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/hydrovac-truck.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "water-truck-4000gal",
+  "name": "Water truck",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/water-truck-4000gal.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "flatbed-truck-loaded",
+  "name": "Flatbed truck",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/flatbed-truck-loaded.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "box-truck-16ft",
+  "name": "Box truck",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/box-truck-16ft.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "railcar-mover",
+  "name": "Railcar mover",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/railcar-mover.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "road-sweeper",
+  "name": "Road sweeper",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/road-sweeper.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "helical-pile-install",
+  "name": "Pile installer",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/helical-pile-install.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "drill-jumbo-2-boom",
+  "name": "Tunnel drill jumbo",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/drill-jumbo-2-boom.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "road-rail-excavator-16t",
+  "name": "Road-rail excavator",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/road-rail-excavator-16t.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "radial-stacker-100ft",
+  "name": "Stacker conveyor",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/radial-stacker-100ft.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "atv-utility-4x4",
+  "name": "Quad bike",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/atv-utility-4x4.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "porta-potty-cad",
+  "name": "Porta potty",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/porta-potty-cad.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "wheelbarrow",
+  "name": "Wheelbarrow",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/wheelbarrow.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "light-tower-led",
+  "name": "Light tower",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/light-tower-led.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "traffic-drum-36in",
+  "name": "Traffic drum",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/traffic-drum-36in.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "barricade-type-3-road-closed",
+  "name": "Road closed barricade",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/barricade-type-3-road-closed.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "arrow-board-trailer",
+  "name": "Arrow board",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/arrow-board-trailer.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "site-office-10x40-cad",
+  "name": "Site office",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/site-office-10x40-cad.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "centerbeam-flatcar-lumber",
+  "name": "Lumber car",
+  "collection": "Work machines",
+  "capture": {
+   "from": "/library/centerbeam-flatcar-lumber.glb",
+   "view": [
+    -0.85,
+    0.42,
+    -1
+   ]
+  }
+ },
+ {
+  "id": "orca",
+  "name": "Orca",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/orca.glb",
+   "view": [
+    1,
+    0.35,
+    0.4
+   ]
+  }
+ },
+ {
+  "id": "humpback",
+  "name": "Humpback whale",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/humpback.glb",
+   "view": [
+    1,
+    0.3,
+    0.55
+   ],
+   "clip": "swim"
+  },
+  "make": {
+   "colours": [
+    "charcoal",
+    "white"
+   ],
+   "bright": 1.5
+  }
+ },
+ {
+  "id": "dolphin",
+  "name": "Dolphin",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/dolphin.glb",
+   "view": [
+    1,
+    0.3,
+    0.55
+   ],
+   "clip": "swim"
+  },
+  "make": {
+   "colours": [
+    "charcoal",
+    "grey",
+    "white"
+   ],
+   "bright": 1.5
+  }
+ },
+ {
+  "id": "shark",
+  "name": "Shark",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/shark.glb",
+   "view": [
+    1,
+    0.3,
+    0.55
+   ],
+   "clip": "swim"
+  },
+  "make": {
+   "colours": [
+    "grey",
+    "white"
+   ],
+   "base": "charcoal",
+   "bright": 1.3
+  }
+ },
+ {
+  "id": "turtle",
+  "name": "Sea turtle",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/turtle.glb",
+   "view": [
+    0.7,
+    0.8,
+    0.5
+   ],
+   "clip": "swim"
+  }
+ },
+ {
+  "id": "clownfish",
+  "name": "Clownfish",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/clownfish.glb",
+   "view": [
+    1,
+    0.3,
+    0.55
+   ]
+  }
+ },
+ {
+  "id": "tang",
+  "name": "Blue tang",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/tang.glb",
+   "view": [
+    1,
+    0.3,
+    0.55
+   ]
+  }
+ },
+ {
+  "id": "bear",
+  "name": "Bear",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/bear.glb",
+   "view": [
+    1,
+    0.3,
+    0.55
+   ],
+   "clip": "stand"
+  },
+  "make": {
+   "colours": [
+    "brown",
+    "black"
+   ]
+  }
+ },
+ {
+  "id": "elk",
+  "name": "Elk",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/elk.glb",
+   "view": [
+    1,
+    0.3,
+    0.55
+   ],
+   "clip": "stand"
+  }
+ },
+ {
+  "id": "cow",
+  "name": "Cow",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/cow.glb",
+   "view": [
+    1,
+    0.3,
+    0.55
+   ],
+   "clip": "stand"
+  }
+ },
+ {
+  "id": "hare",
+  "name": "Hare",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/hare.glb",
+   "view": [
+    1,
+    0.3,
+    0.55
+   ],
+   "clip": "stand"
+  }
+ },
+ {
+  "id": "elephant",
+  "name": "Elephant",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/elephant.glb",
+   "view": [
+    1,
+    0.3,
+    0.55
+   ],
+   "clip": "stand"
+  },
+  "make": {
+   "colours": [
+    "grey"
+   ],
+   "base": "charcoal"
+  }
+ },
+ {
+  "id": "giraffe",
+  "name": "Giraffe",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/giraffe.glb",
+   "view": [
+    1,
+    0.3,
+    0.55
+   ],
+   "clip": "walk"
+  }
+ },
+ {
+  "id": "zebra",
+  "name": "Zebra",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/zebra.glb",
+   "view": [
+    1,
+    0.3,
+    0.55
+   ],
+   "clip": "stand"
+  }
+ },
+ {
+  "id": "camel",
+  "name": "Camel",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/camel.glb",
+   "view": [
+    1,
+    0.3,
+    0.55
+   ],
+   "clip": "stand"
+  },
+  "make": {
+   "colours": [
+    "tan"
+   ],
+   "base": "brown"
+  }
+ },
+ {
+  "id": "goose",
+  "name": "Canada goose",
+  "collection": "Animals",
+  "capture": {
+   "from": "/cities/kit/wild/goose.glb",
+   "view": [
+    1,
+    0.3,
+    0.55
+   ],
+   "clip": "stand"
+  }
+ },
+ {
+  "id": "bc-place",
+  "name": "BC Place",
+  "collection": "Vancouver",
+  "capture": {
+   "from": "/cities/kit/landmarks.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ],
+   "node": "bc_place"
+  }
+ },
+ {
+  "id": "canada-place",
+  "name": "Canada Place",
+  "collection": "Vancouver",
+  "capture": {
+   "from": "/cities/kit/landmarks.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ],
+   "node": "canada_place"
+  }
+ },
+ {
+  "id": "harbour-centre",
+  "name": "Harbour Centre",
+  "collection": "Vancouver",
+  "capture": {
+   "from": "/cities/kit/landmarks.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ],
+   "node": "harbour_centre"
+  },
+  "make": {
+   "colours": [
+    "grey",
+    "white",
+    "charcoal"
+   ]
+  }
+ },
+ {
+  "id": "lions-gate",
+  "name": "Lions Gate Bridge tower",
+  "collection": "Vancouver",
+  "capture": {
+   "from": "/cities/kit/landmarks.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ],
+   "node": "lions_gate_tower"
+  },
+  "make": {
+   "size": 92
+  }
+ },
+ {
+  "id": "science-world",
+  "name": "Science World",
+  "collection": "Vancouver",
+  "capture": {
+   "from": "/cities/kit/landmarks.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ],
+   "node": "science_world"
+  }
+ },
+ {
+  "id": "steam-clock",
+  "name": "Gastown steam clock",
+  "collection": "Vancouver",
+  "capture": {
+   "from": "/cities/kit/steam-clock.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  },
+  "make": {
+   "colours": [
+    "black",
+    "cream",
+    "tan",
+    "grey"
+   ],
+   "bright": 1.2
+  }
+ },
+ {
+  "id": "bloedel-conservatory",
+  "name": "Bloedel Conservatory",
+  "collection": "Vancouver",
+  "capture": {
+   "from": "/cities/kit/icons/bloedel-conservatory.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "burrard-bridge",
+  "name": "Burrard Bridge",
+  "collection": "Vancouver",
+  "capture": {
+   "from": "/cities/kit/icons/burrard-bridge.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "dominion-building",
+  "name": "Dominion Building",
+  "collection": "Vancouver",
+  "capture": {
+   "from": "/cities/kit/icons/dominion-building.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "marine-building",
+  "name": "Marine Building",
+  "collection": "Vancouver",
+  "capture": {
+   "from": "/cities/kit/icons/marine-building.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "planetarium",
+  "name": "Planetarium",
+  "collection": "Vancouver",
+  "capture": {
+   "from": "/cities/kit/icons/planetarium.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "public-library",
+  "name": "Public Library",
+  "collection": "Vancouver",
+  "capture": {
+   "from": "/cities/kit/icons/public-library.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "sun-tower",
+  "name": "Sun Tower",
+  "collection": "Vancouver",
+  "capture": {
+   "from": "/cities/kit/icons/sun-tower.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "vancouver-city-hall",
+  "name": "City Hall",
+  "collection": "Vancouver",
+  "capture": {
+   "from": "/cities/kit/icons/vancouver-city-hall.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "arc-de-triomphe",
+  "name": "Arc de Triomphe",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/arc-de-triomphe.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  },
+  "make": {
+   "colours": [
+    "cream"
+   ],
+   "base": "tan"
+  }
+ },
+ {
+  "id": "notre-dame",
+  "name": "Notre-Dame",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/notre-dame.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "sacre-coeur",
+  "name": "Sacré-Cœur",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/sacre-coeur.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "opera-garnier",
+  "name": "Palais Garnier",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/opera-garnier.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "invalides-dome",
+  "name": "Les Invalides",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/invalides-dome.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "big-ben",
+  "name": "Big Ben",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/big-ben.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  },
+  "make": {
+   "colours": [
+    "tan",
+    "white",
+    "charcoal"
+   ],
+   "bright": 1.15
+  }
+ },
+ {
+  "id": "tower-bridge",
+  "name": "Tower Bridge",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/tower-bridge.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "st-pauls",
+  "name": "St Paul's Cathedral",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/st-pauls.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "westminster-abbey",
+  "name": "Westminster Abbey",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/westminster-abbey.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "white-tower",
+  "name": "Tower of London",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/white-tower.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "albert-hall",
+  "name": "Royal Albert Hall",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/albert-hall.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "battersea",
+  "name": "Battersea Power Station",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/battersea.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "nelsons-column",
+  "name": "Nelson's Column",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/nelsons-column.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "colosseum",
+  "name": "Colosseum",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/colosseum.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  },
+  "make": {
+   "colours": [
+    "tan"
+   ],
+   "base": "brown"
+  }
+ },
+ {
+  "id": "leaning-tower",
+  "name": "Leaning Tower of Pisa",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/leaning-tower.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "statue-of-liberty",
+  "name": "Statue of Liberty",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/statue-of-liberty.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  },
+  "make": {
+   "colours": [
+    "sage",
+    "grey"
+   ],
+   "base": "charcoal"
+  }
+ },
+ {
+  "id": "coit-tower",
+  "name": "Coit Tower",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/coit-tower.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "dragon-gate",
+  "name": "Dragon Gate",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/dragon-gate.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "grace-cathedral",
+  "name": "Grace Cathedral",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/grace-cathedral.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "palace-of-fine-arts",
+  "name": "Palace of Fine Arts",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/palace-of-fine-arts.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  },
+  "make": {
+   "colours": [
+    "tan"
+   ],
+   "base": "brown"
+  }
+ },
+ {
+  "id": "sentinel-building",
+  "name": "Sentinel Building",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/sentinel-building.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "sf-city-hall",
+  "name": "San Francisco City Hall",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/sf-city-hall.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "sutro-tower",
+  "name": "Sutro Tower",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/sutro-tower.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "sensoji",
+  "name": "Senso-ji",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/sensoji.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "sensoji-pagoda",
+  "name": "Senso-ji pagoda",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/sensoji-pagoda.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "hozomon",
+  "name": "Hozomon gate",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/hozomon.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "kaminarimon",
+  "name": "Kaminarimon gate",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/kaminarimon.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "zojoji-gate",
+  "name": "Zojo-ji gate",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/zojoji-gate.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "cocoon-tower",
+  "name": "Cocoon Tower",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/cocoon-tower.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "gateway-of-india",
+  "name": "Gateway of India",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/gateway-of-india.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "india-gate",
+  "name": "India Gate",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/india-gate.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  },
+  "make": {
+   "colours": [
+    "tan"
+   ],
+   "base": "brown"
+  }
+ },
+ {
+  "id": "lotus-temple",
+  "name": "Lotus Temple",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/lotus-temple.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "qutub-minar",
+  "name": "Qutub Minar",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/qutub-minar.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "red-fort",
+  "name": "Red Fort",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/red-fort.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "humayuns-tomb",
+  "name": "Humayun's Tomb",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/humayuns-tomb.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "jama-masjid",
+  "name": "Jama Masjid",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/jama-masjid.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "akshardham",
+  "name": "Akshardham",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/akshardham.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "csmt",
+  "name": "CSMT station",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/csmt.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "freedom-tower",
+  "name": "Freedom Tower, Miami",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/freedom-tower.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "lifeguard-tower",
+  "name": "Miami lifeguard tower",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/lifeguard-tower.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ },
+ {
+  "id": "vizcaya",
+  "name": "Vizcaya",
+  "collection": "World landmarks",
+  "capture": {
+   "from": "/cities/kit/icons/vizcaya.glb",
+   "view": [
+    0.6,
+    0.4,
+    1
+   ]
+  }
+ }
+]
