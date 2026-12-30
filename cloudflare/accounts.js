@@ -19,6 +19,8 @@
 //   POST /api/account/orders         set an order's status {id, status, note,
 //                                    tracking}; "shipped" and "ready" email the
 //                                    customer (admins only)
+//   DELETE /api/account/orders?id=   remove an emailed request that isn't one,
+//                                    and its files (admins only)
 //   GET  /api/account/order-files?id= every file on an order (admins, viewers)
 //   /api/account/timelapses, /api/account/timelapse
 //                                    print timelapses on orders: see
@@ -295,9 +297,11 @@ export async function recordOrder(env, entry, cf = {}) {
     ? "sticker-request"
     : id.startsWith("sticker-")
       ? "sticker"
-      : /^clubs/i.test(entry.title || "")
-        ? "club"
-        : "quote";
+      : id.startsWith("email-")
+        ? "email"
+        : /^clubs/i.test(entry.title || "")
+          ? "club"
+          : "quote";
   const images = (Array.isArray(entry.files) ? entry.files : [])
     .filter((f) => !/original/.test(f?.name || ""))
     .map((f) => filePath(f?.url))
@@ -389,6 +393,16 @@ async function designs(request, env) {
   return json({ ok: true, id });
 }
 
+// Only emailed requests (cloudflare/email-quotes.js) can be removed: those are
+// sorted by a model, which can be wrong. The email itself stays in the inbox.
+async function removeEmailed(env, id) {
+  const gone = await env.DB.prepare("DELETE FROM orders WHERE id = ? AND kind = 'email' RETURNING id").bind(id).first();
+  if (!gone) return json({ error: "Only emailed requests can be removed" }, 404);
+  const listed = await env.UPLOADS?.list({ prefix: `requests/${gone.id}/` });
+  if (listed?.objects.length) await env.UPLOADS.delete(listed.objects.map((o) => o.key));
+  return json({ ok: true });
+}
+
 async function adminOrders(request, env) {
   const user = await currentUser(request, env);
   if (!canView(env, user)) return json({ error: "Not found" }, 404);
@@ -400,7 +414,8 @@ async function adminOrders(request, env) {
     const videos = await timelapsesFor(env, rows.results);
     return json({ orders: rows.results.map((o) => ({ ...adminOrderOut(o), timelapses: videos[o.id] || [] })), statuses: STATUSES });
   }
-  if (request.method !== "POST") return json({ error: "GET or POST" }, 405);
+  if (request.method === "DELETE") return removeEmailed(env, new URL(request.url).searchParams.get("id") || "");
+  if (request.method !== "POST") return json({ error: "GET, POST or DELETE" }, 405);
   const body = await request.json().catch(() => ({}));
   if (!STATUSES[body.status]) return json({ error: "Unknown status" }, 400);
   const order = await env.DB.prepare("SELECT * FROM orders WHERE id = ?").bind(String(body.id || "")).first();

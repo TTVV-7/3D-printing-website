@@ -36,6 +36,7 @@ import { sendShopCopy } from "./shop-copy.js";
 import { galleryPage, galleryRoutes } from "./gallery.js";
 import { adminStats } from "./stats.js";
 import { etransfers, receiveEmail } from "./etransfers.js";
+import { isShopMail, receiveShopEmail } from "./email-quotes.js";
 import { money } from "./money.js";
 import { shop } from "./shop.js";
 import unsubscribe from "./unsubscribe.js";
@@ -159,8 +160,9 @@ export default {
   fetch(request, env, ctx) {
     return current.run({ cf: request.cf }, () => handle(request, env, ctx));
   },
-  // Interac's emails, sent here by an Email Routing rule (cloudflare/etransfers.js).
-  email: receiveEmail,
+  // Sent here by Email Routing rules: mail to the shop's addresses
+  // (cloudflare/email-quotes.js), and Interac's (cloudflare/etransfers.js).
+  email: (message, env) => (isShopMail(message.to) ? receiveShopEmail(message, env) : receiveEmail(message, env)),
 };
 
 async function handle(request, env, ctx) {
