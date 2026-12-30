@@ -111,7 +111,7 @@ def write(path, title, pieces, at, colours, presets, extra, plate=None, names=No
             parts += f'<part id="{n}" subtype="normal_part"><metadata key="name" value="{name}, {c}"/><metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/><metadata key="extruder" value="{colours.index(c) + 1}"/></part>'
         n += 1; res.append(f'<object id="{n}" type="model"><components>{comps}</components></object>')
         items.append(f'<item objectid="{n}" transform="1 0 0 0 1 0 0 0 1 {x + presets.SHIFT[0]:.3f} {y + presets.SHIFT[1]:.3f} 0" printable="1"/>')
-        objs.append(f'<object id="{n}"><metadata key="name" value="{name}"/>{'<metadata key="ironing_type" value="no ironing"/>' if "holder" in name else ""}<metadata key="extruder" value="{colours.index(ps[0][0]) + 1}"/>{parts}</object>')
+        objs.append(f'<object id="{n}"><metadata key="name" value="{name}"/>{'<metadata key="ironing_type" value="no ironing"/><metadata key="brim_type" value="no_brim"/><metadata key="top_surface_speed" value="80"/><metadata key="gap_infill_speed" value="60"/>' if "holder" in name else ""}<metadata key="extruder" value="{colours.index(ps[0][0]) + 1}"/>{parts}</object>')
         inst.append(f'<model_instance><metadata key="object_id" value="{n}"/><metadata key="instance_id" value="0"/><metadata key="identify_id" value="{1000 + n}"/></model_instance>')
     head = '<?xml version="1.0" encoding="UTF-8"?>\n'
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
