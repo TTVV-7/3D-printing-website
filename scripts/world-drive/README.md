@@ -55,6 +55,15 @@ To add a piece: a line in `items.py`, run the steps, look at its picture, and fi
 The `--3d` pieces carry their name on the back in white, three layers deep and level with the black, and where they were
 made as a groove (`back()`). A plate too full for rows is fitted together by `nest()`.
 
+The `glow-` pieces in `deep.json` are the same models with glow-in-the-dark green as the fourth filament. `of` names the model,
+`glow.js` draws what is added round it (water, a beam, a star), and only the pure green `#00ff66` in the picture becomes that filament.
+The glow filament is abrasive, so it needs a hardened 0.4 mm nozzle:
+
+```
+node capture.mjs --3d $WD /tmp/cap3
+python3 print_files.py --3d $WD /tmp/cap3 ./out --plate glow glow-orca glow-saucer glow-moon glow-astronaut glow-statue glow-tug glow-science-world glow-semi
+```
+
 `bright.js` holds eight pieces drawn for blue, yellow, black and white (macaw, king penguin, honeybee, excavator, sailboat,
 research submarine, hot air balloon, a scene after van Gogh's Starry Night). They are our own drawings. A piece in
 `deep.json` with `colours` uses those filaments; `keep` is how much of its depth is kept.

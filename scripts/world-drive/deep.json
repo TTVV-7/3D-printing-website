@@ -19,5 +19,13 @@
  "sailboat": { "item": { "name": "Sailboat", "capture": { "from": "bright", "id": "sailboat" } }, "view": [ 0, 0, 1 ], "size": 84, "keep": 0.95, "colours": [ "blue", "yellow", "black", "white" ] },
  "research-submarine": { "item": { "name": "Research submarine", "capture": { "from": "bright", "id": "submarine" } }, "view": [ -0.1, 0.1, 1 ], "size": 82, "colours": [ "blue", "yellow", "black", "white" ] },
  "hot-air-balloon": { "item": { "name": "Hot air balloon", "capture": { "from": "bright", "id": "balloon" } }, "view": [ 0, 0, 1 ], "size": 86, "keep": 0.85, "colours": [ "blue", "yellow", "black", "white" ] },
- "starry-night": { "item": { "name": "Starry Night", "capture": { "from": "bright", "id": "starry" } }, "view": [ 0, 0, 1 ], "size": 84, "keep": 1, "colours": [ "blue", "yellow", "black", "white" ] }
+ "starry-night": { "item": { "name": "Starry Night", "capture": { "from": "bright", "id": "starry" } }, "view": [ 0, 0, 1 ], "size": 84, "keep": 1, "colours": [ "blue", "yellow", "black", "white" ] },
+ "glow-orca": { "of": "orca", "up": [ 0, 1, 0.4 ], "size": 80, "keep": 0.8, "colours": [ "black", "grey", "white", "glow" ] },
+ "glow-saucer": { "of": "flying-saucer", "size": 78, "keep": 0.75, "colours": [ "black", "grey", "white", "glow" ], "paint": [ [ [ 0.2, 0, 0.8, 0.35 ], "#1a2430", "#00ff66", 0.03 ] ], "swap": { "#8fffff": "#00ff66", "#ff68ff": "#00ff66" } },
+ "glow-astronaut": { "of": "astronaut", "size": 84, "colours": [ "black", "grey", "white", "glow" ], "swap": { "#ffb62d": "#00ff66", "#a8ffff": "#00ff66" } },
+ "glow-statue": { "of": "statue-of-liberty", "size": 96, "crop": 0.826, "colours": [ "black", "grey", "white", "glow" ], "swap": { "#3b4642": "#00ff66", "#ffb52e": "#00ff66" } },
+ "glow-tug": { "of": "ship-tug", "size": 82, "colours": [ "black", "grey", "white", "glow" ], "paint": [ [ [ 0, 0, 1, 0.6 ], "#15212a", "#00ff66", 0.03 ] ] },
+ "glow-science-world": { "of": "science-world", "size": 80, "colours": [ "black", "grey", "white", "glow" ], "paint": [ [ [ 0.2, 0, 0.75, 0.66 ], "#b4bec5", "#00ff66", 0.03 ] ] },
+ "glow-semi": { "of": "own-semi", "size": 84, "colours": [ "black", "grey", "white", "glow" ], "swap": { "#e0a020": "#00ff66", "#fff0a0": "#00ff66" } },
+ "glow-moon": { "of": "moon" }
 }

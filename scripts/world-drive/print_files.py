@@ -259,17 +259,21 @@ def write(path, title, pieces, presets):
 def catalog():
     """items.json, and the pieces that are only made with real depth."""
     deep = json.loads((HERE / "deep.json").read_text())
-    return {i["id"]: i for i in json.loads((HERE / "items.json").read_text())} | {k: {"id": k} | v["item"] for k, v in deep.items() if "item" in v}
+    items = {i["id"]: i for i in json.loads((HERE / "items.json").read_text())}; items |= {k: {"id": k} | v["item"] for k, v in deep.items() if "item" in v}
+    return items | {k: {"id": k, "name": items[v["of"]]["name"], "make": items[v["of"]].get("make", {})} for k, v in deep.items() if v.get("of") in items}
 
 
 def load(id, cap):
     items = catalog()
     if MONO:
         trio = ["black", "grey", "white"]
+        if id == "glow-moon": return worlds.mono("moon", ["black", "grey", "glow"], TALL, [.2, .4]) | {"id": id}
         if id not in items: return worlds.mono(id, trio, TALL if DEEP else 0)
         keep = {k: v for k, v in items[id].get("make", {}).items() if k not in ("colours", "base", "force", "repaint", "ban")}
         make = keep | {"allowed": trio, "base": "black", "size": MONO_SIZE.get(id, 66)}
-        if DEEP: make |= {"tall": TALL} | json.loads((HERE / "deep.json").read_text())[id]
+        if DEEP:
+            deep = json.loads((HERE / "deep.json").read_text()); own = deep[id]; was = deep.get(own.get("of"), {})
+            make |= {"tall": TALL} | was | own | {"swap": was.get("swap", {}) | own.get("swap", {})}
         if "colours" in make: make["allowed"] = make["colours"]      # a piece with four filaments of its own
         if FOUR: more, swap = make["fourth"]; make |= {"colours": trio + [more], "swap": make["swap"] | swap}
         return relief.plan(items[id] | {"nozzle": .4, "make": make}, cap)
@@ -278,7 +282,7 @@ def load(id, cap):
 
 if __name__ == "__main__":
     repo, cap, out, *ids = [a for a in sys.argv[1:] if a not in ("--mono", "--3d", "--four")]; DEEP, FOUR = "--3d" in sys.argv, "--four" in sys.argv; MONO = DEEP or "--mono" in sys.argv; worlds.start(repo); out = Path(out); out.mkdir(parents=True, exist_ok=True); presets = Presets()
-    called = {k: i["name"] for k, i in catalog().items()}
+    called = {k: i["name"] for k, i in catalog().items()} | {"glow-moon": "The Moon"}
     label = lambda id: called.get(id) or worlds.name(id)
     one = lambda id: (label(id.split(":")[0]).replace("&", "and") + " plain" * id.endswith(":plain"), solids(load(id.split(":")[0], cap) | {"label": label(id.split(":")[0]).replace("&", "and")}))
     if ids[0] == "--plate": print(ids[1], write(out / f"{ids[1]}.3mf", ids[1], [one(i) for i in ids[2:]], presets))

@@ -7,7 +7,8 @@ import { PRO_RIDES } from './rides/index.js';
 import { CARS, loadCar } from './cars.js';
 import { eiffel } from './magnet-eiffel.js';
 import { semi } from './magnet-semi.js';
-import { bright } from './magnet-bright.js';
+import { bright, kit } from './magnet-bright.js';
+import { glow } from './magnet-glow.js';
 import * as moon from './hardware.js';
 import * as mars from './hardware-mars.js';
 
@@ -94,7 +95,7 @@ const DEPTH = {
 };
 
 let renderer;
-window.capture = async ( { view, size = 1200, up = [ 0, 1, 0 ], ...what } ) => {
+window.capture = async ( { view, size = 1200, up = [ 0, 1, 0 ], more, ...what } ) => {
 
 	const root = await model( what );
 	const scene = new Scene();
@@ -107,7 +108,7 @@ window.capture = async ( { view, size = 1200, up = [ 0, 1, 0 ], ...what } ) => {
 	camera.updateMatrixWorld( true );
 	const look = camera.matrixWorldInverse.copy( camera.matrixWorld ).invert();
 	const box = new Box3(), p = new Vector3();
-	root.traverse( o => {
+	const measure = part => part.traverse( o => {
 
 		if ( ! o.isMesh || ! o.visible || o.isSprite ) return;
 		for ( let q = o; q; q = q.parent ) if ( ! q.visible ) return;
@@ -122,6 +123,14 @@ window.capture = async ( { view, size = 1200, up = [ 0, 1, 0 ], ...what } ) => {
 		}
 
 	} );
+	measure( root );
+	if ( more ) {                    // what glow.js adds, laid out as the camera sees the model
+
+		const extra = glow( more, kit ), mid = box.getCenter( new Vector3() ), k = Math.max( box.max.x - box.min.x, box.max.y - box.min.y ) / 10;
+		extra.position.copy( mid ).applyMatrix4( camera.matrixWorld ); extra.quaternion.copy( camera.quaternion ); extra.scale.setScalar( k );
+		root.add( extra ); scene.updateMatrixWorld( true ); measure( extra );
+
+	}
 	const w = box.max.x - box.min.x, h = box.max.y - box.min.y, deep = box.max.z - box.min.z, s = size / Math.max( w, h );
 	const W = Math.ceil( w * s ) + 8, H = Math.ceil( h * s ) + 8, e = 4 / s;
 	Object.assign( camera, { left: box.min.x - e, right: box.max.x + e, bottom: box.min.y - e, top: box.max.y + e, near: - box.max.z - deep * 0.01, far: - box.min.z + deep * 0.01 } );

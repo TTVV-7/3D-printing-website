@@ -28,7 +28,9 @@ COLOURS = load_palette()
 rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255
 lab = lambda c: rgb2lab(np.asarray(c, float).reshape(1, -1, 3))[0]
 NAMES = [k for k in COLOURS if k not in ("warmwhite",)]
-LAB = {k: lab(rgb(COLOURS[k]))[0] for k in NAMES}
+GLOW = "#00ff66"                         # what glows in the dark, in a photographed model: only this becomes that filament
+COLOURS["glow"] = "#cfe6b4"               # glow-in-the-dark green by daylight
+LAB = {k: lab(rgb(COLOURS[k]))[0] for k in NAMES + ["glow"]}
 
 
 def flatten_depth(z, mask, strength):
@@ -164,10 +166,13 @@ def plan(item, cap):
     # colours
     was = C.copy()
     for a, b in o.get("swap", {}).items(): C[np.abs(was - rgb(a)).max(-1) < o.get("near", .12)] = rgb(COLOURS.get(b, b))      # one of the model's colours for another
+    for (x0, y0, x1, y1), a, b, tol in o.get("paint", []):     # the same in one part of the picture, for shades that must match closely
+        h, w = m.shape; at = np.s_[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)]; C[at][np.abs(was[at] - rgb(a)).max(-1) < tol] = rgb(COLOURS.get(b, b))
     px = C[m]; take = np.random.default_rng(1).choice(len(px), min(len(px), 20000), replace=False)
     if "bright" in o: C = np.clip(C * o["bright"], 0, 1); px = C[m]
     names = o.get("colours") or pick_colours(px[take], 4, o.get("allowed"), o.get("force", []), o.get("ban", ()))
     DD = np.stack([(((lab(px) - LAB[n]) * [.8, 1.25, 1.25]) ** 2).sum(1) for n in names])
+    if "glow" in names: lit = np.abs(px - rgb(GLOW)).max(-1) < .02; DD[names.index("glow")] = np.where(lit, -1, np.inf)
     idx = np.zeros(m.shape, int); idx[m] = DD.argmin(0)
     near = nd.distance_transform_edt(~m, return_distances=False, return_indices=True)
     idx = clean(idx[tuple(near)], m, len(names), o.get("least", 1.2 if coarse else .35), 2 if coarse else 1)

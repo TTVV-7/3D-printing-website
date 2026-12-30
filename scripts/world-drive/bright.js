@@ -1,10 +1,10 @@
 // Eight pieces of our own in blue, yellow, black and white, for magnets that are sold. Seen from the front (+z), about 10 across.
 import { BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Shape, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 
-const INK = { b: new Color( 0x1f6fd6 ), y: new Color( 0xf5c518 ), k: new Color( 0x1c1c1e ), w: new Color( 0xf4f4f2 ) };
+const INK = { b: new Color( 0x1f6fd6 ), y: new Color( 0xf5c518 ), k: new Color( 0x1c1c1e ), w: new Color( 0xf4f4f2 ), g: new Color( 0x00ff66 ) };
 const { sin, cos, PI, hypot, abs, atan2, floor, max, min, sqrt } = Math;
 
-function kit() {
+export function kit() {
 
 	const root = new Group(), mat = new MeshBasicMaterial( { vertexColors: true } );
 	// Every triangle gets one filament: paint is a letter, or a function of where it is.

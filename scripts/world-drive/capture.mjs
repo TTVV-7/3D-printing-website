@@ -11,8 +11,11 @@ const deep = process.argv.includes( '--3d' ) && JSON.parse( readFileSync( new UR
 const require = createRequire( import.meta.url );
 const { chromium } = require( 'playwright' );
 const { startVite } = await import( pathToFileURL( resolve( repo, 'scripts/worker-harness.mjs' ) ) );
+const all = JSON.parse( readFileSync( new URL( 'items.json', import.meta.url ) ) );
 const extra = deep ? Object.keys( deep ).filter( id => deep[ id ].item ).map( id => ( { id, ...deep[ id ].item } ) ) : [];
-const items = [ ...JSON.parse( readFileSync( new URL( 'items.json', import.meta.url ) ) ), ...extra ].filter( i => i.capture && ( ! ids.length || ids.includes( i.id ) ) && ( ! deep || deep[ i.id ] ) );
+// The same model with more round it (glow.js)
+for ( const [ id, { of, up } ] of Object.entries( deep || {} ) ) if ( of && of !== 'moon' ) { deep[ id ].view ??= deep[ of ].view; extra.push( { id, capture: { ...[ ...all, ...extra ].find( i => i.id === of ).capture, more: of, up } } ); }
+const items = [ ...all, ...extra ].filter( i => i.capture && ( ! ids.length || ids.includes( i.id ) ) && ( ! deep || deep[ i.id ] ) );
 if ( deep ) for ( const i of items ) i.capture.view = deep[ i.id ].view;
 // A library model's front, so they all face the same way.
 const library = JSON.parse( readFileSync( resolve( repo, 'public/library/library.json' ) ) );
@@ -20,7 +23,7 @@ for ( const { capture } of items ) if ( capture.from.startsWith( '/library/' ) )
 mkdirSync( out, { recursive: true } );
 const page_ = resolve( repo, 'src/drive-app/magnet-capture.js' );
 copyFileSync( new URL( 'capture-page.js', import.meta.url ), page_ );
-const drawn = [ 'eiffel', 'semi', 'bright' ].map( n => [ new URL( n + '.js', import.meta.url ), resolve( repo, `src/drive-app/magnet-${ n }.js` ) ] );      // models drawn for the magnets
+const drawn = [ 'eiffel', 'semi', 'bright', 'glow' ].map( n => [ new URL( n + '.js', import.meta.url ), resolve( repo, `src/drive-app/magnet-${ n }.js` ) ] );      // models drawn for the magnets
 for ( const [ a, b ] of drawn ) copyFileSync( a, b );
 const PORT = Number( process.env.PORT ) || 5599;
 const vite = await startVite( PORT, {}, 'vite.drive.config.js' );

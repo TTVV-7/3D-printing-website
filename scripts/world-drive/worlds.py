@@ -185,9 +185,9 @@ def ball(id, tall, wide=56):
                 pockets=[], room=a, size=(n * P, n * P))
 
 
-def mono(id, names, tall=0):
+def mono(id, names, tall=0, share=None):
     """A world in three greys, bigger and with bolder patches, for a 0.4 mm nozzle."""
-    w = WORLDS[id]; WORLDS[id] = w[:6] + (names,) + w[7:]
+    w = WORLDS[id]; WORLDS[id] = w[:6] + (names, share or w[7])
     try:
         if not tall: return magnet(disc(id, wide=60))
         return magnet(ball(id, tall))
