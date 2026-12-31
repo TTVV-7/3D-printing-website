@@ -26,17 +26,22 @@
 // scripts/construction-models.mjs; sets 2-4 (with their painted 1:50 print
 // files) are on Weave-Trial's claude/zen-darwin-fzhu3j branch.
 //
+// The shop page itself lists only the models in profile.js (`listed`), which
+// come first below and replace any entry here with the same id. The other shown
+// models are off the shop page but keep their own pages, so old links work.
+//
 // The ready-to-print designs (figures, planters, lamps...) are in ready.js,
 // made by scripts/shop-models/. READY_EXTRAS below changes one by its id, e.g.
 //   "flexi-orca": { photos: ["/work/flexi-orca.webp"] },
 //   "planter-herb": { show: false },
 import { ready } from "./ready.js";
+import { profile } from "./profile.js";
 
 export const MODELS_REPO = "TTVV-7/Weave-Trial";
 
 const READY_EXTRAS = {};
 
-export const models = [
+const others = [
   ...ready.map((m) => ({ show: true, ...m, ...READY_EXTRAS[m.id] })),
   // Print-in-place articulated fidget, from Weave-Trial's claude/admiring-edison-z7ag8i
   // branch (fidgets/, made by make_capybara.py). The coloured GLB is made from that 3MF
@@ -165,3 +170,6 @@ export const models = [
   {id: "models-washer-gauge", name: "Washer gauge", collection: "Washer parts", file: "models/washer-gauge.stl", preview: null, mb: 0.1, show: false},
   {id: "models-washer-nozzle", name: "Washer nozzle", collection: "Washer parts", file: "models/washer-nozzle.stl", preview: null, mb: 0.3, show: false},
 ];
+
+const inProfile = new Set(profile.map((m) => m.id));
+export const models = [...profile, ...others.filter((m) => !inProfile.has(m.id))];

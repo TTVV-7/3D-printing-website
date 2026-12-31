@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { models } from "./catalog.js";
+import { CATEGORIES } from "./profile.js";
 import { COLLECTION_NOTES, FILAMENTS, ready } from "./ready.js";
 
 const inPublic = (p) => new URL(`../../public${p}`, import.meta.url);
@@ -22,4 +23,17 @@ test("every ready-to-print model has its files, a price and real filament colour
 test("model ids are unique, since each is a page address", () => {
   const ids = models.map((m) => m.id);
   assert.equal(new Set(ids).size, ids.length);
+});
+
+test("every model in the shop has its photos, a MakerWorld page and a collection", () => {
+  const listed = models.filter((m) => m.listed);
+  assert.ok(listed.length > 0);
+  for (const m of listed) {
+    assert.ok(m.photos.length > 0, m.id);
+    assert.ok(CATEGORIES.some((c) => c.name === m.collection), m.id);
+    for (const p of m.photos) assert.ok(existsSync(inPublic(p)), p);
+    assert.ok(Number.isInteger(m.makerworld), m.id);
+    assert.ok(m.collection && m.about, m.id);
+    assert.ok(m.price === undefined || m.price >= 10, `${m.id} is under the $10 minimum`);
+  }
 });

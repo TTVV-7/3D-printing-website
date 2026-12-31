@@ -24,7 +24,7 @@ for (const m of shown) {
   // Ready-to-print designs say what they are in words people search for.
   const title = m.search ? `${m.search}, 3D printed in Vancouver | Print Yours` : `${m.name} | ${m.collection} | Print Yours`;
   const description = m.about
-    ? `${m.about.match(/^[^.!?]*[.!?]/)[0]} 3D printed to order in Vancouver in your colours, $${m.price} CAD.`
+    ? `${m.about.match(/^[^.!?]*[.!?]/)[0]} 3D printed to order in Vancouver in your colours${m.price ? `, $${m.price} CAD` : ""}.`
     : `${m.name} from the ${m.collection} collection, designed in Vancouver. Turn it around in 3D and have one printed by Print Yours${m.price ? ` for $${m.price} CAD` : ""}.`;
   const image = m.preview ? raw(m.preview) : `${url}/og-image.jpg`;
 
