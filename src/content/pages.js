@@ -37,8 +37,6 @@ const varieties = (name) => filamentTypes.find((f) => f.name === name).varieties
 // Photos for these pages that aren't in the Recent work gallery: the mascot
 // stand with the customer's name on its plate replaced by "Your name here".
 const extraPhotos = [
-  { photo: "/work/mascot-stand-your-name.webp", alt: "3D-printed orange and white dog mascot in a black hard hat and t-shirt on a black base with a YOUR NAME HERE plate, a pen cup and a card tray" },
-  { photo: "/work/mascot-stand-in-use-your-name.webp", alt: "The printed dog mascot holding a phone in its paint scrapers, beside the pen cup and card tray" },
 ];
 const photo = (file) => [...work, ...extraPhotos].find((w) => w.photo === `/work/${file}`);
 
@@ -148,7 +146,7 @@ export const contentPages = [
     h1: "Multi-colour 3D printing",
     description: "How multi-colour 3D printing works on a four-toolhead printer: up to four colours in one print, logos and lettering inlaid flush, and colour painted right into the surface. Shipped across Canada.",
     lead: "Most prints come out in one colour. Print Yours prints on Snapmaker U1 printers with four toolheads, so a part can come off the printer in up to four colours, with no painting or gluing.",
-    photos: ["predator-mask-side.webp", "good-kid-figurine.webp", "mascot-stand-your-name.webp"],
+    photos: ["predator-mask-side.webp", "good-kid-figurine.webp", "mascot-stand-plain.webp"],
     sections: [
       {
         h2: "How it works",
@@ -466,7 +464,7 @@ export const contentPages = [
     h1: "A mascot phone stand for a business",
     description: "A business's dog mascot 3D printed in full colour as a desk phone stand with a pen cup and card tray: a custom branded gift printed in one piece. Corporate gifts across Canada.",
     lead: "A business's dog mascot, in its hard hat and t-shirt, turned into a desk piece that holds a phone, pens and business cards. The photos show a \"your name here\" plate in place of the customer's name.",
-    photos: ["mascot-stand-your-name.webp", "mascot-stand-in-use-your-name.webp"],
+    photos: ["mascot-stand-plain.webp", "mascot-stand-in-use-plain.webp", "mascot-supports-plain.webp"],
     sections: [
       {
         h2: "What was made",

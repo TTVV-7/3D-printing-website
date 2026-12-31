@@ -74,12 +74,12 @@ export const profile = [
   {
     id: "excavator-bucket-key-holder-v2", name: "Excavator bucket key holder V2", collection: STORAGE, search: "Excavator bucket key holder with your name",
     about: "Hang your keys on the teeth and drop your wallet or phone in the bucket. This version has stronger teeth and flush artwork, and can carry your company name or logo. 150 mm wide, on two screws.",
-    photos: ["/work/shop/bucket-v2-1.webp"], price: 79, makerworld: 3704594,
+    photos: ["/work/bucket-key-holder-plain.webp"], price: 79, makerworld: 3704594,
   },
   {
     id: "buff-dog-phone-stand", name: "Buff dog phone stand", collection: HOME, search: "Dog phone stand and desk organizer",
     about: "A hard-hat pup that holds your phone sideways on two paintbrushes. The base has a sticky-note tray, a pen cup and a front plate for your name, with room for an NFC tag. The pup is about 178 mm tall.",
-    photos: ["/work/shop/dog-1.webp", "/work/shop/dog-2.webp"], makerworld: 3490141,
+    photos: ["/work/mascot-stand-plain.webp", "/work/mascot-stand-in-use-plain.webp"], makerworld: 3490141,
   },
   {
     id: "keyholders-bucket", name: "Excavator bucket key holder", collection: STORAGE, search: "Excavator bucket key holder",
