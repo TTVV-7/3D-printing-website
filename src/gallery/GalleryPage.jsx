@@ -91,7 +91,7 @@ function List({ start }) {
         <div className="container-page">
           <p className="eyebrow text-flame">Gallery</p>
           <h1 className="mt-3 text-4xl font-bold sm:text-5xl">Made in the editor.</h1>
-          <p className="mt-3 max-w-2xl text-white/70">Parts and gifts people designed on this site and chose to share. Open any one in the editor to change it and make it yours, or have it printed in Vancouver.</p>
+          <p className="mt-3 max-w-2xl text-white/70">Parts and gifts people designed on this site and chose to share. Open any one in the editor to change it and make it yours, or have it printed in Vancouver and shipped anywhere in Canada.</p>
           <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
             <a href="/design/" className="btn-primary inline-flex h-11 px-5">
               <PenTool size={16} /> Design your own

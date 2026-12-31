@@ -11,7 +11,7 @@ export const AREAS = {
     title: "3D printing in Vancouver: custom parts, prototypes and gifts",
     h1: "3D printing in Vancouver",
     description:
-      "Custom 3D printing in Vancouver: replacement parts, prototypes, gifts and small batches, in up to four colours in one print. Free quote in one business day and free pickup in Mount Pleasant, or shipped.",
+      "Custom 3D printing in Vancouver: replacement parts, prototypes, gifts and small batches, in up to four colours in one print. Free quote in one business day and free pickup in Mount Pleasant, or shipped across Canada.",
     lead:
       "A small 3D printing shop in Mount Pleasant. Send a file, a link or a photo of the broken part, get a quote within one business day, and pick it up free in Mount Pleasant or have it shipped.",
     where:
@@ -27,7 +27,7 @@ export const AREAS = {
     title: "3D printing in Burnaby: custom parts and prototypes, free pickup",
     h1: "3D printing in Burnaby",
     description:
-      "Custom 3D printing with free pickup in Burnaby, near BCIT and Deer Lake: replacement parts, prototypes, student projects and gifts, in up to four colours in one print. Free quote in one business day.",
+      "Custom 3D printing with free pickup in Burnaby, near BCIT and Deer Lake: replacement parts, prototypes, student projects and gifts, in up to four colours in one print. Free quote in one business day, and shipping across Canada too.",
     lead:
       "Custom 3D printing with free pickup in Burnaby, near BCIT and Deer Lake. Send a file, a link or a photo of what you need, get a quote within one business day, and collect it in Burnaby instead of crossing town.",
     where:

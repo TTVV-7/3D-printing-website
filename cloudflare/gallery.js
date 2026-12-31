@@ -228,7 +228,7 @@ export async function galleryPage(request, env) {
     const links = items.map((p) => `<li><a href="/gallery/${esc(p.slug)}">${esc(p.title)}</a></li>`).join("");
     return shell(request, env, {
       title: "Gallery: parts designed by Print Yours customers | Print Yours",
-      description: "3D printable parts and gifts designed in the Print Yours editor. Open any one to change it and make it your own, or have it printed in Vancouver.",
+      description: "3D printable parts and gifts designed in the Print Yours editor. Open any one to change it and make it your own, or have it printed and shipped anywhere in Canada.",
       canonical: `${origin}/gallery/`,
       image: `${origin}/og-image.jpg`,
       body: `<main><h1>Gallery</h1><p>Parts designed in the Print Yours editor. Open one to remix it or have it printed.</p><ul>${links}</ul></main>`,
@@ -249,7 +249,7 @@ export async function galleryPage(request, env) {
     });
   }
   const p = card(row);
-  const description = clean(`${p.note ? `${p.note}${/[.!?]$/.test(p.note) ? "" : "."} ` : ""}A 3D printable design${p.size ? `, ${p.size}` : ""}, made in the Print Yours editor. Open it to change it, or have it printed in Vancouver.`, 300);
+  const description = clean(`${p.note ? `${p.note}${/[.!?]$/.test(p.note) ? "" : "."} ` : ""}A 3D printable design${p.size ? `, ${p.size}` : ""}, made in the Print Yours editor. Open it to change it, or have it printed and shipped anywhere in Canada.`, 300);
   const ld = {
     "@context": "https://schema.org",
     "@type": "CreativeWork",

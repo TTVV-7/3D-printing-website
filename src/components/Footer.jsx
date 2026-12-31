@@ -38,7 +38,7 @@ export function Footer({ home = "" }) {
         <div>
           <Logo className="text-white" />
           <p className="mt-2 text-sm">
-            Custom 3D printing · free pickup in{" "}
+            Custom 3D printing · shipped across Canada · free pickup in{" "}
             {/* The pickup-area pages (src/area), linked so search engines find them. */}
             {areaKeys.map((k, i) => (
               <span key={k}>

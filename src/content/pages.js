@@ -390,7 +390,7 @@ export const contentPages = [
     section: "work",
     title: "3D printed city model of downtown Vancouver",
     h1: "Downtown Vancouver city model",
-    description: "A 3D printed model of downtown Vancouver: white towers on a grey street grid with green parks, as a display piece and as a framed wall map. Custom city and building models.",
+    description: "A 3D printed model of downtown Vancouver: white towers on a grey street grid with green parks, as a display piece and as a framed wall map. Custom city and building models, shipped across Canada.",
     lead: "Downtown Vancouver's towers, streets and parks printed as a display model, and as a framed piece for the wall.",
     photos: ["downtown-vancouver.webp", "vancouver-city-framed.webp"],
     sections: [
@@ -438,7 +438,7 @@ export const contentPages = [
     section: "work",
     title: "3D printed Pacific Northwest tree magnets",
     h1: "Pacific Northwest tree magnets",
-    description: "Multi-colour 3D printed fridge magnets of West Coast trees: spruce, fir, maple, madrone and hemlock, printed in greens and browns on one plate. Designed in Vancouver.",
+    description: "Multi-colour 3D printed fridge magnets of West Coast trees: spruce, fir, maple, madrone and hemlock, printed in greens and browns on one plate. Designed in Vancouver, shipped across Canada.",
     lead: "Spruces, firs, maples, madrones and drooping hemlocks: a set of West Coast trees as fridge magnets, printed in greens and browns.",
     photos: ["tree-magnets-plate.webp", "tree-magnet-fridge.webp"],
     sections: [
@@ -520,7 +520,7 @@ export const hubs = {
   "/work/": {
     title: "3D printing projects: maps, city models, masks, gifts and parts",
     h1: "Things we've printed",
-    description: "Custom 3D printing projects from Print Yours in Vancouver: relief maps, city models, cosplay masks, business mascots, magnets and fidgets, with how each was made.",
+    description: "Custom 3D printing projects from Print Yours in Vancouver, shipped across Canada: relief maps, city models, cosplay masks, business mascots, magnets and fidgets, with how each was made.",
     lead: "A few of the prints that have come off the printers, and how they were made.",
     section: "work",
   },
