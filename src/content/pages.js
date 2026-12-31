@@ -349,6 +349,7 @@ export const contentPages = [
         ],
       },
     ],
+    compare: true, // the table in DesignerCompare.jsx
     cta: { href: "/design/", label: "Open the designer" },
     related: ["/guides/multi-colour-3d-printing/", "/guides/what-file-to-send/"],
   },

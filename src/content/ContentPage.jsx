@@ -1,4 +1,6 @@
 import { ArrowRight, Check, Sparkles } from "lucide-react";
+import { Shorts } from "../components/Shorts.jsx";
+import { DesignerCompare } from "./DesignerCompare.jsx";
 import { contentPages, hubs, pageFor } from "./pages.js";
 
 // A guide (/guides/<slug>/), a project write-up (/work/<slug>/) or one of the
@@ -65,6 +67,7 @@ function Hub({ hub }) {
           </p>
         </div>
       </section>
+      {hub.section === "work" && <Shorts />}
     </>
   );
 }
@@ -76,7 +79,7 @@ function Article({ p }) {
       <Hero eyebrow={label[p.section]} h1={p.h1} lead={p.lead} cta={p.cta} />
       <section className="bg-paper py-14 sm:py-20">
         <div className="container-page grid gap-12 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <article className="max-w-2xl">
+          <article className="min-w-0 max-w-2xl">
             {p.photos.length > 0 && (
               <div className={`mb-10 grid gap-2 ${p.photos.length > 1 ? "grid-cols-2" : ""}`}>
                 {p.photos.map((ph) => (
@@ -101,6 +104,7 @@ function Article({ p }) {
                 )}
               </div>
             ))}
+            {p.compare && <DesignerCompare />}
             {p.links && (
               <ul className="mb-10 space-y-2">
                 {p.links.filter((l) => l.href).map((l) => (

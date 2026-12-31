@@ -61,7 +61,8 @@ export const menu = [
   {
     title: "Elsewhere",
     links: [
-      site.social.youtube && { href: site.social.youtube, label: "Videos on YouTube" },
+      { href: "/work/#videos", label: "Videos of prints" },
+      site.social.youtube && { href: site.social.youtube, label: "YouTube channel" },
       site.social.makerworld && { href: site.social.makerworld, label: "Models on MakerWorld" },
       reviews.googleReviewUrl && { href: reviews.googleReviewUrl, label: "Leave a review" },
     ].filter(Boolean),
