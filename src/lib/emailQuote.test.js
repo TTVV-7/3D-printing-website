@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { emailText, looksLikeRequest, readAnswer, skipReason } from "./emailQuote.js";
+import { site } from "../../site.config.js";
 import { isShopMail, receiveShopEmail } from "../../cloudflare/email-quotes.js";
 
 const headers = (h = {}) => (name) => h[name] ?? null;
@@ -51,7 +52,7 @@ const raw = ({ from = "Pat Sample <pat@example.com>", subject = "Quote for a bra
     "--b--", "",
   ].join("\r\n");
 
-function setup({ source = raw(), rawSize, inbox = "inbox@example.com", refuse = [], answer = { request: true, quantity: 2, material: "PETG", deadline: null }, dbDown } = {}) {
+function setup({ source = raw(), rawSize, refuse = [], answer = { request: true, quantity: 2, material: "PETG", deadline: null }, dbDown } = {}) {
   const got = { forwards: [], orders: new Map(), files: new Map(), asked: 0 };
   const bytes = new TextEncoder().encode(source);
   const head = new Headers();
@@ -75,7 +76,6 @@ function setup({ source = raw(), rawSize, inbox = "inbox@example.com", refuse = 
   };
   const statement = (sql, args = []) => ({ bind: (...a) => statement(sql, a), first: async () => run(sql, args), run: async () => run(sql, args), all: async () => (run(sql, args), { results: [] }) });
   const env = {
-    SHARED_INBOX: inbox,
     DB: { prepare: (sql) => statement(sql), batch: async (list) => Promise.all(list.map((s) => s.all())) },
     UPLOADS: { put: async (key, body) => void got.files.set(key, body) },
     AI: {
@@ -92,7 +92,7 @@ function setup({ source = raw(), rawSize, inbox = "inbox@example.com", refuse = 
 test("a new request is forwarded, then becomes an order with its files", async () => {
   const { message, env, got } = setup();
   await receiveShopEmail(message, env);
-  assert.deepEqual(got.forwards, ["inbox@example.com"]);
+  assert.deepEqual(got.forwards, [site.admins[0]]);
   const [order] = [...got.orders.values()];
   assert.match(order.id, /^email-[0-9a-f]{24}$/);
   assert.deepEqual([order.email, order.kind, order.title, order.status, order.quantity, order.files], ["pat@example.com", "email", "Quote for a bracket", "received", 2, 1]);
@@ -116,7 +116,7 @@ test("everything else is forwarded and not added", async () => {
   ]) {
     const { message, env, got } = setup(options);
     await receiveShopEmail(message, env);
-    assert.deepEqual(got.forwards, ["inbox@example.com"]);
+    assert.deepEqual(got.forwards, [site.admins[0]]);
     assert.equal(got.orders.size, 0);
   }
 });
@@ -124,23 +124,13 @@ test("everything else is forwarded and not added", async () => {
 test("the email still arrives when tracking breaks", async () => {
   const { message, env, got } = setup({ dbDown: true });
   await receiveShopEmail(message, env);
-  assert.deepEqual(got.forwards, ["inbox@example.com"]);
+  assert.deepEqual(got.forwards, [site.admins[0]]);
 });
 
-test("falls back to the owner, and fails loudly when nobody can take it", async () => {
-  const one = setup({ refuse: ["inbox@example.com"] });
-  await receiveShopEmail(one.message, one.env);
-  assert.equal(one.got.forwards.length, 1);
-  const unset = setup({ inbox: undefined });
-  unset.env.SHARED_INBOX = undefined;
-  await receiveShopEmail(unset.message, unset.env);
-  assert.equal(unset.got.forwards.length, 1);
-  const none = setup();
-  none.message.forward = async () => {
-    throw new Error("refused");
-  };
-  await assert.rejects(receiveShopEmail(none.message, none.env));
-  assert.equal(none.got.orders.size, 0);
+test("fails loudly when the inbox refuses it", async () => {
+  const { message, env, got } = setup({ refuse: [site.admins[0]] });
+  await assert.rejects(receiveShopEmail(message, env));
+  assert.equal(got.orders.size, 0);
 });
 
 test("a second delivery isn't a second order, and a huge email keeps its words", async () => {

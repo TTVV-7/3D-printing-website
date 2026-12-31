@@ -1,14 +1,12 @@
 // Quote requests that arrive by email, added to the orders on /account/.
 //
 // Email Routing rules hand hello@, inquiries@, orders@ and info@ to this
-// Worker (SHOP_MAILBOXES). Every email is forwarded to the shop's inbox first,
-// whatever it is; only then is it read. New requests become orders of kind
-// "email", with their files in R2 like the quote form's. Replies, our own
-// mail, automated mail and mailing lists are skipped by their headers, and a
-// Workers AI model sorts the rest (src/lib/emailQuote.js).
-//
-// SHARED_INBOX (a Worker secret: this repo is public) is where the mail goes.
-// It has to be a verified Email Routing destination.
+// Worker (SHOP_MAILBOXES). Every email is forwarded to the owner (the first of
+// site.admins, a verified Email Routing destination) before it is read. New
+// requests become orders of kind "email", with their files in R2 like the
+// quote form's. Replies, our own mail, automated mail and mailing lists are
+// skipped by their headers, and a Workers AI model sorts the rest
+// (src/lib/emailQuote.js).
 import PostalMime from "postal-mime";
 import { QUOTE_EXTENSIONS } from "../api/quote-upload.js";
 import { EMAIL } from "../api/_mail.js";
@@ -30,7 +28,9 @@ const START = 512 * 1024;
 const LOGO = 20 * 1024; // pictures in a signature are smaller than this
 
 export async function receiveShopEmail(message, env) {
-  await deliver(message, env);
+  // If this throws, the sender's mail server tries again later, so an email
+  // that can't be delivered is never dropped silently.
+  await message.forward(site.admins[0]);
   try {
     await track(message, env);
   } catch (err) {
@@ -38,28 +38,13 @@ export async function receiveShopEmail(message, env) {
   }
 }
 
-// An error thrown from here makes the sender's mail server try again later,
-// so an email that can't be delivered is never dropped silently.
-async function deliver(message, env) {
-  const owner = site.admins[0];
-  const inbox = env.SHARED_INBOX?.trim();
-  if (!inbox) return message.forward(owner);
-  try {
-    await message.forward(inbox);
-  } catch (err) {
-    console.error("email quotes: shared inbox refused it, sending to the owner:", err?.message || err);
-    await message.forward(owner);
-  }
-}
-
 async function track(message, env) {
   if (!env.DB) return;
   const header = (name) => message.headers.get(name);
-  const own = [...site.admins, env.SHARED_INBOX?.trim()].filter(Boolean);
   const whole = message.rawSize <= WHOLE;
   const mail = await PostalMime.parse(whole ? message.raw : await startOf(message.raw, START));
   const from = mail.from?.address?.trim().toLowerCase() || "";
-  const reason = EMAIL.test(from) ? skipReason({ from, subject: mail.subject, header, domain: DOMAIN, own }) : "no sender";
+  const reason = EMAIL.test(from) ? skipReason({ from, subject: mail.subject, header, domain: DOMAIN, own: site.admins }) : "no sender";
   if (reason) return console.log(`email quotes: skipped, ${reason}`);
 
   // The same email sent to two of our addresses, or delivered again, is one order.
