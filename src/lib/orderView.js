@@ -3,7 +3,7 @@
 // going. Built up field by field, so anything added to orders later stays
 // hidden until it's added here. Never prices, emails, phones, addresses, your
 // notes to the customer or tracking numbers.
-import { SPOTS, spotNamed, withoutBanner } from "./pickup.js";
+import { spotNamed, withoutBanner } from "./pickup.js";
 
 // Customers sometimes type their email or phone into the description, which
 // is what the title is made from.
@@ -24,8 +24,7 @@ const clean = (s) =>
 const FOR_TOM = /^\s*(Firm price given:|CHECK THE PRICE:|To print: with the Sticker Printer app|It opens on the right label size|open (in|the original in) Sticker Printer:|Customer:|Phone:|Ship to:|Total held:|Would have cost:)/;
 
 export function viewerDetails(details, kind) {
-  let text = String(details || "");
-  for (const spot of SPOTS) text = withoutBanner(text, spot);
+  let text = withoutBanner(details);
   // Everything from the site's own "Delivery: ..." line on: on sticker orders
   // that's the address, phone and total. It's the last such line, so one the
   // customer typed themselves stays.

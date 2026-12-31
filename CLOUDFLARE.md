@@ -131,8 +131,8 @@ gets one wrong, use **Not an order, remove it** on the order.
 ## Pickup contacts
 
 Someone else can hand over the pickups at a spot. Add a Worker secret named
-`PICKUP_NOTIFY_` plus the spot's key (`PICKUP_NOTIFY_SOUTH_SURREY`,
-`PICKUP_NOTIFY_BURNABY`) holding their email, or several separated by commas.
+`PICKUP_NOTIFY_` plus the spot's key (`PICKUP_NOTIFY_BURNABY`)
+holding their email, or several separated by commas.
 They get a short copy of each new request picked up there: what it is, how
 many and the customer's first name (`cloudflare/pickup-copy.js`).
 inquiries@printyours.ca is copied on the same email. Delete the
