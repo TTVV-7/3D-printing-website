@@ -109,14 +109,11 @@ Interac's "You've received..." emails become payments on `/account/` → Stats
 
 New requests sent to hello@, inquiries@, orders@ or info@ show up in **All
 orders** as "Emailed request" (`cloudflare/email-quotes.js`). Every email is
-forwarded to the shop's inbox before anything else happens. Setup, once:
+forwarded to the first of `site.admins` (which has to be a verified Email
+Routing destination) before anything else happens.
 
-1. Worker secret `SHARED_INBOX`: the inbox's address, which has to be a
-   verified Email Routing destination. Keep it out of this repo. Without it,
-   mail goes to the first of `site.admins`.
-2. Email Routing: change each address's rule to Send to a Worker →
-   `3d-printing-website`. Try one address first. To stop, change it back to
-   Send to an email.
+Each address's Email Routing rule is Send to a Worker →
+`3d-printing-website`. To stop, change it back to Send to an email.
 
 Replies, mail from printyours.ca itself, automated mail and mailing lists are
 never added. A Workers AI model sorts the rest, up to 100 emails a day. If it
