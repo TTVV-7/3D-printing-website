@@ -1,19 +1,15 @@
 // A short copy of an order to the people who hand over pickups at its spot
-// (the secrets in api/_pickup.js), e.g. the South Surrey contact.
+// (the secrets in api/_pickup.js), e.g. the Burnaby contact.
 // Only what they need to know an order is coming: what it is, how many and
 // the customer's first name. No email, files or prices.
 import { esc, layout, sendMail } from "../api/_mail.js";
 import { pickupContacts } from "../api/_pickup.js";
 import { deliveryOf } from "./accounts.js";
+import { withoutContact } from "../src/lib/orderView.js";
 import { contactNoted, spotLabel, spotNamed } from "../src/lib/pickup.js";
 
 // Copied on every one of these, and where replies go.
 const SHOP = "inquiries@printyours.ca";
-
-// Customers sometimes type their email or phone into the description, which
-// is what the title is made from.
-const withoutContact = (s) =>
-  s.replace(/[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+/g, "(email)").replace(/(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, "(phone)");
 
 // The request with your order email's "Remember to forward this" line changed
 // when the spot has a contact.

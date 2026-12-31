@@ -50,8 +50,6 @@ const structuredData = [
     areaServed: [
       { "@type": "City", name: "Vancouver" },
       { "@type": "City", name: "Burnaby" },
-      { "@type": "City", name: "Surrey" },
-      { "@type": "Place", name: "South Surrey" },
       { "@type": "AdministrativeArea", name: "Metro Vancouver" },
       { "@type": "Country", name: "Canada" },
     ],

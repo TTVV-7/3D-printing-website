@@ -5,7 +5,8 @@ import { Money } from "./Money.jsx";
 import { Sales } from "./Sales.jsx";
 import { Shop } from "./Shop.jsx";
 
-// /account/ → Stats (admins only): visits, clicks, orders and uploads over
+// /account/ → Stats (admins; viewers see it without money, customers or the
+// latest activity, which the server doesn't send them): visits, clicks, orders and uploads over
 // time, by hour of the day, by page and by place, and who sends files.
 // Data from /api/account/stats (cloudflare/stats.js); times are Vancouver time.
 
@@ -424,7 +425,7 @@ function buckets(daily, days) {
   return out;
 }
 
-export function AdminStats() {
+export function AdminStats({ viewer = false }) {
   const [days, setDays] = useState(() => {
     try {
       return Number(localStorage.getItem("py_admin_stats_days")) || 30;
@@ -489,12 +490,20 @@ export function AdminStats() {
         <Kpi label="Orders & quotes" value={T.orders} prev={data.previous.orders} />
         <Kpi label="Files uploaded" value={T.files} hint={`from ${n0(T.uploaders)} ${T.uploaders === 1 ? "person" : "people"}`} />
         <Kpi label="Orders per visit" value={T.visits ? pct(conversion) : "–"} hint="orders ÷ visits" />
-        <Kpi label="Quoted value" value={money(T.revenue)} hint={`${n0(T.newAccounts)} new account${T.newAccounts === 1 ? "" : "s"}`} />
+        {viewer ? (
+          <Kpi label="New accounts" value={T.newAccounts} />
+        ) : (
+          <Kpi label="Quoted value" value={money(T.revenue)} hint={`${n0(T.newAccounts)} new account${T.newAccounts === 1 ? "" : "s"}`} />
+        )}
       </div>
 
-      <Money refresh={data} />
-      <Shop refresh={data} />
-      <Sales days={data.days} rows={rows} />
+      {!viewer && (
+        <>
+          <Money refresh={data} />
+          <Shop refresh={data} />
+          <Sales days={data.days} rows={rows} />
+        </>
+      )}
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card title="Visits" note={data.days > 90 ? "Per week" : "Per day"}>
@@ -562,17 +571,27 @@ export function AdminStats() {
         </Card>
       </div>
 
-      <Card className="mt-4" title="Customers and uploads" note="Everyone who sent an order or files in this period. Click a row for their orders.">
-        <Customers customers={data.customers} />
-      </Card>
+      {!viewer && (
+        <>
+          <Card className="mt-4" title="Customers and uploads" note="Everyone who sent an order or files in this period. Click a row for their orders.">
+            <Customers customers={data.customers} />
+          </Card>
 
-      <Card className="mt-4" title="Latest activity" note="The last 60 things visitors did, newest first">
-        <Recent events={data.recent} />
-      </Card>
+          <Card className="mt-4" title="Latest activity" note="The last 60 things visitors did, newest first">
+            <Recent events={data.recent} />
+          </Card>
+        </>
+      )}
 
       <p className="mt-4 text-xs text-ink/45">
-        Your own visits while signed in as an admin aren't counted. Countries and devices are counted for everyone; return visits and cities only for people who
-        accept cookies. Plain totals: <a href="/api/stats" className="underline">/api/stats</a> (needs the STATS_KEY).
+        {!viewer && "Your own visits while signed in as an admin aren't counted. "}Countries and devices are counted for everyone; return visits and cities only for people who
+        accept cookies.
+        {!viewer && (
+          <>
+            {" "}
+            Plain totals: <a href="/api/stats" className="underline">/api/stats</a> (needs the STATS_KEY).
+          </>
+        )}
       </p>
     </div>
   );

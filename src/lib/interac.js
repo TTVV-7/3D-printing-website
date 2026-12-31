@@ -6,7 +6,7 @@ export const INTERAC_FROM = "notify@payments.interac.ca";
 const SUBJECT = /You've received \$([\d,]+\.\d{2}) from (.+?) and it has been automatically deposited/i;
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-const plain = (html) =>
+export const plain = (html) =>
   html
     .replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, " ")
     .replace(/<!--[\s\S]*?-->/g, " ")

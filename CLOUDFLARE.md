@@ -105,15 +105,39 @@ Interac's "You've received..." emails become payments on `/account/` → Stats
 3. Gmail filter: from `notify@payments.interac.ca`, subject `You've received`
    → forward to that address. Leave "forward all mail" off.
 
+## Emailed quote requests
+
+New requests sent to hello@, inquiries@, orders@ or info@ show up in **All
+orders** as "Emailed request" (`cloudflare/email-quotes.js`). Every email is
+forwarded to the first of `site.admins` (which has to be a verified Email
+Routing destination) before anything else happens.
+
+Each address's Email Routing rule is Send to a Worker →
+`3d-printing-website`. To stop, change it back to Send to an email.
+
+Replies, mail from printyours.ca itself, automated mail and mailing lists are
+never added. A Workers AI model sorts the rest, up to 100 emails a day. If it
+gets one wrong, use **Not an order, remove it** on the order.
+
 ## Pickup contacts
 
 Someone else can hand over the pickups at a spot. Add a Worker secret named
-`PICKUP_NOTIFY_` plus the spot's key (`PICKUP_NOTIFY_SOUTH_SURREY`,
-`PICKUP_NOTIFY_BURNABY`) holding their email, or several separated by commas.
+`PICKUP_NOTIFY_` plus the spot's key (`PICKUP_NOTIFY_BURNABY`)
+holding their email, or several separated by commas.
 They get a short copy of each new request picked up there: what it is, how
 many and the customer's first name (`cloudflare/pickup-copy.js`).
 inquiries@printyours.ca is copied on the same email. Delete the
 secret to stop. Keep the addresses out of this repo.
+
+## Letting someone look at the orders
+
+Add a Worker secret `ORDER_VIEWERS` holding their email (or several, separated
+by commas). When they sign in at `/account/` with it, they get an **All orders**
+tab: every order, its files and status, the customer's first name and where it's
+going. No prices, emails, phones, addresses, notes or tracking numbers
+(`src/lib/orderView.js` picks what goes out). They also get a **Stats** tab:
+visits, orders and files as counts, with no money, e-transfers, customer list or
+latest activity. They can't change anything. Delete the secret to stop. Keep the addresses out of this repo.
 
 ## Not carried over
 
