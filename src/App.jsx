@@ -1,5 +1,6 @@
+import { useEffect } from "react";
 import { Header } from "./components/Header.jsx";
-import { Start } from "./components/Start.jsx";
+import { QuoteTop } from "./components/QuoteTop.jsx";
 import { CustomWork } from "./components/CustomWork.jsx";
 import { ShopShelves } from "./components/ShopShelves.jsx";
 import { About, Details } from "./components/About.jsx";
@@ -9,11 +10,15 @@ import { ConsentAnalytics } from "./components/ConsentAnalytics.jsx";
 import { PriceChat } from "./components/PriceChat.jsx";
 
 export function App() {
+  // What it costs moved to the Custom page.
+  useEffect(() => {
+    if (location.hash === "#services" || location.hash === "#pricing") location.replace("/custom/#services");
+  }, []);
   return (
     <>
       <Header />
       <main>
-        <Start />
+        <QuoteTop title="What do you need made?" />
         <CustomWork />
         <ShopShelves />
         <About />

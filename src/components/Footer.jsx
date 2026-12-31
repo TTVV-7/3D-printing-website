@@ -19,7 +19,8 @@ const LABELS = {
 // each one and see how the site fits together. (/bike/ is parked: still served,
 // but not linked or in the sitemap.)
 const PAGES = [
-  { href: "/", label: "3D printing" },
+  { href: "/", label: "Home" },
+  { href: "/custom/", label: "Custom 3D printing" },
   { href: "/stickers/", label: "Thermal stickers" },
   { href: "/models/", label: "Shop" },
   { href: "/gridfinity/", label: "Gridfinity" },

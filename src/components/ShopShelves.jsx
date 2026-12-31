@@ -1,17 +1,6 @@
-import { CATEGORIES, profile } from "../models/profile.js";
+import { shelves } from "../models/shelves.js";
 
-// The home page's shop: one shelf per category, read from the shop's own list
-// (src/models/profile.js), so a new model, price or category there shows up
-// here too. Pieces built on other people's characters stay on the shop page,
-// and so does the older of two near-identical key holders.
-const NOT_HERE = new Set(["keyholders-bucket", "good-kid-figurine", "predator-badlands-sword", "predator-badlands-mask"]);
-const PER_SHELF = 4;
-
-const shelves = CATEGORIES.map((c) => {
-  const all = profile.filter((m) => m.show && m.collection === c.name);
-  return { ...c, count: all.length, items: all.filter((m) => m.preview && !NOT_HERE.has(m.id)).slice(0, PER_SHELF) };
-}).filter((s) => s.items.length);
-
+// The home page's shop: one shelf per category.
 export function ShopShelves() {
   return (
     <section id="shop" className="bg-paper-dark py-14 sm:py-20">

@@ -185,6 +185,7 @@ const pageData = {
     },
     breadcrumbs("Shop", "/models/"),
   ],
+  "/custom/index.html": [breadcrumbs("Custom 3D printing", "/custom/")],
   "/gridfinity/index.html": [
     {
       "@context": "https://schema.org",
@@ -294,7 +295,8 @@ function llmsTxt() {
     "",
     "## Pages",
     "",
-    `- [Home](${url}/): services, pricing, recent work, materials and the quote form`,
+    `- [Home](${url}/): the quote form, the shop, recent work, reviews and materials`,
+    `- [Custom 3D printing](${url}/custom/): send a file, photo or sketch; past jobs, prices and materials`,
     `- [Custom stickers](${url}/stickers/)`,
     `- [Gridfinity](${url}/gridfinity/): 3D-printed Gridfinity baseplates and spacers made to fit a drawer (enter its size for the grid and price; $${gridfinity.perCell.toFixed(2)} a baseplate cell, $${gridfinity.spacer.toFixed(2)} a spacer), bins in standard sizes from $${gridfinity.bins[0].prices[0]}, up to four colours and a label, icon, pattern or logo inlaid inside or under each bin at no extra cost, and custom bins quoted on request`,
     `- [3D models shop](${url}/models/): the designs published on MakerWorld and Snapmaker Space, printed to order${collections.length ? ` (${collections.join(", ")})` : ""}`,
@@ -362,6 +364,7 @@ function seo() {
           `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
           `  <url><loc>${url}/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>\n` +
           `  <url><loc>${url}/stickers/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
+          `  <url><loc>${url}/custom/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n` +
           `  <url><loc>${url}/gridfinity/</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>\n` +
           areaKeys.map((k) => `  <url><loc>${url}${areaPath(k)}</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>\n`).join("") +
           [...Object.keys(hubs), ...contentPages.map((p) => p.path)]
@@ -409,6 +412,7 @@ export default defineConfig({
         account: fileURLToPath(new URL("./account/index.html", import.meta.url)),
         design: fileURLToPath(new URL("./design/index.html", import.meta.url)),
         gallery: fileURLToPath(new URL("./gallery/index.html", import.meta.url)),
+        custom: fileURLToPath(new URL("./custom/index.html", import.meta.url)),
         gridfinity: fileURLToPath(new URL("./gridfinity/index.html", import.meta.url)),
         guides: fileURLToPath(new URL("./guides/index.html", import.meta.url)),
         ...Object.fromEntries(areaKeys.map((k) => [`area-${k}`, fileURLToPath(new URL(`./3d-printing/${k}/index.html`, import.meta.url))])),

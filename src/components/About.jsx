@@ -71,8 +71,33 @@ function Row({ id, title, note, children }) {
   );
 }
 
-// The 3D printing details, folded up: prices, materials and colours, sizes.
-// Links to #services and #materials open the right one.
+// What custom work costs, on the Custom page.
+export function Costs() {
+  return (
+    <section id="services" className="py-14 sm:py-20">
+      <div className="container-page">
+        <h2 className="text-3xl font-bold sm:text-4xl">What it costs</h2>
+        <p className="mb-8 mt-2 text-ink/70 sm:text-lg">Most small parts land between $10 and $40.</p>
+        <div className="grid gap-8 md:grid-cols-3">
+          {pricing.services.map((s) => (
+            <div key={s.key}>
+              <h3 className="text-lg font-semibold">{s.title}</h3>
+              <p className="mt-1"><span className="font-display text-2xl font-bold">{s.price}</span> <span className="text-ink/65">{s.unit}</span></p>
+              <p className="mt-2 leading-relaxed text-ink/75">{s.body}</p>
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-ink/75 marker:text-flame">
+                {s.includes.map((i) => <li key={i}>{i}</li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <p className="mt-6 text-ink/75">{pricing.extras.join(". ")}. All prices in CAD.</p>
+      </div>
+    </section>
+  );
+}
+
+// The 3D printing details, folded up: materials and colours, sizes.
+// A link to #materials opens it.
 export function Details() {
   const box = useRef(null);
   useEffect(() => {
@@ -96,22 +121,6 @@ export function Details() {
           Everything here is 3D printed: built up in thin layers, in up to {personalise.maxColours} colours at once, with no paint.
         </p>
         <div className="mt-7 border-t border-ink/15">
-          <Row id="services" title="What it costs" note="Most small parts land between $10 and $40.">
-            <div className="grid gap-8 md:grid-cols-3">
-              {pricing.services.map((s) => (
-                <div key={s.key}>
-                  <h3 className="text-lg font-semibold">{s.title}</h3>
-                  <p className="mt-1"><span className="font-display text-2xl font-bold">{s.price}</span> <span className="text-ink/65">{s.unit}</span></p>
-                  <p className="mt-2 leading-relaxed text-ink/75">{s.body}</p>
-                  <ul className="mt-3 list-disc space-y-1 pl-5 text-ink/75 marker:text-flame">
-                    {s.includes.map((i) => <li key={i}>{i}</li>)}
-                  </ul>
-                </div>
-              ))}
-            </div>
-            <p className="mt-6 text-ink/75">{pricing.extras.join(". ")}. All prices in CAD.</p>
-          </Row>
-
           <Row id="materials" title="Materials and colours" note="PLA, PETG and flexible TPU, in almost any colour.">
             <div className="grid gap-8 md:grid-cols-3">
               {MATERIALS.map((m) => (

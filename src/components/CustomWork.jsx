@@ -4,9 +4,9 @@ import { clsx } from "clsx";
 import { customWork } from "../work.js";
 import { WorkViewer } from "./WorkViewer.jsx";
 
-// Custom jobs on the home page (customWork in src/work.js). The first photo
+// Custom jobs on the home and Custom pages (customWork in src/work.js). The first photo
 // is a double-size tile. Tapping one opens it full screen.
-export function CustomWork() {
+export function CustomWork({ home = true }) {
   const [open, setOpen] = useState(null);
   return (
     <section id="work" className="py-14 sm:py-20">
@@ -16,9 +16,13 @@ export function CustomWork() {
             <h2 className="text-3xl font-bold sm:text-4xl">Custom work</h2>
             <p className="mt-2 text-ink/70 sm:text-lg">One-offs, spare parts and gifts made from someone's idea.</p>
           </div>
-          <a href="/work/" className="inline-flex items-center gap-1.5 py-2 font-medium underline decoration-flame underline-offset-4 hover:text-flame-600">
-            How they were made
-          </a>
+          {home ? (
+            <a href="/custom/" className="btn-outline-dark">More about custom work</a>
+          ) : (
+            <a href="/work/" className="inline-flex items-center gap-1.5 py-2 font-medium underline decoration-flame underline-offset-4 hover:text-flame-600">
+              How they were made
+            </a>
+          )}
         </div>
 
         <ul className="mt-7 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
