@@ -1,4 +1,4 @@
-// Shipping for quote requests: a flat price for a small parcel anywhere in
+// Shipping for quote requests: flat prices for small parcels anywhere in
 // Canada, a quote for anything bigger. Prices in site.config.js
 // (quoteShipping); zones are the stickers' (src/stickers/shipping.js).
 import { estimate as estimateConfig, quoteShipping as cfg } from "../../site.config.js";
@@ -18,12 +18,16 @@ export function billedGrams(items, grams) {
   return Math.max(grams + cfg.packing.boxGrams, (Math.max(biggest, all) / cfg.divisor) * 1000);
 }
 
-// { kind, price }: "flat", "free" (small, and enough printing in the order) or
-// "quote" (price null). `printing` is what the printing costs, at the least.
-export function shippingPrice(items, grams, printing) {
-  if (billedGrams(items, grams) > cfg.smallGrams) return { kind: "quote", price: null };
-  return printing >= cfg.freeOver ? { kind: "free", price: 0 } : { kind: "flat", price: cfg.flat };
+// { kind, price }: "flat", or "quote" (price null) for more than a small parcel.
+export function shippingPrice(items, grams) {
+  const billed = billedGrams(items, grams);
+  const tier = cfg.tiers.find((t) => billed <= t.upToGrams);
+  return tier ? { kind: "flat", price: tier.price } : { kind: "quote", price: null };
 }
+
+// The two prices in words, for the form and the shipping guide.
+const [light, parcel] = cfg.tiers;
+export const shippingWords = `$${light.price} for small light orders like magnets, $${parcel.price} for other small parcels`;
 
 // Without a price for it: its rough weight from its size (mm) and material.
 export function guessGrams(size, qty, material) {

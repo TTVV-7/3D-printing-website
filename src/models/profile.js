@@ -24,10 +24,10 @@ const HOME = "Home & desk";
 const STORAGE = "Storage & holders";
 const FUN = "Toys & display";
 export const CATEGORIES = [
-  { slug: "magnets", name: MAGNETS },
-  { slug: "home", name: HOME },
-  { slug: "storage", name: STORAGE },
-  { slug: "toys", name: FUN },
+  { slug: "magnets", name: MAGNETS, path: "/shop/fridge-magnets/" },
+  { slug: "home", name: HOME, path: "/shop/home-and-desk/" },
+  { slug: "storage", name: STORAGE, path: "/shop/storage-and-holders/" },
+  { slug: "toys", name: FUN, path: "/shop/toys-and-display/" },
 ];
 
 export const profile = [

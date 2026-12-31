@@ -19,13 +19,35 @@ for (const name of Object.keys(pages)) {
   console.log(`prerendered dist/${name}`);
 }
 
+// What each kind of page sits under, for the breadcrumbs.
+const parents = { guides: ["Guides", "/guides/"], work: ["Projects", "/work/"], custom: ["Custom 3D printing", "/custom/"], shop: ["Shop", "/models/"] };
+
 const attr = (v) => v.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 const ld = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
 for (const p of copies) {
   const page = `${url}${p.path}`;
   const image = p.image ? `${url}${p.image}` : `${url}/og-image.jpg`;
   const data = [
-    p.article && {
+    p.article && p.section === "custom" && {
+      "@context": "https://schema.org",
+      "@type": "Service",
+      name: p.h1,
+      serviceType: "3D printing",
+      description: p.description,
+      url: page,
+      image,
+      provider: { "@id": `${url}/#business` },
+      areaServed: { "@type": "Country", name: "Canada" },
+    },
+    p.article && p.section === "shop" && {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: p.h1,
+      description: p.description,
+      url: page,
+      mainEntity: { "@type": "ItemList", itemListElement: p.models.map((id, i) => ({ "@type": "ListItem", position: i + 1, url: `${url}/models/${id}/` })) },
+    },
+    p.article && ["guides", "work"].includes(p.section) && {
       "@context": "https://schema.org",
       "@type": "Article",
       headline: p.h1,
@@ -46,7 +68,7 @@ for (const p of copies) {
       "@type": "BreadcrumbList",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: site.name, item: `${url}/` },
-        ...(p.article ? [{ "@type": "ListItem", position: 2, name: p.path.startsWith("/work/") ? "Projects" : "Guides", item: `${url}/${p.path.split("/")[1]}/` }] : []),
+        ...(p.article ? [{ "@type": "ListItem", position: 2, name: parents[p.section][0], item: `${url}${parents[p.section][1]}` }] : []),
         { "@type": "ListItem", position: p.article ? 3 : 2, name: p.h1, item: page },
       ],
     },

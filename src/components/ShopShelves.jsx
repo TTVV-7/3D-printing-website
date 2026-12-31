@@ -18,7 +18,7 @@ export function ShopShelves() {
           <div key={s.slug} className="mt-9">
             <div className="flex items-baseline justify-between gap-4 border-t border-ink/15 pt-4">
               <h3 className="text-xl font-semibold sm:text-2xl">{s.name}</h3>
-              <a href={`/models/?category=${s.slug}`} aria-label={`See all ${s.count} in ${s.name}`} className="flex-none py-1 text-sm font-medium underline decoration-flame underline-offset-4 hover:text-flame-600 sm:text-base">
+              <a href={s.path} aria-label={`See all ${s.count} in ${s.name}`} className="flex-none py-1 text-sm font-medium underline decoration-flame underline-offset-4 hover:text-flame-600 sm:text-base">
                 See all {s.count}
               </a>
             </div>

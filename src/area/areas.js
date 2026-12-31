@@ -53,7 +53,7 @@ export const COMMON_FAQ = [
   },
   {
     q: "How much does it cost?",
-    a: "Printing from your file starts at $10 an order, and most small parts land between $10 and $40. Up to four colours can go in one print: black and white cost nothing extra, and each other colour adds $1 an order in PLA, $2 in PETG or $5 in TPU. No model? Custom design is a flat $30, and printing is priced separately. Pickup is free; shipping is at cost.",
+    a: "Printing from your file starts at $10 an order, and most small parts land between $10 and $40. Up to four colours can go in one print: black and white cost nothing extra, and each other colour adds $1 an order in PLA, $2 in PETG or $5 in TPU. No model? Custom design is a flat $30, and printing is priced separately. Pickup is free; shipping in Canada is $8 for small light orders and $15 for other small parcels.",
   },
   {
     q: "I don't have a 3D model. Can you still print it?",

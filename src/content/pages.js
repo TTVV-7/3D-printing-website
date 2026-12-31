@@ -11,30 +11,24 @@
 // vite.config.js lists them in the sitemap and llms.txt, and
 // src/content/ContentPage.jsx shows them.
 import { site, estimate, filamentTypes, quoteShipping, stickers } from "../../site.config.js";
-import { work } from "../work.js";
+import { shippingWords } from "../lib/quoteShipping.js";
+import { customWork, work } from "../work.js";
+import { customPages } from "./customPages.js";
+import { moreGuides } from "./moreGuides.js";
+import { money, partPrice } from "./price.js";
+import { shopPages } from "./shopPages.js";
 
-const money = (n) => `$${n.toFixed(2)}`;
 const list = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 const pickup = list(site.pickupSpots.map((s) => s.name));
-
-// What a simple part costs before any discount, the way the instant estimate
-// works it out: filament by weight, printer time, and one setup per file.
-export function partPrice(grams, material = "PLA", quality = "Standard 0.20mm") {
-  const filament = grams * estimate.materials[material].perGram;
-  const hours = grams / estimate.gramsPerHour[quality];
-  const machine = hours * estimate.machinePerHour;
-  const total = Math.max(estimate.orderMinimum, filament + machine + estimate.setupPerPart);
-  return { filament, hours, machine, setup: estimate.setupPerPart, total };
-}
 
 const ex = partPrice(50);
 const exBig = partPrice(250);
 const exPetg = partPrice(50, "PETG");
-const { flat, freeOver, days } = quoteShipping;
+const { days, tiers } = quoteShipping;
 const zoneName = Object.fromEntries(stickers.shipping.zones.map((z) => [z.key, z.name]));
 zoneName.north ??= "the territories";
 const varieties = (name) => filamentTypes.find((f) => f.name === name).varieties;
-const photo = (file) => work.find((w) => w.photo === `/work/${file}`);
+const photo = (file) => [...work, ...customWork].find((w) => w.photo === `/work/${file}`);
 
 export const contentPages = [
   // ---------- Guides ----------
@@ -248,13 +242,13 @@ export const contentPages = [
     section: "guides",
     title: "Shipping 3D prints anywhere in Canada: costs and delivery times",
     h1: "Shipping your prints anywhere in Canada",
-    description: `Custom 3D prints shipped from Vancouver to anywhere in Canada by Canada Post: small parcels are a flat $${flat}, no customs or duty. Free pickup in ${pickup}.`,
-    lead: "Print Yours is in Vancouver, but you don't need to be. Prints go anywhere in Canada by Canada Post, priced in Canadian dollars with no customs or duty at the door.",
+    description: `Custom 3D prints shipped from Vancouver to anywhere in Canada: small parcels are $${tiers[0].price} or $${tiers[1].price}, no customs or duty. Free pickup in ${pickup}.`,
+    lead: "Print Yours is in Vancouver, but you don't need to be. Prints go anywhere in Canada, priced in Canadian dollars with no customs or duty at the door.",
     sections: [
       {
         h2: "What shipping costs",
         list: [
-          `Small parcels: a flat $${flat} anywhere in Canada, free once the printing comes to $${freeOver} or more.`,
+          `Small parcels, anywhere in Canada: ${shippingWords}.`,
           "Bigger or heavier parcels: the exact amount goes in your quote, before you pay anything.",
         ],
       },
@@ -286,7 +280,7 @@ export const contentPages = [
     title: "3D printing replacement parts: clips, knobs, brackets and covers",
     h1: "3D printing replacement parts",
     description: "Broken clip, knob, bracket or cover that nobody sells any more? How to get a replacement 3D printed from a photo and a few measurements, what materials last, and what it costs.",
-    lead: "The plastic part that broke is often the one thing you can't buy on its own. A printed copy usually costs less than a coffee run and takes a few days.",
+    lead: "The plastic part that broke is often the one thing you can't buy on its own. A printed copy often costs less than replacing the whole thing, and takes a few days.",
     photos: ["drying-rack-clips.webp"],
     sections: [
       {
@@ -501,7 +495,10 @@ export const contentPages = [
     cta: { href: "/models/", label: "See the shop" },
     related: ["/work/pnw-tree-magnets/", "/guides/3d-printing-cost-canada/"],
   },
-].map((p) => ({ ...p, photos: (p.photos || []).map((f) => photo(f)).filter(Boolean) }));
+  ...moreGuides,
+  ...customPages,
+  ...shopPages,
+].map((p) => ({ ...p, photos: (p.photos || []).map((f) => (typeof f === "string" ? photo(f) : f)).filter(Boolean) }));
 
 // The two hub pages that list them.
 export const hubs = {

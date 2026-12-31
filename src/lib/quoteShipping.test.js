@@ -5,16 +5,16 @@ import { billedGrams, daysTo, shippingPrice, zoneOf } from "./quoteShipping.js";
 
 const part = (mm, qty = 1) => [{ size: [mm, mm, mm], qty }];
 
-test("a small parcel is the flat price, and free once there's enough printing", () => {
-  assert.deepEqual(shippingPrice(part(60), 50, 20), { kind: "flat", price: cfg.flat });
-  assert.deepEqual(shippingPrice(part(60), 50, cfg.freeOver - 1), { kind: "flat", price: cfg.flat });
-  assert.deepEqual(shippingPrice(part(60), 50, cfg.freeOver), { kind: "free", price: 0 });
+test("small light orders cost less than other small parcels", () => {
+  assert.deepEqual(shippingPrice(part(60), 50), { kind: "flat", price: 8 });
+  assert.deepEqual(shippingPrice([{ size: [130, 130, 50], qty: 1 }], 200), { kind: "flat", price: 8 }); // a coaster set
+  assert.deepEqual(shippingPrice(part(100), 400), { kind: "flat", price: 15 });
 });
 
-test("a heavy or bulky one is quoted, however much was spent", () => {
-  assert.equal(shippingPrice(part(60), 900, 200).kind, "quote"); // over 1 kg with its box
-  assert.equal(shippingPrice(part(200), 50, 200).kind, "quote"); // light, but bulky
-  assert.equal(shippingPrice(part(60, 100), 500, 200).kind, "quote"); // many copies
+test("a heavy or bulky one is quoted", () => {
+  assert.equal(shippingPrice(part(60), 900).kind, "quote"); // over 1 kg with its box
+  assert.equal(shippingPrice(part(200), 50).kind, "quote"); // light, but bulky
+  assert.equal(shippingPrice(part(60, 100), 500).kind, "quote"); // many copies
 });
 
 test("bulky parcels are billed by size", () => {

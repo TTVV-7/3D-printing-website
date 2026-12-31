@@ -2,10 +2,10 @@ import { useMemo } from "react";
 import { Package, Store } from "lucide-react";
 import { clsx } from "clsx";
 import { quoteShipping as cfg } from "../../site.config.js";
-import { daysTo, guessGrams, shippingPrice, zoneOf } from "../lib/quoteShipping.js";
+import { daysTo, guessGrams, shippingPrice, shippingWords, zoneOf } from "../lib/quoteShipping.js";
 import { SPOTS, spotOf } from "../lib/pickup.js";
 
-// Pickup (at one of site.pickupSpots), or shipping at a flat price
+// Pickup (at one of site.pickupSpots), or shipping at flat prices
 // (quoteShipping.js), for the quote form.
 
 export const DELIVERY_EMPTY = { delivery: "pickup", pickupAt: SPOTS[0].key, postal: "" };
@@ -13,7 +13,7 @@ export const DELIVERY_EMPTY = { delivery: "pickup", pickupAt: SPOTS[0].key, post
 const daysText = ([a, b]) => `${a}–${b} business days`;
 
 // What the form sends: { method: "pickup", at }, or { method: "ship" } with
-// `kind` "flat", "free" or "quote", or null while there's no measured model to
+// `kind` "flat" or "quote", or null while there's no measured model to
 // tell a small parcel from a big one.
 export function useDelivery(form, estimate) {
   return useMemo(() => {
@@ -29,12 +29,12 @@ export function useDelivery(form, estimate) {
     // A part that couldn't be measured could be any size.
     const sure = estimate.parts.length > 0 && estimate.parts.every((p) => p.status === "ok" && !p.checks.unreliable);
     if (!sure || !estimate.order) {
-      return { method: "ship", kind: null, price: null, zone, days, postal, summary: `${to}: $${cfg.flat} flat if it's a small parcel, still to confirm.` };
+      return { method: "ship", kind: null, price: null, zone, days, postal, summary: `${to}: ${shippingWords}, still to confirm.` };
     }
     const items = estimate.parts.map((p) => ({ size: p.measure.size, qty }));
     const grams = estimate.order.grams || items.reduce((s, i) => s + guessGrams(i.size, qty, form.material), 0);
-    const { kind, price } = shippingPrice(items, grams, estimate.order.low);
-    const cost = { flat: `$${price} flat, tracked`, free: `free, tracked (printing over $${cfg.freeOver})`, quote: "bigger than a small parcel, shipping to quote" }[kind];
+    const { kind, price } = shippingPrice(items, grams);
+    const cost = { flat: `$${price} flat, tracked`, quote: "bigger than a small parcel, shipping to quote" }[kind];
     return { method: "ship", kind, price, zone, days, postal, grams, summary: `${to}: ${cost}. About ${Math.round(grams)} g.` };
   }, [form.delivery, form.pickupAt, form.postal, form.quantity, form.material, estimate]);
 }
@@ -63,7 +63,7 @@ export function Delivery({ form, setForm, delivery }) {
           );
         })}
         <button type="button" onClick={() => setForm((f) => ({ ...f, delivery: "ship" }))} aria-pressed={ship} className={chip(ship)}>
-          <Package size={16} className="flex-none" /> <span><span className="block font-semibold">Ship anywhere in Canada</span><span className={small(ship)}>${cfg.flat} flat for small parcels</span></span>
+          <Package size={16} className="flex-none" /> <span><span className="block font-semibold">Ship anywhere in Canada</span><span className={small(ship)}>From ${cfg.tiers[0].price}</span></span>
         </button>
       </div>
 
@@ -85,9 +85,9 @@ export function Delivery({ form, setForm, delivery }) {
           <p className="text-xs text-ink/55">
             {delivery.kind === "quote"
               ? "This is more than a small parcel, so I'll quote shipping when I reply."
-              : delivery.kind === "free"
-                ? `Free shipping: your printing is over $${cfg.freeOver}.`
-                : `Tracked, $${cfg.flat} flat for small parcels (up to about ${cfg.smallGrams / 1000} kg packed), free once printing is over $${cfg.freeOver}. Bigger ones are quoted.`}
+              : delivery.kind === "flat"
+                ? `Shipping is $${delivery.price}, tracked.`
+                : `${shippingWords}, tracked. Bigger ones are quoted.`}
             {delivery.days && ` About ${daysText(delivery.days)} in the mail once it's printed.`}
           </p>
         </div>

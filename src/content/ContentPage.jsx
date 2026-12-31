@@ -1,12 +1,15 @@
 import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { Shorts } from "../components/Shorts.jsx";
 import { DesignerCompare } from "./DesignerCompare.jsx";
+import { priceLabel, profile } from "../models/profile.js";
 import { contentPages, hubs, pageFor } from "./pages.js";
 
-// A guide (/guides/<slug>/), a project write-up (/work/<slug>/) or one of the
-// two lists of them (/guides/, /work/). The words are in pages.js.
+// A guide (/guides/<slug>/), a project (/work/<slug>/), something we make
+// (/custom/<slug>/), a shop category (/shop/<slug>/) or one of the two lists
+// (/guides/, /work/). The words are in pages.js.
 const POINTS = ["Free quote in 1 business day", "Up to 4 colours in one print", "Shipped anywhere in Canada"];
-const label = { guides: "Guide", work: "Project" };
+const label = { guides: "Guide", work: "Project", custom: "Custom", shop: "Shop" };
+const models = (p) => (p.models || []).map((id) => profile.find((m) => m.id === id));
 
 function Hero({ eyebrow, h1, lead, cta }) {
   return (
@@ -36,7 +39,7 @@ function Hero({ eyebrow, h1, lead, cta }) {
 }
 
 function Card({ p }) {
-  const pic = p.photos[0];
+  const pic = p.photos[0] || (p.image && { photo: p.image, alt: "" });
   return (
     <a href={p.path} className="group block overflow-hidden rounded-2xl border border-ink/10 bg-white transition hover:border-flame/50">
       {pic && <img src={pic.photo} alt={pic.alt} loading="lazy" className="aspect-[4/3] w-full object-cover" style={pic.focus ? { objectPosition: pic.focus } : undefined} />}
@@ -72,6 +75,23 @@ function Hub({ hub }) {
   );
 }
 
+// A shop category's models, each to its own page.
+function Models({ items }) {
+  return (
+    <ul className="mb-12 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
+      {items.map((m) => (
+        <li key={m.id}>
+          <a href={`/models/${m.id}/`} className="group block">
+            <img src={m.preview} alt={m.search || m.name} loading="lazy" className="aspect-square w-full rounded-xl bg-white object-cover" />
+            <span className="mt-2.5 block font-medium leading-snug group-hover:underline">{m.name}</span>
+            <span className="mt-0.5 block text-sm text-ink/65">{priceLabel(m)}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Article({ p }) {
   const related = (p.related || []).map(pageFor).filter(Boolean);
   return (
@@ -87,6 +107,7 @@ function Article({ p }) {
                 ))}
               </div>
             )}
+            {p.models && <Models items={models(p)} />}
             {p.sections.map((s) => (
               <div key={s.h2} className="mb-10">
                 <h2 className="text-2xl font-bold sm:text-3xl">{s.h2}</h2>
@@ -146,7 +167,7 @@ function Article({ p }) {
               <Card key={r.path} p={r} />
             ))}
             <p className="text-sm">
-              <a className="font-semibold text-flame underline" href="/guides/">All guides</a> · <a className="font-semibold text-flame underline" href="/work/">All projects</a>
+              <a className="font-semibold text-flame underline" href="/custom/">Custom</a> · <a className="font-semibold text-flame underline" href="/models/">Shop</a> · <a className="font-semibold text-flame underline" href="/guides/">All guides</a> · <a className="font-semibold text-flame underline" href="/work/">All projects</a>
             </p>
           </aside>
         </div>

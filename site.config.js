@@ -82,10 +82,6 @@ export const site = {
     // link its own listing (`etsy` in src/models/catalog.js).
     etsy: "",
   },
-
-  // World Drive Build: lay out a construction site on a 3D map. The 3D models
-  // page sends people there for construction equipment and site layouts.
-  worldDriveBuildUrl: "https://worlddrive.app/build",
 };
 
 // Prices shown in the "Services & pricing" section. All CAD, before tax.
@@ -122,7 +118,7 @@ export const pricing = {
   extras: [
     "Rush (under 48 h): +50%",
     "Local pickup in Vancouver or Burnaby: free",
-    "Shipping: $15 flat for small parcels",
+    "Shipping in Canada: $8 for small light orders, $15 for other small parcels",
   ],
 };
 
@@ -264,15 +260,18 @@ export const estimate = {
   },
 };
 
-// Shipping on quote requests (src/lib/quoteShipping.js): one flat price for a
-// small parcel to anywhere in Canada, tracked. Bigger ones are quoted.
+// Shipping on quote requests (src/lib/quoteShipping.js): two flat prices for
+// small parcels to anywhere in Canada (Tom, Dec 31 2026). Bigger ones are quoted.
 export const quoteShipping = {
-  flat: 15, // $ before tax
-  freeOver: 100, // $ of printing: small parcels ship free from here
-  // A small parcel: up to this much billed weight, packed. Post is billed on the
-  // real weight or the size (cm³ / divisor, in kg), whichever is more. At 1 kg,
-  // Canada Post's Regular Parcel is $12.41 to $18.92 (prices of Sept 7, 2026).
-  smallGrams: 1000,
+  // $ before tax, up to this much billed weight, packed: the real weight or the
+  // size (cm³ / divisor, in kg), whichever is more. The first is for magnets
+  // and coasters: Chit Chats quoted $7.02 to Toronto and $8.67 to Moncton for a
+  // coaster set (Dec 29, 2026). At 1 kg, Canada Post's Regular Parcel is $12.41
+  // to $18.92 (Sept 7, 2026).
+  tiers: [
+    { upToGrams: 400, price: 8 },
+    { upToGrams: 1000, price: 15 },
+  ],
   divisor: 6000,
   // Padding round the parts (mm each side), and what the packaging weighs (g).
   packing: { padMm: 10, boxGrams: 180 },
