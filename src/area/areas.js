@@ -27,7 +27,7 @@ export const AREAS = {
     title: "3D printing in Burnaby: custom parts and prototypes, free pickup",
     h1: "3D printing in Burnaby",
     description:
-      "Custom 3D printing with free pickup in Burnaby, near BCIT and Deer Lake: replacement parts, prototypes, student projects and gifts, in up to four colours in one print. Free quote in one business day, or shipped across Canada.",
+      "Custom 3D printing with free pickup in Burnaby, near BCIT and Deer Lake: replacement parts, prototypes, student projects and gifts, in up to four colours in one print. Free quote in one business day, and shipping across Canada too.",
     lead:
       "Custom 3D printing with free pickup in Burnaby, near BCIT and Deer Lake. Send a file, a link or a photo of what you need, get a quote within one business day, and collect it in Burnaby instead of crossing town.",
     where:
