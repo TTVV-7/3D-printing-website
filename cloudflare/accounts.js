@@ -229,7 +229,7 @@ async function logout(request, env) {
 // (uploads hand back full links with the site's address), or null.
 const filePath = (u) => (typeof u === "string" && /\/api\/sticker-file\?p=[\w%.\-()!*'~]+/.exec(u)?.[0]) || null;
 // Pictures only: print files (stickers/...) and images people attached.
-const isPicture = (path) => /p=stickers%2F/.test(path) || /\.(png|jpe?g|webp|gif)$/i.test(path);
+const isPicture = (path) => /p=stickers%2F/.test(path) || /\.(png|jpe?g|jfif|webp|gif|avif)$/i.test(path);
 
 // `request` (everything the customer sent) goes to admins only: sticker
 // orders carry printing instructions meant for the shop, not the customer.

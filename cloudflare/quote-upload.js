@@ -1,5 +1,5 @@
 // PUT /api/quote-upload?p=requests/<id>/<file> on Cloudflare: the quote form's
-// attachments (STL, 3MF, photos, PDFs... up to 25 MB) go through this Worker
+// attachments (STL, 3MF, photos, PDFs... up to MAX_FILE_MB) go through this Worker
 // into the R2 bucket bound as UPLOADS.
 //
 // On Vercel the browser uploads straight to Blob with a presigned token
@@ -9,9 +9,9 @@
 // Same path rules and size limit as the Vercel route, and the stored file is
 // served back the same way, through /api/sticker-file?p=<path>.
 import { QUOTE_EXTENSIONS } from "../api/quote-upload.js";
+import { MAX_FILE_BYTES, MAX_FILE_MB } from "../src/lib/limits.js";
 import { withRandomSuffix } from "./blob-r2.js";
 
-const MAX_BYTES = 25 * 1024 * 1024;
 const PATH = /^requests\/[\w-]{1,40}\/[^/\\]{1,120}$/;
 
 const json = (obj, status = 200) =>
@@ -23,15 +23,14 @@ export default async function quoteUpload(request, env) {
   const ext = pathname.slice(pathname.lastIndexOf(".")).toLowerCase();
   if (!PATH.test(pathname) || !QUOTE_EXTENSIONS.includes(ext)) return json({ error: "Not a quote attachment" }, 400);
 
-  const declared = Number(request.headers.get("content-length") || 0);
-  if (declared > MAX_BYTES) return json({ error: "File is over 25 MB" }, 413);
-  const data = await request.arrayBuffer();
-  if (!data.byteLength) return json({ error: "Empty file" }, 400);
-  if (data.byteLength > MAX_BYTES) return json({ error: "File is over 25 MB" }, 413);
+  // Browsers always say how big a file is, and Cloudflare holds them to it.
+  const size = Number(request.headers.get("content-length") || 0);
+  if (size > MAX_FILE_BYTES) return json({ error: `File is over ${MAX_FILE_MB} MB` }, 413);
+  if (!size || !request.body) return json({ error: "Empty file" }, 400);
 
   const key = withRandomSuffix(pathname);
   try {
-    await env.UPLOADS.put(key, data, {
+    await env.UPLOADS.put(key, request.body, {
       httpMetadata: { contentType: request.headers.get("content-type") || "application/octet-stream" },
     });
   } catch (err) {

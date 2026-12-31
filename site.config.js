@@ -44,9 +44,8 @@ export const site = {
   //   area    the neighbourhood, shown beside the name
   //   note    shown to the customer when they pick it
   //   flag    true: the order email you get is marked loudly with this spot
-  //   notify  email addresses that get a copy of each order picked up here
-  //           (the person who hands it over). Empty: nobody, and your order
-  //           email says to forward it instead.
+  // Someone else hands over pickups at a spot? Put their email in the Worker
+  // secret PICKUP_NOTIFY_<KEY>, never here (CLOUDFLARE.md, "Pickup contacts").
   pickupSpots: [
     { key: "vancouver", name: "Vancouver", area: "Mount Pleasant" },
     {
@@ -55,14 +54,12 @@ export const site = {
       area: "near BCIT / Deer Lake",
       note: "Burnaby pickup isn't available for every order. I'll confirm it with your quote.",
       flag: true,
-      notify: [],
     },
     {
       key: "south-surrey",
       name: "South Surrey",
       note: "South Surrey pickup isn't available for every order. I'll confirm it with your quote.",
       flag: true,
-      notify: [],
     },
   ],
 
@@ -107,7 +104,7 @@ export const pricing = {
       price: "from $10",
       unit: "per order",
       body: "You have an STL, 3MF or a MakerWorld / Printables link. I check it, pick settings and print it, in one colour or up to four.",
-      includes: ["Most small parts land between $10 and $40", "Multi-colour at no extra cost", "Free reprint if it's not right"],
+      includes: ["Most small parts land between $10 and $40", "Up to four colours in one print: black and white free, +$1 for each other in PLA", "Free reprint if it's not right"],
     },
     {
       key: "design",
@@ -150,6 +147,29 @@ export const personalise = {
     { key: "yellow", name: "Yellow", hex: "#facc15" },
     { key: "green", name: "Green", hex: "#16a34a" },
     { key: "blue", name: "Blue", hex: "#2563eb" },
+  ],
+  // More colours the quote form offers (src/colours/), on top of the ones
+  // above. Not promised as in stock: some may need ordering in.
+  moreFilaments: [
+    { key: "charcoal", name: "Charcoal", hex: "#43474d" },
+    { key: "silver", name: "Silver", hex: "#c3c8cf" },
+    { key: "ivory", name: "Ivory", hex: "#f3ead3" },
+    { key: "beige", name: "Beige", hex: "#d9c3a0" },
+    { key: "brown", name: "Brown", hex: "#7a4a2b" },
+    { key: "gold", name: "Gold", hex: "#cfa22f" },
+    { key: "burgundy", name: "Burgundy", hex: "#7f1d2d" },
+    { key: "coral", name: "Coral", hex: "#fb7a6a" },
+    { key: "pink", name: "Pink", hex: "#f9a8c9" },
+    { key: "magenta", name: "Magenta", hex: "#d6248f" },
+    { key: "purple", name: "Purple", hex: "#7c3aed" },
+    { key: "lavender", name: "Lavender", hex: "#bda9ee" },
+    { key: "navy", name: "Navy", hex: "#1e2f5c" },
+    { key: "light-blue", name: "Light blue", hex: "#7cc4f5" },
+    { key: "teal", name: "Teal", hex: "#0f8b8d" },
+    { key: "mint", name: "Mint", hex: "#a5e3c4" },
+    { key: "lime", name: "Lime", hex: "#a3d92b" },
+    { key: "dark-green", name: "Dark green", hex: "#1f5a3a" },
+    { key: "glow", name: "Glow green", hex: "#d3f5a6" },
   ],
   other: { key: "other", name: "Other (tell me)", hex: "#c4b5fd" },
   maxColours: 4,
@@ -197,11 +217,14 @@ export const filamentTypes = [
 // It's a ballpark only: every request still lands in the admin panel for you
 // to review and price. DRAFT numbers -- tune them against a few real slices.
 export const estimate = {
-  // Per material: density (g/cm³) and what you charge per gram of filament.
+  // Per material: density (g/cm³), what you charge per gram of filament, and
+  // perColour: $ per order for each colour that isn't black or white, however
+  // many copies or files (src/lib/colourPrice.js). That's added on top of
+  // everything, the minimum included, and never discounted.
   materials: {
-    PLA: { density: 1.24, perGram: 0.08 },
-    PETG: { density: 1.27, perGram: 0.09 },
-    TPU: { density: 1.21, perGram: 0.15 },
+    PLA: { density: 1.24, perGram: 0.08, perColour: 1 },
+    PETG: { density: 1.27, perGram: 0.09, perColour: 2 },
+    TPU: { density: 1.21, perGram: 0.15, perColour: 5 },
   },
   defaultMaterial: "PLA",
   // Roughly how many grams per hour the printer lays down at each quality.
@@ -234,6 +257,14 @@ export const estimate = {
   // Snapmaker U1 build volume (270 mm cube; the Bambu's is 256). Bigger
   // parts are flagged.
   maxSizeMm: 270,
+  // The firm price, once the real slicer (slicer/) has been over the files.
+  // Same rates as above on the sliced grams and hours.
+  firm: {
+    maxTotal: 200, // $ -- bigger orders stay an estimate until you've looked
+    // Outside this many times the estimate, it stays an estimate too.
+    farLow: 0.4,
+    farHigh: 2.5,
+  },
 };
 
 // Shipping on quote requests (src/lib/quoteShipping.js): a guide price and

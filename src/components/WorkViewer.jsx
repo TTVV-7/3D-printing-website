@@ -5,7 +5,8 @@ import { ChevronLeft, ChevronRight, Play, X } from "lucide-react";
 // keyboard's) to move through the gallery, Esc or the X to close. "Get one like
 // this" fills in the quote form with the piece and scrolls to it, the same way
 // the models page's "Get this printed" does (QuoteForm reads quote-prefill).
-export function WorkViewer({ items, index, onIndex, onClose }) {
+// Pages without the quote form pass quote={false} to leave that button out.
+export function WorkViewer({ items, index, onIndex, onClose, quote = true }) {
   const item = items[index];
   const touch = useRef(null);
   const closeRef = useRef(null);
@@ -132,9 +133,11 @@ export function WorkViewer({ items, index, onIndex, onClose }) {
               <Play size={16} fill="currentColor" /> Video
             </a>
           )}
-          <button type="button" onClick={getOne} className="btn-primary">
-            Get one like this
-          </button>
+          {quote && (
+            <button type="button" onClick={getOne} className="btn-primary">
+              Get one like this
+            </button>
+          )}
         </div>
       </div>
     </div>

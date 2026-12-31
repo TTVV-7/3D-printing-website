@@ -57,7 +57,7 @@ ${signature()}
 }
 
 // Sends one email. Never throws: a failed confirmation mustn't fail an order.
-export async function sendMail({ to, subject, html, text }) {
+export async function sendMail({ to, cc, replyTo, subject, html, text }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     console.log(`mail skipped (no RESEND_API_KEY): "${subject}" to ${to}`);
@@ -67,7 +67,7 @@ export async function sendMail({ to, subject, html, text }) {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: FROM(), to: [to], reply_to: site.email || undefined, subject, html, text: text && text + SIGNATURE_TEXT }),
+      body: JSON.stringify({ from: FROM(), to: [].concat(to), cc, reply_to: replyTo || site.email || undefined, subject, html, text: text && text + SIGNATURE_TEXT }),
     });
     if (!r.ok) throw new Error(`resend ${r.status}: ${(await r.text()).slice(0, 200)}`);
     return true;

@@ -26,7 +26,19 @@
   "kv_namespaces": [{ "binding": "AI_LIMITS", "id": "1d97c22d17824be8b483fa63c36273e7" }],
   // Analytics events (cloudflare/events.js); tables in cloudflare/schema.sql.
   "d1_databases": [{ "binding": "DB", "database_name": "printyours", "database_id": "707d8a22-1761-466f-81d3-9ad1b0286eaa" }],
+  // Firm prices from the real slicer (slicer/README.md). Comment this out to
+  // turn them off; quotes then keep the instant estimate. The printyours-slicer
+  // Worker has to exist while it's here, or this one won't deploy.
+  "services": [{ "binding": "SLICER", "service": "printyours-slicer" }],
   "vars": {
+    // "on": firm prices for multi-colour files too, at the one-colour price plus
+    // perColour (site.config.js) for each one but black and white.
+    "COLOUR_PRICES": "on",
+    // "Let Claude colour it" in the quote form (cloudflare/colour.js): "off",
+    // "admins" (only when signed in as an admin) or "on". Needs the secret
+    // ANTHROPIC_API_KEY. COLOUR_DAY_USD is the most it may spend in a UTC day.
+    "CLAUDE_COLOURS": "admins",
+    "COLOUR_DAY_USD": "2",
     "AI_PER_VISITOR": "5",
     "AI_PER_DAY": "60"
   },

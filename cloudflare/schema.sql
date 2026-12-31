@@ -90,3 +90,28 @@ CREATE TABLE IF NOT EXISTS timelapses (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS timelapses_order ON timelapses(order_id, created_at);
+
+-- Businesses that asked for no more outreach emails (cloudflare/unsubscribe.js,
+-- which also makes this table on first use).
+CREATE TABLE IF NOT EXISTS unsubscribes (email TEXT PRIMARY KEY, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+
+
+-- Interac e-transfers received (cloudflare/etransfers.js, which also makes this
+-- table on first use). `id` is Interac's reference number; `kind` is sale,
+-- other (not a sale) or new (not sorted yet).
+CREATE TABLE IF NOT EXISTS etransfers (id TEXT PRIMARY KEY, at TEXT NOT NULL, name TEXT NOT NULL, cents INTEGER NOT NULL, message TEXT, kind TEXT NOT NULL DEFAULT 'new');
+
+-- Costs and cash sales typed in on the Stats tab (cloudflare/money.js, which
+-- also makes this table on first use). `kind` is supplies, printer, other
+-- (rent, wifi), cash or missing (a note about costs still to come). `monthly` is
+-- costs that repeat: each adds a ledger row when its month (`next`) comes due.
+CREATE TABLE IF NOT EXISTS ledger (id TEXT PRIMARY KEY, date TEXT NOT NULL, kind TEXT NOT NULL, what TEXT NOT NULL, cents INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS monthly (id TEXT PRIMARY KEY, kind TEXT NOT NULL, what TEXT NOT NULL, cents INTEGER NOT NULL, day INTEGER NOT NULL, next TEXT NOT NULL);
+
+-- Filament and printers on the Stats tab (cloudflare/shop.js, which also makes
+-- these tables on first use). `filament` is spools bought; `filament_used` is
+-- grams used of one kind (its key), from Tom's last count of what's left.
+-- A printer counts from `arrived`, which is empty while it's on its way.
+CREATE TABLE IF NOT EXISTS filament (id TEXT PRIMARY KEY, date TEXT NOT NULL, brand TEXT NOT NULL, material TEXT NOT NULL, variety TEXT NOT NULL DEFAULT '', colour TEXT NOT NULL DEFAULT '', grams INTEGER NOT NULL, spools INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS filament_used (key TEXT PRIMARY KEY, grams INTEGER NOT NULL, counted TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS printers (id TEXT PRIMARY KEY, name TEXT NOT NULL, ordered TEXT, arrived TEXT);

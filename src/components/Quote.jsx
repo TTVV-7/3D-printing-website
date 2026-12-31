@@ -86,7 +86,7 @@ export function Quote() {
               </button>
             </p>
           )}
-          <QuoteForm golem {...(design ? DESIGN : {})} />
+          <QuoteForm {...(design ? DESIGN : {})} />
         </div>
       </div>
     </section>

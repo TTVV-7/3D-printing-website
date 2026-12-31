@@ -43,8 +43,8 @@ export function Materials() {
             <p className="eyebrow">Materials & specs</p>
             <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Almost any colour. Up to {personalise.maxColours} in one print.</h2>
             <p className="mt-4 text-ink/65">
-              If a filament comes in that colour, I can print it. Multi-colour parts cost the same as
-              single colour and come off the printer finished, with no painting or gluing. Pick the
+              If a filament comes in that colour, I can print it. Multi-colour parts come off the
+              printer finished, with no painting or gluing. Black and white are free, and each other colour adds $1 to the order ($2 in PETG, $5 in TPU). Pick the
               colours in your quote, or tell me what the part has to do and I'll recommend a material.
             </p>
 

@@ -12,6 +12,8 @@ are as they were, so the Vercel deployment keeps working alongside.
 | Vercel Blob (sticker files, quote attachments) | R2 bucket `printyours-uploads`, bound as `UPLOADS`. `@vercel/blob` is aliased to `cloudflare/blob-r2.js` when the Worker is bundled |
 | Quote uploads go browser → Blob with a presigned token | Browser → `PUT /api/quote-upload` → R2 (`cloudflare/quote-upload.js`); the Cloudflare build swaps the browser client to match |
 | `vercel.json` rewrite of other `/api/*` to thomasverigin.ca | Same forwarding, done in the Worker |
+| (none) | Firm prices from a real slicer: a second Worker, `printyours-slicer`, with a container. Off until its binding is uncommented; see `slicer/README.md` |
+| (none) | "Let Claude colour it" in the quote form (`cloudflare/colour.js`). Hidden until `CLAUDE_COLOURS` in `wrangler.jsonc` is `"admins"` or `"on"` and the Worker has the secret `ANTHROPIC_API_KEY`; spends at most `COLOUR_DAY_USD` a day |
 | `vercel.json` cache headers | `dist/_headers`, written by `build:cf` |
 | Vercel Analytics + Speed Insights | Cloudflare Web Analytics (optional token, below), plus our own page views, clicks and `track()` events in D1, charted for admins on `/account/` → Stats (see below) |
 | `VERCEL_ENV=production` picks the live Stripe key | Set per request: live key only on printyours.ca / www.printyours.ca, test key on every other host |
@@ -85,6 +87,33 @@ Cloudflare build (`VITE_STICKER_AI=1`); the Vercel site doesn't show it.
 - **Cost**: Workers AI's free 10,000 neurons a day covers light use. Raise
   `AI_PER_DAY` only after checking usage in Cloudflare → Workers AI, and
   past the free allowance it needs the $5/month Workers Paid plan.
+
+## Sales in Stats (Cloudflare only)
+
+The Sales card on `/account/` → Stats adds Stripe payments to e-transfers.
+Stripe is read with the checkout's live key (`cloudflare/stripe-payments.js`),
+so a restricted key needs read access to Charges (and to Balance, to count
+payments made in another currency).
+
+Interac's "You've received..." emails become payments on `/account/` → Stats
+(`cloudflare/etransfers.js`). Setup, once:
+
+1. Email Routing rule on printyours.ca: a private, hard-to-guess address →
+   Send to a Worker → `3d-printing-website`. Keep the address out of this repo.
+2. Gmail → Settings → Forwarding: add that address. The Worker passes Gmail's
+   confirmation email on to the first of `site.admins`.
+3. Gmail filter: from `notify@payments.interac.ca`, subject `You've received`
+   → forward to that address. Leave "forward all mail" off.
+
+## Pickup contacts
+
+Someone else can hand over the pickups at a spot. Add a Worker secret named
+`PICKUP_NOTIFY_` plus the spot's key (`PICKUP_NOTIFY_SOUTH_SURREY`,
+`PICKUP_NOTIFY_BURNABY`) holding their email, or several separated by commas.
+They get a short copy of each new request picked up there: what it is, how
+many and the customer's first name (`cloudflare/pickup-copy.js`).
+inquiries@printyours.ca is copied on the same email. Delete the
+secret to stop. Keep the addresses out of this repo.
 
 ## Not carried over
 

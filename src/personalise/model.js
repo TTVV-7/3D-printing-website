@@ -58,7 +58,7 @@ export function faceLabel([x, y, z]) {
 
 export function colourName(key, cfg) {
   if (key === cfg.other.key) return cfg.other.name;
-  return cfg.filaments.find((f) => f.key === key)?.name ?? key;
+  return [...cfg.filaments, ...(cfg.moreFilaments ?? [])].find((f) => f.key === key)?.name ?? key;
 }
 
 export function summaryLines(fileName, partColour, items, cfg) {

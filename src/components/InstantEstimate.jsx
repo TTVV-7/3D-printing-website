@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, AlertCircle, Calculator, Copy, Type } from "lucide-react";
+import { Loader2, AlertCircle, BadgeCheck, Calculator, Copy, Paintbrush, Type } from "lucide-react";
 import { clsx } from "clsx";
 import { estimate as cfg, personalise as personaliseCfg } from "../../site.config.js";
+import { ColourPanel, ColoursUsed } from "../colours/ColourPanel.jsx";
+import { Swatches } from "../colours/Swatches.jsx";
+import { EMPTY_COLOUR, hexOf as paletteHex } from "../colours/palette.js";
+import { colourFee } from "../lib/colourPrice.js";
+import { areasOf, colourCount, coloursPicked } from "../colours/useColouredFiles.js";
+import { useClaudeColours } from "../colours/ask.js";
 
 const MESH_EXTENSIONS = [".stl", ".3mf"];
 const INCH = 25.4;
@@ -10,10 +16,12 @@ export const fileKey = (f) => `${f.name}-${f.size}`;
 const isMesh = (f) => MESH_EXTENSIONS.some((ext) => f.name.toLowerCase().endsWith(ext));
 
 // Measures every STL / 3MF in `files` once and works out the order estimate.
+// A part's status is "loading", "ok", "error" (can't be read) or "stale" (the
+// code didn't load: offline, or the site was updated since the page opened).
 // Returns { parts, order, toggleInches } where `order` is null until something
 // measurable is attached and each measured part carries its `geometries` for
 // the preview. three.js and the maths load on the first model only.
-export function useInstantEstimate(files, options) {
+export function useInstantEstimate(files, options, colours = {}) {
   const [lib, setLib] = useState(null);
   const [measures, setMeasures] = useState({}); // key -> { status, measure, geometries }
   const [inches, setInches] = useState({}); // key -> true when the user says so
@@ -21,12 +29,13 @@ export function useInstantEstimate(files, options) {
   const meshes = files.filter(isMesh);
 
   useEffect(() => {
-    const todo = meshes.filter((f) => !measures[fileKey(f)]);
+    const todo = meshes.filter((f) => !measures[fileKey(f)] || measures[fileKey(f)].status === "stale");
     if (!todo.length) return;
     setMeasures((m) => ({ ...m, ...Object.fromEntries(todo.map((f) => [fileKey(f), { status: "loading" }])) }));
 
     (async () => {
-      const mod = lib || (await import("../lib/meshEstimate.js"));
+      const mod = lib || (await import("../lib/meshEstimate.js").catch(() => null));
+      if (!mod) return setMeasures((m) => ({ ...m, ...Object.fromEntries(todo.map((f) => [fileKey(f), { status: "stale" }])) }));
       setLib(mod);
       for (const f of todo) {
         let result;
@@ -49,16 +58,16 @@ export function useInstantEstimate(files, options) {
       if (entry.status !== "ok" || !lib) return { file: f, key, status: entry.status };
       const measure = lib.scaleMeasure(entry.measure, inches[key] ? INCH : 1);
       return {
-        file: f, key, status: "ok", measure, geometries: entry.geometries,
+        file: f, key, status: "ok", measure, geometries: entry.geometries, coloured: entry.coloured,
         checks: lib.checkMeasure(measure, cfg), inches: !!inches[key],
       };
     });
     const priced = parts.filter((p) => p.status === "ok" && !p.checks.unreliable);
-    const order = lib && priced.length ? lib.estimateOrder(priced, options, cfg) : null;
+    const order = lib && priced.length ? lib.estimateOrder(priced, { ...options, colourFee: colourFee(priced.flatMap((p) => coloursPicked(p, colours[p.key]) ?? []), options.material) }, cfg) : null;
     const toggleInches = (key) => setInches((s) => ({ ...s, [key]: !s[key] }));
     return { parts, order, toggleInches };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [files, measures, inches, lib, options.material, options.quality, options.quantity]);
+  }, [files, measures, inches, lib, colours, options.material, options.quality, options.quantity]);
 }
 
 const fmtSize = (size) => size.map((d) => (d < 10 ? d.toFixed(1) : Math.round(d))).join(" × ") + " mm";
@@ -70,7 +79,7 @@ const fmtMoney = (n) => `$${Math.round(n)}`;
 function decorationOf(part, value) {
   const items = value?.items?.filter((it) => it.type !== "text" || it.text.trim()) ?? [];
   if (!items.length) return null;
-  const hexOf = (key) => [...personaliseCfg.filaments, personaliseCfg.other].find((f) => f.key === key)?.hex ?? "#9ca3af";
+  const hexOf = (key) => (key === personaliseCfg.other.key ? personaliseCfg.other.hex : paletteHex(key));
   return {
     partHex: hexOf(value.partColour),
     scale: part.inches ? 25.4 : 1,
@@ -78,7 +87,7 @@ function decorationOf(part, value) {
   };
 }
 
-function Preview({ part, personalised, children }) {
+function Preview({ part, personalised, areas, colour, children }) {
   // Rebuilt only when the model or its text and images change, not on every
   // keystroke in the form.
   const decoration = useMemo(
@@ -115,8 +124,13 @@ function Preview({ part, personalised, children }) {
   }, []);
 
   useEffect(() => {
-    if (ready && part) stage.current.show(part.geometries, decoration);
-  }, [ready, part?.key, part?.geometries, decoration]);
+    if (!ready || !part) return;
+    let live = true;
+    import("../colours/paint.js").then(({ paintOf }) => live && stage.current?.show(part.geometries, decoration, paintOf(colour, areas)));
+    return () => {
+      live = false;
+    };
+  }, [ready, part?.key, part?.geometries, decoration, areas, colour]);
 
   if (failed) return null;
   return (
@@ -174,11 +188,23 @@ function PersonaliseButton({ part, value, onChange }) {
   );
 }
 
-function PartRow({ part, onToggleInches, selected, onSelect }) {
+function PartRow({ part, onToggleInches, selected, onSelect, colour, onColour, onPaint }) {
   if (part.status === "loading") {
     return (
       <li className="flex items-center gap-2 text-ink/55">
         <Loader2 size={13} className="animate-spin" /> Measuring {part.file.name}…
+      </li>
+    );
+  }
+  if (part.status === "stale") {
+    return (
+      <li className="flex items-start gap-1.5 text-amber-700">
+        <AlertCircle size={13} className="mt-0.5 flex-shrink-0" />
+        <span>
+          The instant estimate didn't load for {part.file.name}.{" "}
+          <button type="button" onClick={() => location.reload()} className="font-semibold underline underline-offset-4">Refresh the page</button>{" "}
+          and add the file again, or send this as it is and I'll price it by hand.
+        </span>
       </li>
     );
   }
@@ -212,6 +238,23 @@ function PartRow({ part, onToggleInches, selected, onSelect }) {
         )}
         <span className="text-xs text-ink/50">{fmtSize(measure.size)}</span>
       </div>
+      {onColour && (
+        <div className="space-y-1.5 pb-1 pt-0.5">
+          {!colour || colour.mode === "one" ? (
+            <Swatches size="sm" label={`Colour of ${part.file.name}`} anyLabel={part.coloured ? "As in my file" : undefined} value={colour?.base ?? ""} onPick={onColour} />
+          ) : (
+            <ColoursUsed value={colour} count={areasOf(part).count} />
+          )}
+          <p className="flex gap-4 text-xs font-medium text-ink/60">
+            <button type="button" onClick={onPaint} className="flex items-center gap-1.5 underline-offset-4 hover:text-flame hover:underline">
+              <Paintbrush size={12} /> Colour its parts
+            </button>
+            {colour && colour.mode !== "one" && (
+              <button type="button" onClick={() => onColour("")} className="underline-offset-4 hover:text-flame hover:underline">Back to one colour</button>
+            )}
+          </p>
+        </div>
+      )}
       {(checks.tiny || part.inches) && (
         <label className="flex items-center gap-2 text-xs text-ink/60">
           <input type="checkbox" checked={part.inches} onChange={() => onToggleInches(part.key)} className="accent-flame" />
@@ -234,18 +277,40 @@ function PartRow({ part, onToggleInches, selected, onSelect }) {
   );
 }
 
-// Ballpark price under the file drop. Purely informational: the request still
-// goes through the normal review and the customer gets a firm quote by email.
+// Ballpark price under the file drop, replaced by a firm price once the real
+// slicer has been over the files (`firm`, from src/lib/useFirmPrice.js). When
+// it can't be, the request goes through the normal review and the customer
+// gets a firm quote by email.
 // `children` are the material / quality / quantity fields, shown inside the box
 // so changing them visibly moves the price. `onQuantity` sets the quantity.
-export function InstantEstimate({ estimate, material, quality, onQuantity, personalise, onPersonalise, children }) {
-  const { parts, order, toggleInches } = estimate;
+export function InstantEstimate({ estimate, firm, material, quality, onQuantity, personalise, onPersonalise, colours = {}, onColour, children }) {
+  const { parts, toggleInches } = estimate;
+  const isFirm = firm?.state === "firm";
+  const working = firm?.state === "working";
+  const order = isFirm ? firm.order : estimate.order;
   const [selectedKey, setSelectedKey] = useState(null);
+  const [Studio, setStudio] = useState(null);
+  const [studioOpen, setStudioOpen] = useState(false);
+  const claude = useClaudeColours(parts.length > 0);
   if (!parts.length) return null;
 
   // Preview the chosen part, or the first one that's been read.
   const viewable = parts.filter((p) => p.status === "ok");
   const shown = viewable.find((p) => p.key === selectedKey) || viewable[0];
+
+  const colour = (shown && colours[shown.key]) || EMPTY_COLOUR;
+  const setColour = (v) => onColour(shown.key, v);
+  // The areas that can take a colour, once they're needed.
+  const areas = shown && (studioOpen || colour.mode !== "one") ? areasOf(shown) : null;
+  const several = viewable.length > 1;
+  const nColours = Math.max(1, ...viewable.map((p) => colourCount(p, colours[p.key])));
+  async function openStudio() {
+    if (!Studio) {
+      const mod = await import("../colours/Studio.jsx");
+      setStudio(() => mod.default);
+    }
+    setStudioOpen(true);
+  }
 
   const materialName = cfg.materials[material] ? material : cfg.defaultMaterial;
   // "Extra fine 0.08mm" -> "extra fine", "Adaptive" -> "adaptive".
@@ -254,14 +319,20 @@ export function InstantEstimate({ estimate, material, quality, onQuantity, perso
   return (
     <div className="rounded-2xl border border-ink/10 bg-paper/60 p-4 text-sm" aria-live="polite">
       <p className="flex items-center gap-2 font-medium text-ink/75">
-        <Calculator size={15} className="text-flame" /> Instant estimate
+        {isFirm ? <BadgeCheck size={15} className="text-flame" /> : <Calculator size={15} className="text-flame" />}
+        {isFirm ? "Your firm price" : "Instant estimate"}
       </p>
 
       <div className="mt-3">
         {viewable.length > 0 && (
-          <Preview part={shown} personalised={personalise?.[shown.key]}>
+          <Preview part={shown} personalised={personalise?.[shown.key]} areas={areas} colour={colour}>
             {onPersonalise && (
               <PersonaliseButton key={shown.key} part={shown} value={personalise?.[shown.key]} onChange={(v) => onPersonalise(shown.key, v)} />
+            )}
+            {onColour && (
+              <button type="button" onClick={openStudio} className="absolute right-2 top-2 inline-flex items-center gap-1.5 rounded-full bg-flame px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-flame-600">
+                <Paintbrush size={13} /> Colour it
+              </button>
             )}
           </Preview>
         )}
@@ -273,11 +344,21 @@ export function InstantEstimate({ estimate, material, quality, onQuantity, perso
               onToggleInches={toggleInches}
               selected={p === shown}
               // Only worth a button when there's more than one to pick from.
-              onSelect={viewable.length > 1 && p.status === "ok" ? () => setSelectedKey(p.key) : null}
+              onSelect={several && p.status === "ok" ? () => setSelectedKey(p.key) : null}
+              colour={colours[p.key]}
+              onColour={several && onColour && p.status === "ok" ? (base) => { onColour(p.key, { ...EMPTY_COLOUR, base }); setSelectedKey(p.key); } : null}
+              onPaint={() => { setSelectedKey(p.key); openStudio(); }}
             />
           ))}
         </ul>
       </div>
+
+      {onColour && shown && !several && (
+        <div className="mt-3">
+          <ColourPanel key={shown.key} part={shown} areas={areas} value={colour} material={material} claude={claude} onChange={setColour} onOpenStudio={openStudio} />
+        </div>
+      )}
+      {studioOpen && Studio && <Studio part={shown} areas={areas} value={colour} material={material} claude={claude} onDone={(v) => { setColour(v); setStudioOpen(false); }} />}
 
       {children && <div className="mt-4 border-t border-ink/10 pt-4">{children}</div>}
 
@@ -286,13 +367,18 @@ export function InstantEstimate({ estimate, material, quality, onQuantity, perso
           <p className="flex flex-wrap items-baseline justify-between gap-x-3">
             <span className="font-display text-2xl font-semibold">
               {order.low === order.high ? fmtMoney(order.low) : `${fmtMoney(order.low)}–${fmtMoney(order.high)}`}
+              {working && (
+                <span className="ml-3 inline-flex items-center gap-2 rounded-full bg-flame px-3 py-1 align-middle font-sans text-xs font-semibold text-white">
+                  <Loader2 size={15} className="animate-spin" /> Slicing
+                </span>
+              )}
             </span>
             <span className="text-xs text-ink/50">
-              ~{Math.round(order.grams)} g · ~{order.hours < 1 ? `${Math.max(1, Math.round(order.hours * 60))} min` : `${order.hours.toFixed(1)} h`} printing
+              {!isFirm && "~"}{Math.max(1, Math.round(order.grams))} g · {!isFirm && "~"}{order.hours < 1 ? `${Math.max(1, Math.round(order.hours * 60))} min` : `${order.hours.toFixed(1)} h`} printing
             </span>
           </p>
           <p className="mt-1 text-xs leading-relaxed text-ink/55">
-            {materialName}, {qualityName === "adaptive" ? "adaptive layer height" : `${qualityName} quality`}, {order.quantity} {order.quantity === 1 ? "copy" : "copies"}
+            {materialName}{isFirm && order.colours > 1 ? ` in ${order.colours} colours` : nColours > 1 ? ` in ${nColours} colours` : ""}{order.colourFee > 0 && ` (colour +${fmtMoney(order.colourFee)})`}, {qualityName === "adaptive" ? "adaptive layer height" : `${qualityName} quality`}, {order.quantity} {order.quantity === 1 ? "copy" : "copies"}
             {order.discount > 0 && ` (${Math.round(order.discount * 100)}% bulk discount)`}. CAD before tax and shipping.
           </p>
           {order.belowMinimum && (
@@ -319,11 +405,33 @@ export function InstantEstimate({ estimate, material, quality, onQuantity, perso
             </div>
           )}
           <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-flame-100/60 px-3 py-2 text-xs leading-relaxed text-ink/75">
-            <AlertCircle size={13} className="mt-0.5 flex-shrink-0 text-flame" />
-            <span>
-              <strong className="font-semibold">This is an estimate, not a quote.</strong> Send this request for your
-              official quote: I'll check the model and confirm a fixed price within one business day.
-            </span>
+            {isFirm ? (
+              <>
+                <BadgeCheck size={13} className="mt-0.5 flex-shrink-0 text-flame" />
+                <span>
+                  <strong className="font-semibold">This price is firm.</strong> Your {parts.length === 1 ? "file was" : "files were"} run
+                  through the real slicer, supports included. It's the price for printing {parts.length === 1 ? "it as it is" : "them as they are"}, and
+                  only changes if the job does.
+                </span>
+              </>
+            ) : working ? (
+              <>
+                <Loader2 size={13} className="mt-0.5 flex-shrink-0 animate-spin text-flame" />
+                <span>
+                  <strong className="font-semibold">Working out your firm price.</strong> The slicer is going over your{" "}
+                  {parts.length === 1 ? "file" : "files"}, usually in under 30 seconds. If it takes much longer, this estimate stays and I'll confirm the price by email.
+                  You can carry on or send this now.
+                </span>
+              </>
+            ) : (
+              <>
+                <AlertCircle size={13} className="mt-0.5 flex-shrink-0 text-flame" />
+                <span>
+                  <strong className="font-semibold">This is an estimate, not a quote.</strong> Send this request for your
+                  official quote: I'll check the model and confirm a fixed price within one business day.
+                </span>
+              </>
+            )}
           </p>
         </div>
       )}

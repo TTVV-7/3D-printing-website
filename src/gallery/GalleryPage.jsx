@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Copy, Layers, Loader2, PenTool, Repeat2, Send, Trash2 } from "lucide-react";
 import { fetchMe } from "../account/client.js";
+import { WorkViewer } from "../components/WorkViewer.jsx";
+import { work } from "../work.js";
+
+const PRINTS = work.filter((item) => item.gallery);
 
 // The page's starting data, written in by the Worker: { items, next } for the
 // list, { post } for one design, { missing } for one that's gone. Without it
@@ -25,6 +29,38 @@ function Picture({ post, className }) {
 }
 
 const meta = (p) => [p.size, p.parts > 1 && `${p.parts} parts`, p.remixes > 0 && `${p.remixes} ${p.remixes === 1 ? "remix" : "remixes"}`].filter(Boolean).join(" · ");
+
+// Photos of real prints from the shop (work.js entries marked `gallery`),
+// kept apart from the designs above, which open in the editor.
+function Prints() {
+  const [open, setOpen] = useState(null);
+  if (!PRINTS.length) return null;
+  return (
+    <div className="mt-12 border-t border-ink/10 pt-10">
+      <h2 className="text-2xl font-bold sm:text-3xl">Off our printers.</h2>
+      <p className="mt-2 text-ink/60">Photos of real prints we've made.</p>
+      <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+        {PRINTS.map((item, i) => (
+          <li key={item.photo}>
+            <button
+              type="button"
+              onClick={() => setOpen(i)}
+              aria-label={`Open photo: ${item.title}`}
+              className="group block w-full cursor-zoom-in overflow-hidden rounded-2xl bg-white text-left ring-1 ring-ink/10 transition hover:-translate-y-0.5 hover:shadow-lg"
+            >
+              <img src={item.photo} alt={item.alt} loading="lazy" style={item.focus ? { objectPosition: item.focus } : undefined} className="aspect-square w-full bg-paper object-cover" />
+              <div className="px-4 py-3">
+                <p className="truncate font-semibold group-hover:text-flame">{item.title}</p>
+                <p className="mt-0.5 truncate text-xs text-ink/55">{item.kind}</p>
+              </div>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {open !== null && <WorkViewer items={PRINTS} index={open} onIndex={setOpen} onClose={() => setOpen(null)} quote={false} />}
+    </div>
+  );
+}
 
 function List({ start }) {
   const [items, setItems] = useState(start?.items ?? null);
@@ -95,6 +131,7 @@ function List({ start }) {
               </button>
             </div>
           )}
+          <Prints />
         </div>
       </section>
     </>
