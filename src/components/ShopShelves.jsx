@@ -1,3 +1,4 @@
+import { priceLabel } from "../models/profile.js";
 import { shelves } from "../models/shelves.js";
 
 // The home page's shop: one shelf per category.
@@ -28,7 +29,7 @@ export function ShopShelves() {
                   <a href={`/models/${m.id}/`} className="group block">
                     <img src={m.preview} alt="" loading="lazy" className="aspect-square w-full rounded-xl bg-white object-cover" />
                     <span className="mt-2.5 block font-medium leading-snug group-hover:underline group-hover:decoration-flame group-hover:underline-offset-4">{m.name}</span>
-                    <span className="mt-0.5 block text-ink/65">{m.price ? `$${m.price}` : "Ask for a price"}</span>
+                    <span className="mt-0.5 block text-ink/65">{priceLabel(m)}</span>
                   </a>
                 </li>
               ))}

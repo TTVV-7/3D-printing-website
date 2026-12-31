@@ -24,7 +24,7 @@ for (const m of shown) {
   // Ready-to-print designs say what they are in words people search for.
   const title = m.search ? `${m.search}, 3D printed in Vancouver | Print Yours` : `${m.name} | ${m.collection} | Print Yours`;
   const description = m.about
-    ? `${m.about.match(/^[^.!?]*[.!?]/)[0]} 3D printed to order in Vancouver in your colours${m.price ? `, $${m.price} CAD` : ""}, shipped anywhere in Canada.`
+    ? `${m.about.match(/^[^.!?]*[.!?]/)[0]} 3D printed to order in Vancouver in your colours${m.price ? `, ${m.packs ? "from " : ""}$${m.price} CAD` : ""}, shipped anywhere in Canada.`
     : `${m.name} from the ${m.collection} collection, designed in Vancouver. Turn it around in 3D and have one printed by Print Yours${m.price ? ` for $${m.price} CAD` : ""}.`;
   const image = m.preview ? raw(m.preview) : `${url}/og-image.jpg`;
 
@@ -40,8 +40,9 @@ for (const m of shown) {
       creator: { "@id": `${url}/#business` },
       ...(m.price && {
         offers: {
-          "@type": "Offer",
-          price: m.price,
+          ...(m.packs
+            ? { "@type": "AggregateOffer", lowPrice: m.price, highPrice: m.packs.at(-1).price, offerCount: m.packs.length }
+            : { "@type": "Offer", price: m.price }),
           priceCurrency: "CAD",
           url: page,
           seller: { "@id": `${url}/#business` },
