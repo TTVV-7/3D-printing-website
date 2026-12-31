@@ -14,11 +14,14 @@
 //   POST /api/account/designs        save a design {id, kind, title, preview, data}
 //   GET  /api/account/designs?id=    one design, whole (to open a part again)
 //   DELETE /api/account/designs?id=
-//   GET  /api/account/orders         every order (admins only)
+//   GET  /api/account/orders         every order (admins; viewers get them
+//                                    without prices or contact details)
 //   POST /api/account/orders         set an order's status {id, status, note,
 //                                    tracking}; "shipped" and "ready" email the
 //                                    customer (admins only)
-//   GET  /api/account/order-files?id= every file on an order (admins only)
+//   DELETE /api/account/orders?id=   remove an emailed request that isn't one,
+//                                    and its files (admins only)
+//   GET  /api/account/order-files?id= every file on an order (admins, viewers)
 //   /api/account/timelapses, /api/account/timelapse
 //                                    print timelapses on orders: see
 //                                    cloudflare/timelapses.js
@@ -29,7 +32,8 @@
 import { site } from "../site.config.js";
 import { esc, layout, sendMail, EMAIL } from "../api/_mail.js";
 import { ensureColumns } from "./events.js";
-import { spotOf } from "../src/lib/pickup.js";
+import { viewerOrder } from "../src/lib/orderView.js";
+import { spotGone, spotOf } from "../src/lib/pickup.js";
 import { adminTimelapses, serveTimelapse, timelapsesFor } from "./timelapses.js";
 
 const SESSION_DAYS = 60;
@@ -82,6 +86,14 @@ export const admins = (env) =>
     .split(",")
     .map(normal)
     .filter(Boolean);
+
+// People who can look at every order but change nothing: the emails in the
+// secret ORDER_VIEWERS (comma-separated). They get viewerOrder()'s copy
+// (src/lib/orderView.js), the Stats tab without money or customers, and none
+// of the other admin pages. A secret, never
+// site.config.js: this repo is public.
+const viewers = (env) => (env.ORDER_VIEWERS || "").split(",").map(normal).filter(Boolean);
+export const canView = (env, user) => Boolean(user && (admins(env).includes(user.email) || viewers(env).includes(user.email)));
 
 export async function currentUser(request, env) {
   const token = cookies(request).py_session;
@@ -247,7 +259,7 @@ const adminOrderOut = (o) => {
 // "Delivery: ..." line every request's details carry (sticker orders too).
 export function deliveryOf(entry) {
   const s = entry?.shipping;
-  if (s?.method === "pickup") return `Pickup in ${spotOf(s.at).name}`;
+  if (s?.method === "pickup" && !spotGone(s.at)) return `Pickup in ${spotOf(s.at).name}`;
   if (s?.method === "ship") return `Ship to ${String(s.postal || "").slice(0, 10) || "(no postal code)"}`;
   const line = /^Delivery: ([^\n:]{1,80})/m.exec(typeof entry?.details === "string" ? entry.details : "");
   return line ? line[1].trim() : null;
@@ -285,9 +297,11 @@ export async function recordOrder(env, entry, cf = {}) {
     ? "sticker-request"
     : id.startsWith("sticker-")
       ? "sticker"
-      : /^clubs/i.test(entry.title || "")
-        ? "club"
-        : "quote";
+      : id.startsWith("email-")
+        ? "email"
+        : /^clubs/i.test(entry.title || "")
+          ? "club"
+          : "quote";
   const images = (Array.isArray(entry.files) ? entry.files : [])
     .filter((f) => !/original/.test(f?.name || ""))
     .map((f) => filePath(f?.url))
@@ -334,6 +348,7 @@ async function me(request, env) {
   return json({
     user,
     admin: admins(env).includes(user.email),
+    viewer: viewers(env).includes(user.email) && !admins(env).includes(user.email),
     statuses: STATUSES,
     orders: orders.results.map((o) => ({ ...orderOut(o), timelapses: videos[o.id] || [] })),
     designs: designs.results.map((d) => ({ ...d, data: d.kind === "part" ? null : JSON.parse(d.data) })),
@@ -378,15 +393,29 @@ async function designs(request, env) {
   return json({ ok: true, id });
 }
 
+// Only emailed requests (cloudflare/email-quotes.js) can be removed: those are
+// sorted by a model, which can be wrong. The email itself stays in the inbox.
+async function removeEmailed(env, id) {
+  const gone = await env.DB.prepare("DELETE FROM orders WHERE id = ? AND kind = 'email' RETURNING id").bind(id).first();
+  if (!gone) return json({ error: "Only emailed requests can be removed" }, 404);
+  const listed = await env.UPLOADS?.list({ prefix: `requests/${gone.id}/` });
+  if (listed?.objects.length) await env.UPLOADS.delete(listed.objects.map((o) => o.key));
+  return json({ ok: true });
+}
+
 async function adminOrders(request, env) {
   const user = await currentUser(request, env);
-  if (!user || !admins(env).includes(user.email)) return json({ error: "Not found" }, 404);
+  if (!canView(env, user)) return json({ error: "Not found" }, 404);
+  const admin = admins(env).includes(user.email);
+  if (!admin && request.method !== "GET") return json({ error: "You can look at orders but not change them" }, 403);
   if (request.method === "GET") {
     const rows = await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 200").all();
+    if (!admin) return json({ orders: rows.results.map((o) => viewerOrder(adminOrderOut(o))), statuses: STATUSES });
     const videos = await timelapsesFor(env, rows.results);
     return json({ orders: rows.results.map((o) => ({ ...adminOrderOut(o), timelapses: videos[o.id] || [] })), statuses: STATUSES });
   }
-  if (request.method !== "POST") return json({ error: "GET or POST" }, 405);
+  if (request.method === "DELETE") return removeEmailed(env, new URL(request.url).searchParams.get("id") || "");
+  if (request.method !== "POST") return json({ error: "GET, POST or DELETE" }, 405);
   const body = await request.json().catch(() => ({}));
   if (!STATUSES[body.status]) return json({ error: "Unknown status" }, 400);
   const order = await env.DB.prepare("SELECT * FROM orders WHERE id = ?").bind(String(body.id || "")).first();
@@ -433,7 +462,7 @@ async function adminOrders(request, env) {
 const uploadName = (key) => key.split("/").pop().replace(/-[0-9a-f]{21}(?=\.[^.]*$|$)/, "");
 async function orderFiles(request, env) {
   const user = await currentUser(request, env);
-  if (!user || !admins(env).includes(user.email)) return json({ error: "Not found" }, 404);
+  if (!canView(env, user)) return json({ error: "Not found" }, 404);
   const id = new URL(request.url).searchParams.get("id") || "";
   const order = await env.DB.prepare("SELECT * FROM orders WHERE id = ?").bind(id).first();
   if (!order) return json({ error: "No such order" }, 404);

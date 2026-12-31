@@ -8,7 +8,7 @@
 // words go in as plain text, never as clickable links or markup.
 import { esc, layout, sendMail, EMAIL } from "./_mail.js";
 import { originOf } from "./_sticker-order.js";
-import { spotLabel, spotOf, withoutBanner } from "../src/lib/pickup.js";
+import { spotGone, spotLabel, spotOf, withoutBanner } from "../src/lib/pickup.js";
 
 const FILE = /^\/api\/sticker-file\?p=requests%2F[\w-]{1,40}%2F[^&#?]{1,200}$/;
 const IMAGE = /\.(png|jpe?g)$/i;
@@ -17,6 +17,7 @@ const text = (v, n) => String(v ?? "").trim().slice(0, n);
 // The delivery chosen on the form (src/components/Delivery.jsx), in words.
 function deliveryText(s) {
   if (!s || s.method !== "ship") {
+    if (spotGone(s?.at)) return "Pickup. I'll confirm where with your quote.";
     const spot = spotOf(s?.at);
     return `Pickup in ${spotLabel(spot)}${spot.note ? `. ${spot.note}` : ""}`;
   }
@@ -72,8 +73,7 @@ export default async function handler(req, res) {
   const thumb = ours(o.thumbnailUrl) ? o.thumbnailUrl : null;
   const link = /^https?:\/\/\S+$/i.test(text(o.url, 300)) ? text(o.url, 300) : "";
   // Without the pickup reminders at the top, which are for you.
-  const spot = o.shipping?.method === "pickup" ? spotOf(o.shipping.at) : null;
-  const details = text(spot ? withoutBanner(o.details, spot) : o.details, 600);
+  const details = text(o.shipping?.method === "pickup" ? withoutBanner(o.details) : o.details, 600);
   const ref = text(o.id, 40).slice(0, 8).toUpperCase();
 
   // With per-part rows the model pictures are in those; the lone thumbnail

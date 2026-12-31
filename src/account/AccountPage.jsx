@@ -26,9 +26,11 @@ const AdminStats = lazy(() =>
 // /account/: sign in (Google or an emailed link), then your orders with their
 // status, and the sticker designs and parts (from /design) you've made. Admins also get every order
 // with controls to move it along, and a Stats tab of charts (AdminStats.jsx).
+// Viewers (ORDER_VIEWERS) get every order to look at: no prices, contact
+// details or controls.
 // Server side: cloudflare/accounts.js and cloudflare/stats.js.
 
-const KIND = { quote: "Print quote", club: "Club & team order", sticker: "Sticker order", "sticker-request": "Sticker request" };
+const KIND = { quote: "Print quote", email: "Emailed request", club: "Club & team order", sticker: "Sticker order", "sticker-request": "Sticker request" };
 // The usual path an order takes, for the progress bar.
 const STEPS = {
   quote: ["received", "quoted", "printing", "shipped", "done"],
@@ -333,7 +335,7 @@ const gmailSearch = (account, email) =>
 // Admins: everything the customer sent, folded away under the card, a button
 // to download all its files and a link to your emails with them. The title is
 // only the start of the message; `request` (cloudflare/accounts.js) has the
-// rest. Orders from before it was saved show their title and say so.
+// rest. Viewers get it without the Gmail link (no `account`). Orders from before it was saved show their title and say so.
 function FullRequest({ order, account }) {
   const r = order.request;
   const facts = r
@@ -361,14 +363,16 @@ function FullRequest({ order, account }) {
           {open ? "Hide full request" : "Show full request"}
         </button>
         {hasFiles && <DownloadAll order={order} />}
-        <a
-          href={gmailSearch(account, order.email)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs font-medium text-ink/70 hover:text-ink"
-        >
-          <Mail size={13} /> Open in Gmail
-        </a>
+        {account && (
+          <a
+            href={gmailSearch(account, order.email)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-medium text-ink/70 hover:text-ink"
+          >
+            <Mail size={13} /> Open in Gmail
+          </a>
+        )}
       </div>
       {open && (
         <div className="mt-2 space-y-3 rounded-xl bg-paper p-3 text-sm">
@@ -413,8 +417,8 @@ function FullRequest({ order, account }) {
             <>
               <p className="whitespace-pre-wrap break-words">{order.title}</p>
               <p className="text-xs text-ink/55">
-                This one came in before full requests were saved here, so only the first 120 characters show. The whole message is in the
-                store admin panel.
+                This one came in before full requests were saved here, so only the first 120 characters show.
+                {account && " The whole message is in the store admin panel."}
               </p>
             </>
           )}
@@ -478,7 +482,7 @@ function uniqueName(taken, name) {
   return out;
 }
 // printyours-2026-11-08-michaelmiller89.zip
-const zipName = (o) => `printyours-${o.created_at.slice(0, 10)}-${o.email.split("@")[0].replace(/[^\w.-]/g, "_")}.zip`;
+const zipName = (o) => `printyours-${o.created_at.slice(0, 10)}-${(o.email || o.id).split("@")[0].replace(/[^\w.-]/g, "_")}.zip`;
 function saveFile(blob, name) {
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement("a"), { href: url, download: name });
@@ -510,6 +514,82 @@ const remember = (key, value) => {
     localStorage.setItem(key, value);
   } catch {}
 };
+
+function StatusFilter({ orders, statuses, value, onPick }) {
+  const counts = {};
+  for (const o of orders) counts[o.status] = (counts[o.status] || 0) + 1;
+  const order = Object.keys(statuses);
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {[["all", "All", orders.length], ...order.filter((k) => counts[k]).map((k) => [k, statuses[k], counts[k]])].map(([k, label, n]) => (
+        <button
+          key={k}
+          type="button"
+          onClick={() => onPick(k)}
+          aria-pressed={value === k}
+          className={clsx(
+            "flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 transition",
+            value === k ? "bg-ink text-white ring-ink" : "bg-white ring-ink/15 hover:ring-ink/40",
+          )}
+        >
+          {k !== "all" && <span className={clsx("h-2 w-2 rounded-full", styleOf(k).dot)} />}
+          {label} <span className="opacity-60">{n}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Viewers: every order to look at (GET /api/account/orders sends them no
+// prices or contact details), by status and by where it's going.
+function Viewer({ statuses }) {
+  const [orders, setOrders] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [filter, setFilter] = useState("all");
+  const [place, setPlace] = useState("all");
+  useEffect(() => {
+    fetch("/api/account/orders")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+      .then((d) => setOrders(d.orders || []))
+      .catch(() => setFailed(true));
+  }, []);
+  if (failed) return <p className="text-sm text-ink/60">The orders didn't load. Reload the page to try again.</p>;
+  if (!orders) return <Loader2 className="animate-spin text-ink/40" />;
+  if (!orders.length) return <p className="text-sm text-ink/60">No orders yet. New ones show up here as they come in.</p>;
+  const placeOf = (o) => o.request?.delivery || "Not given";
+  const places = [...new Set(orders.map(placeOf))].sort();
+  const here = orders.filter((o) => place === "all" || placeOf(o) === place);
+  const shown = here.filter((o) => filter === "all" || o.status === filter);
+  return (
+    <>
+      <p className="mb-4 text-sm text-ink/60">You can look at every order here. To change one, email Tom.</p>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <StatusFilter orders={here} statuses={statuses} value={filter} onPick={setFilter} />
+        <label className="flex items-center gap-2 text-xs text-ink/60">
+          Where
+          <select value={place} onChange={(ev) => (setPlace(ev.target.value), setFilter("all"))} className="field h-9 w-auto py-1 text-sm">
+            <option value="all">Everywhere</option>
+            {places.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <ul className="space-y-3">
+        {shown.map((o) => (
+          <OrderCard key={o.id} order={o} edge>
+            <p className="mt-2 text-sm text-ink/70">
+              {[o.request?.name && `For ${o.request.name}`, o.quantity > 1 && `${o.quantity} pieces`, o.request?.delivery, o.request?.deadline && `needed by ${o.request.deadline}`]
+                .filter(Boolean)
+                .join(", ")}
+            </p>
+            <FullRequest order={o} />
+          </OrderCard>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 function Admin({ statuses, account }) {
   const [orders, setOrders] = useState(null);
@@ -543,6 +623,12 @@ function Admin({ statuses, account }) {
     await fetch(`/api/account/timelapses?id=${encodeURIComponent(t.id)}`, { method: "DELETE" });
     load();
   }
+  async function removeEmailed(o) {
+    if (!confirm("Remove this from your orders? The email stays in your inbox.")) return;
+    const r = await fetch(`/api/account/orders?id=${encodeURIComponent(o.id)}`, { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) return setSaved((s) => ({ ...s, [o.id]: "Didn't remove. Try again." }));
+    load();
+  }
   const set = (o, k) => (ev) => setEdits((x) => ({ ...x, [o.id]: { ...x[o.id], [k]: ev.target.type === "checkbox" ? ev.target.checked : ev.target.value } }));
   const pickFilter = (f) => {
     setFilter(f);
@@ -554,31 +640,13 @@ function Admin({ statuses, account }) {
   };
 
   const order = Object.keys(statuses);
-  const counts = {};
-  for (const o of orders) counts[o.status] = (counts[o.status] || 0) + 1;
   const byStatus = (a, b) => order.indexOf(a.status) - order.indexOf(b.status) || b.created_at.localeCompare(a.created_at);
   const shown = orders.filter((o) => filter === "all" || o.status === filter).sort((SORTS[sort] || SORTS.newest)[1] || byStatus);
 
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
-          {[["all", "All", orders.length], ...order.filter((k) => counts[k]).map((k) => [k, statuses[k], counts[k]])].map(([k, label, n]) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => pickFilter(k)}
-              aria-pressed={filter === k}
-              className={clsx(
-                "flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 transition",
-                filter === k ? "bg-ink text-white ring-ink" : "bg-white ring-ink/15 hover:ring-ink/40",
-              )}
-            >
-              {k !== "all" && <span className={clsx("h-2 w-2 rounded-full", styleOf(k).dot)} />}
-              {label} <span className="opacity-60">{n}</span>
-            </button>
-          ))}
-        </div>
+        <StatusFilter orders={orders} statuses={statuses} value={filter} onPick={pickFilter} />
         <label className="flex items-center gap-2 text-xs text-ink/60">
           Sort
           <select value={sort} onChange={(ev) => pickSort(ev.target.value)} className="field h-9 w-auto py-1 text-sm">
@@ -619,6 +687,11 @@ function Admin({ statuses, account }) {
               )}
               {saved[o.id] && <p className="mt-1.5 text-xs text-ink/55">{saved[o.id] === "saving" ? "Saving…" : saved[o.id]}</p>}
               <AddTimelapse order={o} onDone={load} />
+              {o.kind === "email" && (
+                <button type="button" onClick={() => removeEmailed(o)} className="mt-3 inline-flex items-center gap-1 text-xs text-ink/60 hover:text-red-600">
+                  <Trash2 size={13} /> Not an order, remove it
+                </button>
+              )}
             </OrderCard>
           );
         })}
@@ -633,7 +706,10 @@ export function AccountPage() {
   const error = typeof location !== "undefined" ? new URLSearchParams(location.search).get("error") : null;
 
   useEffect(() => {
-    fetchMe().then(setMe);
+    fetchMe().then((m) => {
+      setMe(m);
+      if (m?.viewer) setTab("viewer");
+    });
   }, []);
   const reload = () => refreshMe().then(setMe);
 
@@ -674,6 +750,7 @@ export function AccountPage() {
                   ["orders", `Orders (${me.orders.length})`],
                   ["designs", `My designs (${me.designs.length})`],
                   ...(me.admin ? [["admin", "All orders (admin)"], ["stats", "Stats (admin)"]] : []),
+                  ...(me.viewer ? [["viewer", "All orders"], ["stats", "Stats"]] : []),
                 ].map(([k, label]) => (
                   <button
                     key={k}
@@ -713,9 +790,10 @@ export function AccountPage() {
                   ))}
                 {tab === "designs" && <Designs designs={me.designs} onChange={reload} />}
                 {tab === "admin" && me.admin && <Admin statuses={me.statuses} account={me.user.email} />}
-                {tab === "stats" && me.admin && (
+                {tab === "viewer" && me.viewer && <Viewer statuses={me.statuses} />}
+                {tab === "stats" && (me.admin || me.viewer) && (
                   <Suspense fallback={<Loader2 className="animate-spin text-ink/40" />}>
-                    <AdminStats />
+                    <AdminStats viewer={!me.admin} />
                   </Suspense>
                 )}
               </div>
