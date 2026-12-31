@@ -34,11 +34,7 @@ const { flat, freeOver, days } = quoteShipping;
 const zoneName = Object.fromEntries(stickers.shipping.zones.map((z) => [z.key, z.name]));
 zoneName.north ??= "the territories";
 const varieties = (name) => filamentTypes.find((f) => f.name === name).varieties;
-// Photos for these pages that aren't in the Recent work gallery: the mascot
-// stand with the customer's name on its plate replaced by "Your name here".
-const extraPhotos = [
-];
-const photo = (file) => [...work, ...extraPhotos].find((w) => w.photo === `/work/${file}`);
+const photo = (file) => work.find((w) => w.photo === `/work/${file}`);
 
 export const contentPages = [
   // ---------- Guides ----------
@@ -463,7 +459,7 @@ export const contentPages = [
     title: "Custom 3D printed mascot phone stand for a business",
     h1: "A mascot phone stand for a business",
     description: "A business's dog mascot 3D printed in full colour as a desk phone stand with a pen cup and card tray: a custom branded gift printed in one piece. Corporate gifts across Canada.",
-    lead: "A business's dog mascot, in its hard hat and t-shirt, turned into a desk piece that holds a phone, pens and business cards. The photos show a \"your name here\" plate in place of the customer's name.",
+    lead: "A business's dog mascot, in its hard hat and t-shirt, turned into a desk piece that holds a phone, pens and business cards. The customer's logo is taken out of the photos.",
     photos: ["mascot-stand-plain.webp", "mascot-stand-in-use-plain.webp", "mascot-supports-plain.webp"],
     sections: [
       {
