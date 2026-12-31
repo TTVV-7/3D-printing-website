@@ -471,7 +471,7 @@ export const contentPages = [
     h1: "A mascot phone stand for a business",
     description: "A business's dog mascot 3D printed in full colour as a desk phone stand with a pen cup and card tray: a custom branded gift printed in one piece. Corporate gifts across Canada.",
     lead: "A business's dog mascot, in its hard hat and t-shirt, turned into a desk piece that holds a phone, pens and business cards. The photos show a \"your name here\" plate in place of the customer's name.",
-    photos: ["mascot-stand-your-name.webp", "mascot-stand-in-use-your-name.webp", "mascot-supports.webp"],
+    photos: ["mascot-stand-your-name.webp", "mascot-stand-in-use-your-name.webp"],
     sections: [
       {
         h2: "What was made",
