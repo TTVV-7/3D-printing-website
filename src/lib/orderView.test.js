@@ -35,7 +35,7 @@ test("sticker orders keep the designs, not the payment, address or phone", () =>
 
 test("keeps a delivery line the customer wrote, and says where pickups go", () => {
   assert.equal(viewerDetails("Delivery: leave the clips loose\nThanks\n\nDelivery: Pickup in Burnaby", "quote"), "Delivery: leave the clips loose\nThanks");
-  assert.equal(viewerOrder({ ...order, request: { ...order.request, delivery: "Pickup in South Surrey" } }).request.delivery, "Pickup in South Surrey");
+  assert.equal(viewerOrder({ ...order, request: { ...order.request, delivery: "Pickup in Burnaby" } }).request.delivery, "Pickup in Burnaby");
 });
 
 test("an order from before requests were saved still shows", () => {

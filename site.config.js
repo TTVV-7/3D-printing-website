@@ -12,9 +12,9 @@ function canonicalUrl() {
 
 export const site = {
   name: "Print Yours",
-  tagline: "Custom 3D printing in Vancouver, Burnaby & South Surrey",
+  tagline: "Custom 3D printing in Vancouver & Burnaby",
   description:
-    "Vancouver 3D printing service for replacement parts, prototypes and small production runs, with free pickup in Vancouver, Burnaby and South Surrey. " +
+    "Vancouver 3D printing service for replacement parts, prototypes and small production runs, with free pickup in Vancouver and Burnaby. " +
     "Send an STL, a link or just a description and get a free quote within one business day.",
   city: "Vancouver",
   region: "BC",
@@ -53,12 +53,6 @@ export const site = {
       name: "Burnaby",
       area: "near BCIT / Deer Lake",
       note: "Burnaby pickup isn't available for every order. I'll confirm it with your quote.",
-      flag: true,
-    },
-    {
-      key: "south-surrey",
-      name: "South Surrey",
-      note: "South Surrey pickup isn't available for every order. I'll confirm it with your quote.",
       flag: true,
     },
   ],
@@ -126,7 +120,7 @@ export const pricing = {
 
   extras: [
     "Rush (under 48 h): +50%",
-    "Local pickup in Vancouver, Burnaby or South Surrey: free",
+    "Local pickup in Vancouver or Burnaby: free",
     "Shipping: at cost",
   ],
 };
@@ -400,7 +394,6 @@ export const stickers = {
     // `pickup` marks a free pickup (no address needed): its site.pickupSpots key.
     { key: "pickup", name: "Pickup in Vancouver", amount: 0, pickup: "vancouver", body: "Free, in Mount Pleasant. You'll get an email when it's ready." },
     { key: "pickup-burnaby", name: "Pickup in Burnaby", amount: 0, pickup: "burnaby", body: "Free, near BCIT / Deer Lake. You'll get an email when it's ready." },
-    { key: "pickup-south-surrey", name: "Pickup in South Surrey", amount: 0, pickup: "south-surrey", body: "Free. You'll get an email when it's ready." },
     {
       key: "lettermail",
       name: "Lettermail, untracked",

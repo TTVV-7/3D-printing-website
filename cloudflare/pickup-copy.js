@@ -1,5 +1,5 @@
 // A short copy of an order to the people who hand over pickups at its spot
-// (the secrets in api/_pickup.js), e.g. the South Surrey contact.
+// (the secrets in api/_pickup.js), e.g. the Burnaby contact.
 // Only what they need to know an order is coming: what it is, how many and
 // the customer's first name. No email, files or prices.
 import { esc, layout, sendMail } from "../api/_mail.js";
