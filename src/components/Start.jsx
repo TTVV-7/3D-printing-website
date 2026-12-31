@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { MapPin, Truck, X } from "lucide-react";
 import { clsx } from "clsx";
 import { QuoteForm } from "./QuoteForm.jsx";
+import { site } from "../../site.config.js";
+
+const spots = site.pickupSpots.map((s) => s.name).join(" and ");
 
 // Form wording when someone arrives with a design they made here. The prefix
 // tags the request in the admin panel and email.
@@ -60,6 +63,10 @@ export function Start() {
             Start with a model, a photo or a rough drawing. Quotes are free, and nothing gets made until you've
             said yes to the price.
           </p>
+          <ul className="mt-4 flex flex-col gap-x-7 gap-y-1.5 font-medium sm:flex-row">
+            <li className="flex items-center gap-2"><Truck size={18} aria-hidden className="flex-none text-flame" /> Made in {site.city}, shipped across Canada</li>
+            <li className="flex items-center gap-2"><MapPin size={18} aria-hidden className="flex-none text-flame" /> Free pickup in {spots}</li>
+          </ul>
 
           <div className="mt-7 rounded-3xl bg-white p-4 text-ink shadow-2xl shadow-black/30 sm:p-6">
             {design && (
