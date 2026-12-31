@@ -43,22 +43,6 @@ export const AREAS = {
       },
     ],
   },
-  "south-surrey": {
-    title: "3D printing in South Surrey: custom parts and gifts, free pickup",
-    h1: "3D printing in South Surrey",
-    description:
-      "Custom 3D printing with free pickup in South Surrey: replacement parts, prototypes, gifts and small batches, in up to four colours in one print. Free quote in one business day, or shipped anywhere in Canada.",
-    lead:
-      "Custom 3D printing with free pickup in South Surrey. Send a file, a link or a photo of the broken part, get a quote within one business day, and collect it south of the Fraser instead of driving into Vancouver.",
-    where:
-      "South Surrey pickup saves the trip into the city for anyone in South Surrey and nearby. It isn't available for every order, so choose South Surrey on the quote form and I'll confirm it with your quote. The exact spot and a time come by email when it's ready.",
-    faq: [
-      {
-        q: "Where in South Surrey do I pick up?",
-        a: "The exact spot isn't published: you get it by email, with a time, when your order is ready. South Surrey pickup isn't available for every order, so it's confirmed with your quote. If it can't go there, pickup in Vancouver or Burnaby, or shipping, still work.",
-      },
-    ],
-  },
 };
 
 // Questions every area page shares, after its own.
