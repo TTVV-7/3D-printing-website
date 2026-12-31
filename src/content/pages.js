@@ -10,7 +10,7 @@
 // scripts/prerender.js writes one HTML file per page (from guides/index.html),
 // vite.config.js lists them in the sitemap and llms.txt, and
 // src/content/ContentPage.jsx shows them.
-import { site, estimate, filamentTypes, quoteShipping, stickers } from "../../site.config.js";
+import { site, estimate, filamentTypes, pricing, quoteShipping, stickers } from "../../site.config.js";
 import { shippingWords } from "../lib/quoteShipping.js";
 import { customWork, work } from "../work.js";
 import { customPages } from "./customPages.js";
@@ -30,7 +30,60 @@ zoneName.north ??= "the territories";
 const varieties = (name) => filamentTypes.find((f) => f.name === name).varieties;
 const photo = (file) => [...work, ...customWork].find((w) => w.photo === `/work/${file}`);
 
+const when = (key) => `${days[key][0]} to ${days[key][1]} business days`;
+
 export const contentPages = [
+  // One page for the whole country. Not one per city: those are doorway pages.
+  {
+    path: "/3d-printing/canada/",
+    section: "custom",
+    title: "3D printing service in Canada: order online from any province",
+    h1: "3D printing, shipped anywhere in Canada",
+    description: `Order custom 3D prints online from anywhere in Canada. Upload a file or a photo, get a price in one business day, and have small parcels shipped for $${tiers[0].price} or $${tiers[1].price}.`,
+    lead: "You don't need a print shop in your town. Send a file, a link or a photo from wherever you are, and the finished part comes to your door.",
+    photos: ["media-keys.webp", "drying-rack-clips.webp"],
+    sections: [
+      {
+        h2: "How it works from a distance",
+        list: [
+          "Send your file, link, photo or sketch on the quote form, with your postal code.",
+          "See an instant estimate if it's an STL or 3MF. A person checks it, and you get an exact price within one business day.",
+          "Say yes, and it's printed in Vancouver. Nothing is printed or charged before that.",
+          "It's packed and shipped to you.",
+        ],
+      },
+      {
+        h2: "Time in the mail, by province",
+        list: [
+          `British Columbia: ${when("bc")}.`,
+          `Alberta, Saskatchewan and Manitoba: ${when("prairies")}.`,
+          `Ontario and Quebec: ${when("central")}.`,
+          `New Brunswick, Nova Scotia, Prince Edward Island, and Newfoundland and Labrador: ${when("atlantic")}.`,
+          `Yukon, the Northwest Territories and Nunavut: ${when("north")}.`,
+        ],
+        paras: ["These are rough guides, counted after printing. Remote addresses can take longer."],
+      },
+      {
+        h2: "What it costs",
+        paras: [
+          `Printing starts at ${money(estimate.orderMinimum)} an order, and most small parts land between $10 and $40. Shipping is ${shippingWords}, the same to every province. Bigger parcels are quoted with your print.`,
+          "Prices are in Canadian dollars. Parts are made in Canada, so there's no customs, duty or exchange rate to think about.",
+        ],
+      },
+      {
+        h2: "Getting the fit right without meeting",
+        paras: [
+          `Photos and a few measurements are enough for most parts. If yours has to be drawn from scratch, that's ${pricing.services.find((s) => s.key === "design").price} and includes one test print and one round of fit changes.`,
+        ],
+      },
+    ],
+    faq: [
+      { q: "Do you ship to small towns and rural addresses?", a: "Yes, anywhere in Canada that gets mail. Put your postal code on the quote form to see the usual time in the mail." },
+      { q: "Can I get it faster?", a: "Rush printing, under 48 hours, is 50% more. The mail still takes the times above, so put your deadline on the form and you'll hear whether it can be met." },
+      { q: "What if the print isn't right?", a: "Send a photo. If the print isn't right, it's reprinted for free." },
+    ],
+    related: ["/guides/shipping-3d-prints-across-canada/", "/guides/3d-printing-cost-canada/", "/guides/what-file-to-send/"],
+  },
   // ---------- Guides ----------
   {
     path: "/guides/3d-printing-cost-canada/",

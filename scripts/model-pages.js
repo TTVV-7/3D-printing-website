@@ -22,7 +22,7 @@ const shown = models.filter((m) => m.show);
 for (const m of shown) {
   const page = `${url}/models/${m.id}/`;
   // Ready-to-print designs say what they are in words people search for.
-  const title = m.search ? `${m.search}, 3D printed in Vancouver | Print Yours` : `${m.name} | ${m.collection} | Print Yours`;
+  const title = m.search ? `${m.search}, 3D printed in Canada | Print Yours` : `${m.name} | ${m.collection} | Print Yours`;
   const description = m.about
     ? `${m.about.match(/^[^.!?]*[.!?]/)[0]} 3D printed to order in Vancouver in your colours${m.price ? `, ${m.packs ? "from " : ""}$${m.price} CAD` : ""}, shipped anywhere in Canada.`
     : `${m.name} from the ${m.collection} collection, designed in Vancouver. Turn it around in 3D and have one printed by Print Yours${m.price ? ` for $${m.price} CAD` : ""}.`;

@@ -12,9 +12,9 @@ function canonicalUrl() {
 
 export const site = {
   name: "Print Yours",
-  tagline: "Custom 3D printing in Vancouver, shipped across Canada",
+  tagline: "Custom 3D printing in Canada, made in Vancouver",
   description:
-    "Vancouver 3D printing service for replacement parts, prototypes and small production runs, shipped anywhere in Canada or picked up free in Vancouver and Burnaby. " +
+    "3D printing service that ships anywhere in Canada: replacement parts, prototypes, gifts and small batches, made in Vancouver, with free pickup in Vancouver and Burnaby. " +
     "Send an STL, a link or just a description and get a free quote within one business day.",
   city: "Vancouver",
   region: "BC",

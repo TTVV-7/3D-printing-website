@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { AREAS, areaKeys, areaPath, faqFor, spotFor } from "./src/area/areas.js";
 import { contentPages, hubs } from "./src/content/pages.js";
+import { shippingWords } from "./src/lib/quoteShipping.js";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
@@ -274,8 +275,8 @@ function llmsTxt() {
     "",
     `> ${site.description}`,
     "",
-    `${site.name} is a small custom 3D printing service based in ${site.city}, ${site.region}, Canada. ` +
-      `It serves Vancouver and Metro Vancouver with free local pickup in ${site.pickupSpots.map((p) => (p.area ? `${p.name} (${p.area})` : p.name)).join(", ").replace(/, ([^,]*)$/, " and $1")}, and ships anywhere in Canada.`,
+    `${site.name} is a small custom 3D printing service based in ${site.city}, ${site.region}, Canada, that ships to every province and territory. ` +
+      `Shipping is ${shippingWords}; bigger parcels are quoted. Vancouver and Metro Vancouver also get free local pickup in ${site.pickupSpots.map((p) => (p.area ? `${p.name} (${p.area})` : p.name)).join(", ").replace(/, ([^,]*)$/, " and $1")}.`,
     "",
     ...areaKeys.map((k) => `- [${AREAS[k].h1}](${url}${areaPath(k)}): ${AREAS[k].description}`),
     "",
@@ -341,7 +342,7 @@ function seo() {
       order: "pre",
       handler: (html, ctx) => fillPage(fillArea(html, ctx.path), ctx.path)
         .replaceAll("%SITE_URL%", url)
-        .replaceAll("%SITE_TITLE%", `${site.name} | ${site.tagline}`)
+        .replaceAll("%SITE_TITLE%", `${site.tagline} | ${site.name}`)
         .replaceAll("%SITE_DESCRIPTION%", site.description)
         .replaceAll("%SITE_EMAIL%", site.email)
         .replace(

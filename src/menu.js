@@ -84,6 +84,7 @@ export const menu = [
   {
     title: "Pickup and shipping",
     links: [
+      { href: "/3d-printing/canada/", label: "3D printing anywhere in Canada" },
       { href: "/3d-printing/vancouver/", label: "Pickup in Vancouver" },
       { href: "/3d-printing/burnaby/", label: "Pickup in Burnaby" },
       { href: "/guides/shipping-3d-prints-across-canada/", label: "Shipping across Canada" },
