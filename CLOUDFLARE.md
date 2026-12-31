@@ -105,12 +105,6 @@ Interac's "You've received..." emails become payments on `/account/` → Stats
 3. Gmail filter: from `notify@payments.interac.ca`, subject `You've received`
    → forward to that address. Leave "forward all mail" off.
 
-## Copies to the shared inbox
-
-The store backend emails each new request to its owner. The Worker also sends
-a full copy to inquiries@printyours.ca (`cloudflare/shop-copy.js`), and Email
-Routing forwards that to the shared inbox. Replying writes to the customer.
-
 ## Emailed quote requests
 
 New requests sent to hello@, inquiries@, orders@ or info@ show up in **All

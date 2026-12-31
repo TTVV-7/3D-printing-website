@@ -32,7 +32,6 @@ import { event, stats } from "./events.js";
 import { passesTurnstile } from "./turnstile.js";
 import { accountRoutes, recordOrder } from "./accounts.js";
 import { notePickupContact, sendPickupCopy } from "./pickup-copy.js";
-import { sendShopCopy } from "./shop-copy.js";
 import { galleryPage, galleryRoutes } from "./gallery.js";
 import { adminStats } from "./stats.js";
 import { etransfers, receiveEmail } from "./etransfers.js";
@@ -142,7 +141,6 @@ async function quoteRequest(request, env, url) {
     try {
       const entry = JSON.parse(text);
       await recordOrder(env, entry, request.cf);
-      await sendShopCopy(entry);
       await sendPickupCopy(entry);
     } catch {
       // Not JSON: the store backend will have said so.
@@ -176,7 +174,6 @@ async function handle(request, env, ctx) {
   // Sticker orders filed by api/_sticker-order.js go into accounts too.
   globalThis.__PRINTYOURS_RECORD = async (entry) => {
     await recordOrder(env, entry, current.getStore()?.cf);
-    await sendShopCopy(entry).catch(() => {});
     await sendPickupCopy(entry).catch(() => {});
   };
   const production = PRODUCTION_HOSTS.has(url.hostname);
