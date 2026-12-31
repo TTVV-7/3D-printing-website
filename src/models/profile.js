@@ -1,6 +1,7 @@
 // What the shop (/models/) shows: the models Tom has published on MakerWorld and
 // Snapmaker Space, newest first, with photos of the real prints. When a model
-// goes up there, add it at the top here.
+// goes up there, add it at the top here, unless it uses someone else's characters or
+// art: Tom keeps those off the shop (the Predator mask and sword, Good Kid).
 //
 //   id         its page address, /models/<id>/ (don't change one that's live)
 //   collection the filter it sits under
@@ -76,24 +77,9 @@ export const profile = [
     photos: ["/work/shop/bucket-v2-1.webp"], price: 79, makerworld: 3704594,
   },
   {
-    id: "good-kid-figurine", name: "Good Kid album art figurine", collection: FUN,
-    about: "A multi-colour figurine of one of the band Good Kid's album covers.",
-    photos: ["/work/good-kid-figurine.webp"], makerworld: 3516863,
-  },
-  {
     id: "buff-dog-phone-stand", name: "Buff dog phone stand", collection: HOME, search: "Dog phone stand and desk organizer",
     about: "A hard-hat pup that holds your phone sideways on two paintbrushes. The base has a sticky-note tray, a pen cup and a front plate for your name, with room for an NFC tag. The pup is about 178 mm tall.",
     photos: ["/work/shop/dog-1.webp", "/work/shop/dog-2.webp"], makerworld: 3490141,
-  },
-  {
-    id: "predator-badlands-sword", name: "Predator Badlands sword", collection: FUN,
-    about: "An 18 inch tall display sword in four colours.",
-    photos: ["/work/shop/sword-1.webp"], makerworld: 3465852,
-  },
-  {
-    id: "predator-badlands-mask", name: "Predator Badlands mask", collection: FUN,
-    about: "A wearable mask with the colours printed in, nothing painted.",
-    photos: ["/work/predator-mask.webp", "/work/predator-mask-side.webp"], makerworld: 3455162,
   },
   {
     id: "keyholders-bucket", name: "Excavator bucket key holder", collection: STORAGE, search: "Excavator bucket key holder",
