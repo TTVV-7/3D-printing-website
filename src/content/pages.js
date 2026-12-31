@@ -30,10 +30,7 @@ export function partPrice(grams, material = "PLA", quality = "Standard 0.20mm") 
 const ex = partPrice(50);
 const exBig = partPrice(250);
 const exPetg = partPrice(50, "PETG");
-const env = quoteShipping.envelope.rates;
-const reg = quoteShipping.regular.rates;
-const box = quoteShipping.boxes.sizes;
-const days = quoteShipping.regular.days;
+const { flat, freeOver, days } = quoteShipping;
 const zoneName = Object.fromEntries(stickers.shipping.zones.map((z) => [z.key, z.name]));
 zoneName.north ??= "the territories";
 const varieties = (name) => filamentTypes.find((f) => f.name === name).varieties;
@@ -257,16 +254,14 @@ export const contentPages = [
     section: "guides",
     title: "Shipping 3D prints anywhere in Canada: costs and delivery times",
     h1: "Shipping your prints anywhere in Canada",
-    description: `Custom 3D prints shipped from Vancouver to anywhere in Canada by Canada Post: small flat parts from ${money(env[0][1])}, tracked parcels from about ${money(reg[0][1])}, no customs or duty. Free pickup in ${pickup}.`,
+    description: `Custom 3D prints shipped from Vancouver to anywhere in Canada by Canada Post: small parcels are a flat $${flat}, no customs or duty. Free pickup in ${pickup}.`,
     lead: "Print Yours is in Vancouver, but you don't need to be. Prints go anywhere in Canada by Canada Post, priced in Canadian dollars with no customs or duty at the door.",
     sections: [
       {
         h2: "What shipping costs",
-        paras: ["The quote form works out a guide price from your part's size and weight, and the exact amount goes in your quote."],
         list: [
-          `Small, flat parts in a padded envelope (untracked): from ${money(env[0][1])} up to ${money(env.at(-1)[1])}, for packages under ${quoteShipping.envelope.maxGrams} g and ${quoteShipping.envelope.maxMm[2]} mm thick.`,
-          `Tracked parcel: about ${money(reg[0][1])} to ${money(reg[0][2])} for up to ${reg[0][0]} g, depending on how far it goes.`,
-          `Bigger parts in a flat-rate box, one price anywhere in Canada: ${box.map((b) => `${b.name} ${money(b.price)}`).join(", ")}.`,
+          `Small parcels: a flat $${flat} anywhere in Canada, free once the printing comes to $${freeOver} or more.`,
+          "Bigger or heavier parcels: the exact amount goes in your quote, before you pay anything.",
         ],
       },
       {

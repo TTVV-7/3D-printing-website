@@ -111,7 +111,7 @@ function Submitted({ entry, onReset }) {
 function Step({ title, children }) {
   return (
     <fieldset className="space-y-3">
-      <legend className="mb-3 font-display text-lg font-semibold">{title}</legend>
+      {title && <legend className="mb-3 font-display text-lg font-semibold">{title}</legend>}
       {children}
     </fieldset>
   );
@@ -210,6 +210,8 @@ export function QuoteForm({
   titlePrefix = "",
   initialFiles = [],
   initialDetails = "",
+  // Just the file box to begin with; the other steps follow once something is added.
+  short = false,
 }) {
   const [form, setForm] = useState(() => ({ ...EMPTY, details: initialDetails }));
 
@@ -516,9 +518,9 @@ export function QuoteForm({
   if (submitted) return <Submitted entry={submitted} onReset={() => setSubmitted(null)} />;
 
   return (
-    <form ref={warmUp} onSubmit={handleSubmit} className="space-y-7">
-      <Step title="1. Add your file">
-        <FileDrop files={files} onChange={setFiles} disabled={submitting} />
+    <form ref={warmUp} onSubmit={handleSubmit} className={short && !started ? "" : "space-y-7"}>
+      <Step title={short && !started ? null : "1. Add your file"}>
+        <FileDrop files={files} onChange={setFiles} disabled={submitting} big={short && !started} />
         {!showNote && (
           <button type="button" onClick={() => setNoteOpen(true)} className="text-sm font-medium text-ink/70 underline decoration-flame underline-offset-4 hover:text-flame">
             {files.length ? "Add a note or a link" : "No file? Describe it or paste a link"}
@@ -544,66 +546,68 @@ export function QuoteForm({
         )}
       </Step>
 
-      <Step title="2. Choose how it's made">
-        {/* With a model attached, the choices sit inside the estimate so the
-            price visibly follows them. */}
-        {hasModel ? (
-          <InstantEstimate
-            estimate={estimate}
-            firm={firm}
-            material={form.material}
-            quality={form.quality}
-            onQuantity={(q) => setForm((f) => ({ ...f, quantity: String(q) }))}
-            personalise={withText}
-            colours={colours}
-            onColour={(key, v) => setColours((c) => ({ ...c, [key]: v }))}
-            onPersonalise={onPersonalise}
-          >
-            <PrintChoices form={form} setForm={setForm} />
-          </InstantEstimate>
-        ) : (
-          <PrintChoices form={form} setForm={setForm} />
-        )}
-        {started && !hasModel && (
-          <div className="rounded-2xl bg-white p-4 ring-1 ring-ink/10">
-            <p className="mb-3 flex items-baseline justify-between gap-3">
-              <span className="font-display text-lg font-semibold">What colour?</span>
-              <span className="text-xs text-ink/50">Pick up to 4</span>
-            </p>
-            <Swatches
-              size="named"
-              label="Colours"
+      {(started || !short) && (
+        <Step title="2. Choose how it's made">
+          {/* With a model attached, the choices sit inside the estimate so the
+              price visibly follows them. */}
+          {hasModel ? (
+            <InstantEstimate
+              estimate={estimate}
+              firm={firm}
               material={form.material}
-              value={wish}
-              onPick={(k) => setWish((w) => (!k ? [] : w.includes(k) ? w.filter((x) => x !== k) : [...w, k]))}
-              isAllowed={() => wish.length < 4}
-            />
-          </div>
-        )}
-        {started && (
-          <>
-            <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} className="flex items-center gap-1.5 text-sm font-medium text-ink/70 hover:text-flame">
-              More options <ChevronDown size={16} className={clsx("transition-transform", more && "rotate-180")} />
-            </button>
-            {more && (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {form.quality !== FINE_NOZZLE && (
-                  <Field label="Layer height">
-                    <select className="field" value={form.quality} onChange={set("quality")}>
-                      {LAYERS.map((q) => <option key={q.label} value={q.value}>{q.label}</option>)}
-                    </select>
+              quality={form.quality}
+              onQuantity={(q) => setForm((f) => ({ ...f, quantity: String(q) }))}
+              personalise={withText}
+              colours={colours}
+              onColour={(key, v) => setColours((c) => ({ ...c, [key]: v }))}
+              onPersonalise={onPersonalise}
+            >
+              <PrintChoices form={form} setForm={setForm} />
+            </InstantEstimate>
+          ) : (
+            <PrintChoices form={form} setForm={setForm} />
+          )}
+          {started && !hasModel && (
+            <div className="rounded-2xl bg-white p-4 ring-1 ring-ink/10">
+              <p className="mb-3 flex items-baseline justify-between gap-3">
+                <span className="font-display text-lg font-semibold">What colour?</span>
+                <span className="text-xs text-ink/50">Pick up to 4</span>
+              </p>
+              <Swatches
+                size="named"
+                label="Colours"
+                material={form.material}
+                value={wish}
+                onPick={(k) => setWish((w) => (!k ? [] : w.includes(k) ? w.filter((x) => x !== k) : [...w, k]))}
+                isAllowed={() => wish.length < 4}
+              />
+            </div>
+          )}
+          {started && (
+            <>
+              <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} className="flex items-center gap-1.5 text-sm font-medium text-ink/70 hover:text-flame">
+                More options <ChevronDown size={16} className={clsx("transition-transform", more && "rotate-180")} />
+              </button>
+              {more && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {form.quality !== FINE_NOZZLE && (
+                    <Field label="Layer height">
+                      <select className="field" value={form.quality} onChange={set("quality")}>
+                        {LAYERS.map((q) => <option key={q.label} value={q.value}>{q.label}</option>)}
+                      </select>
+                    </Field>
+                  )}
+                  <Field label="Needed by" hint="(optional)">
+                    <input className="field" type="date" value={form.deadline} onChange={set("deadline")} />
                   </Field>
-                )}
-                <Field label="Needed by" hint="(optional)">
-                  <input className="field" type="date" value={form.deadline} onChange={set("deadline")} />
-                </Field>
-              </div>
-            )}
-          </>
-        )}
-      </Step>
+                </div>
+              )}
+            </>
+          )}
+        </Step>
+      )}
 
-      {!started && <p className="text-sm text-ink/55">Next you'll pick free pickup or shipping, and where to send your quote.</p>}
+      {!started && !short && <p className="text-sm text-ink/55">Next you'll pick free pickup or shipping, and where to send your quote.</p>}
 
       {started && (
         <>

@@ -1,24 +1,12 @@
-import { useEffect, useState } from "react";
-import { Menu, Sparkles, UserRound, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Menu, UserRound, X } from "lucide-react";
 import { clsx } from "clsx";
+import { menu } from "../menu.js";
 import { Logo } from "./Logo.jsx";
-import { hasReviews } from "./Reviews.jsx";
 import { BANNER_HEIGHT, LaunchBanner, useLaunchBanner } from "./LaunchBanner.jsx";
 
 // Customer accounts: Cloudflare build only (see src/account/client.js).
 const ACCOUNTS = import.meta.env.VITE_ACCOUNTS === "1";
-
-const NAV = [
-  { href: "/design/", label: "Design your own" },
-  { href: "/gallery/", label: "Gallery" },
-  { href: "#services", label: "Pricing" },
-  { href: "#work", label: "Work" },
-  // wide: left out of the bar between md and lg, where it would wrap; still in the phone menu.
-  { href: "#materials", label: "Materials", wide: true },
-  { href: "/models/", label: "Shop" },
-  { href: "/gridfinity/", label: "Gridfinity", wide: true },
-  hasReviews && { href: "#reviews", label: "Reviews", wide: true },
-].filter(Boolean);
 
 // The editor is free for good, so its links carry a small tag.
 export function FreeTag({ className }) {
@@ -29,13 +17,48 @@ export function FreeTag({ className }) {
   );
 }
 
-// On other pages (home="/") the section links point back at the home page.
-const link = (home, href) => (href.startsWith("#") ? home + href : href);
+// One menu column. On phones its links fold away under the title.
+function Group({ title, href, links, onFollow }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="border-b border-white/10 md:border-0">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between py-3.5 text-left font-display text-lg font-semibold md:hidden"
+      >
+        {title}
+        <ChevronDown size={18} className={clsx("text-white/50 transition-transform", open && "rotate-180")} />
+      </button>
+      <h2 className="hidden font-display font-semibold md:block">
+        {href ? <a href={href} onClick={onFollow} className="hover:underline hover:decoration-flame hover:underline-offset-4">{title}</a> : title}
+      </h2>
+      <ul className={clsx("pb-4 md:block md:pb-0 md:pt-2", !open && "hidden")}>
+        {href && !links.some((l) => l.href === href) && (
+          <li className="md:hidden">
+            <a href={href} onClick={onFollow} className="block py-2 text-white/75 hover:text-white">See all</a>
+          </li>
+        )}
+        {links.map((l) => (
+          <li key={l.href}>
+            <a href={l.href} onClick={onFollow} className="block py-2 leading-snug text-white/75 hover:text-white md:py-1 md:text-sm">{l.label}</a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
+// Shop and Custom on the left, everything else behind the three-line button
+// (src/menu.js). `home` is "/" on every page but the home page.
 export function Header({ home = "" }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
-  const [banner, closeBanner] = useLaunchBanner();
+  const button = useRef(null);
+  const [launch, closeBanner] = useLaunchBanner();
+  // The home page starts with the file box, so nothing goes above it there.
+  const banner = launch && Boolean(home);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -52,83 +75,81 @@ export function Header({ home = "" }) {
     };
   }, [banner]);
 
+  // While the menu is open the page behind stays put, and Esc closes it.
+  useEffect(() => {
+    if (!open) return;
+    const { overflow } = document.body.style;
+    document.body.style.overflow = "hidden";
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const close = () => setOpen(false);
+  const main = "rounded-lg px-2.5 py-2 font-medium hover:bg-white/10 max-[389px]:px-1.5 sm:px-3";
+
   return (
     <header
       className={clsx(
-        "fixed inset-x-0 top-0 z-50 transition-colors duration-300",
-        scrolled || open || home ? "bg-ink/95 backdrop-blur border-b border-white/10" : "bg-transparent",
+        "fixed inset-x-0 top-0 z-50 text-white transition-colors duration-300",
+        open ? "bg-ink" : scrolled || home ? "border-b border-white/10 bg-ink/95 backdrop-blur" : "bg-transparent",
       )}
     >
       {banner && <LaunchBanner onClose={closeBanner} folded={scrolled && !open} />}
-      <div className="container-page flex h-16 items-center justify-between gap-4 text-white">
-        <a href={home || "#top"} aria-label="Print Yours home">
-          <Logo />
-        </a>
-
-        <nav className="hidden md:flex items-center gap-5 xl:gap-7 text-sm text-white/75" aria-label="Main">
-          {NAV.map((n) => (
-            <a
-              key={n.href}
-              href={link(home, n.href)}
-              // The Design your own button takes over on wide screens.
-              className={clsx(
-                "whitespace-nowrap hover:text-white transition-colors",
-                n.href === "/design/" && "lg:hidden",
-                n.wide && "hidden lg:inline",
-              )}
-            >
-              {n.label}
-              {n.href === "/design/" && <FreeTag className="ml-1.5" />}
-            </a>
-          ))}
-        </nav>
-
-        <div className="flex items-center gap-2">
-          <a href="/design/" className="btn-outline-light h-10 whitespace-nowrap px-5 text-sm hidden lg:inline-flex">
-            <Sparkles size={15} className="text-flame" /> Design your own <FreeTag />
+      <div className="container-page flex h-16 items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-6">
+          <a href={home || "#top"} onClick={close} aria-label="Print Yours home">
+            {/* Smaller on narrow phones, so the bar fits. */}
+            <Logo className="max-[389px]:gap-1.5 max-[389px]:[&>svg:first-child]:h-7 max-[389px]:[&>svg:last-child]:h-[13px]" />
           </a>
+          <nav className="flex items-center text-[15px] sm:text-base" aria-label="Main">
+            <a href="/models/" className={main}>Shop</a>
+            <a href={`${home}#work`} onClick={close} className={main}>Custom</a>
+          </nav>
+        </div>
+
+        <div className="flex items-center gap-1">
           {ACCOUNTS && (
-            <a href="/account/" aria-label="Your account and orders" title="Your account and orders" className="hidden h-10 w-10 items-center justify-center rounded-full text-white/75 hover:bg-white/10 hover:text-white md:inline-flex">
-              <UserRound size={19} />
+            <a href="/account/" aria-label="Your account and orders" title="Your account and orders" className="hidden h-11 w-11 items-center justify-center rounded-full hover:bg-white/10 sm:inline-flex">
+              <UserRound size={20} />
             </a>
           )}
-          <a href={link(home, "#quote")} className="btn-primary h-9 whitespace-nowrap px-4 text-sm sm:h-10 sm:px-5">
-            {/* Short on phones and beside the tablet nav bar, where the full label won't fit. */}
-            <span className="sm:hidden md:inline lg:hidden">Quote</span>
-            <span className="hidden sm:inline md:hidden lg:inline">Get a free quote</span>
-          </a>
           <button
+            ref={button}
             type="button"
-            className="md:hidden p-2 -mr-2 rounded-lg hover:bg-white/10"
+            className="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
+            aria-controls="site-menu"
             aria-label={open ? "Close menu" : "Open menu"}
           >
-            {open ? <X size={22} /> : <Menu size={22} />}
+            {open ? <X size={24} /> : <Menu size={24} />}
           </button>
         </div>
       </div>
 
-      {open && (
-        <nav className="md:hidden container-page pb-5 flex flex-col gap-1 text-white" aria-label="Mobile">
-          {NAV.map((n) => (
-            <a
-              key={n.href}
-              href={link(home, n.href)}
-              onClick={() => setOpen(false)}
-              className="py-2.5 text-lg font-display border-b border-white/10 last:border-0"
-            >
-              {n.label}
-              {n.href === "/design/" && <FreeTag className="ml-2 align-middle" />}
-            </a>
-          ))}
+      {/* Always in the page, so search engines see every link. */}
+      <nav
+        id="site-menu"
+        aria-label="All pages"
+        className={clsx("max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-white/10 bg-ink", !open && "hidden")}
+      >
+        <div className="container-page pb-8 pt-2 md:grid md:grid-cols-4 md:gap-x-8 md:gap-y-9 md:py-9">
+          {menu.map((g) => <Group key={g.title} {...g} onFollow={close} />)}
           {ACCOUNTS && (
-            <a href="/account/" onClick={() => setOpen(false)} className="py-2.5 text-lg font-display">
-              Your account &amp; orders
+            <a href="/account/" className="flex items-center gap-2 py-4 font-display text-lg font-semibold sm:hidden">
+              <UserRound size={19} /> Your account and orders
             </a>
           )}
-        </nav>
-      )}
+        </div>
+      </nav>
     </header>
   );
 }

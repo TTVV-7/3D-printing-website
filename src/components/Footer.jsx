@@ -23,6 +23,8 @@ const PAGES = [
   { href: "/stickers/", label: "Thermal stickers" },
   { href: "/models/", label: "Shop" },
   { href: "/gridfinity/", label: "Gridfinity" },
+  { href: "/design/", label: "3D designer" },
+  { href: "/gallery/", label: "Shared designs" },
   { href: "/guides/", label: "Guides" },
   { href: "/work/", label: "Projects" },
 ];

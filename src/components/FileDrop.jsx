@@ -33,7 +33,8 @@ function Thumb({ file }) {
 
 const hasFiles = (e) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
-export function FileDrop({ files, onChange, disabled }) {
+// `big`: a taller box with larger words, for the top of the home page.
+export function FileDrop({ files, onChange, disabled, big }) {
   const inputRef = useRef(null);
   const boxRef = useRef(null);
   const [dragging, setDragging] = useState(false);
@@ -115,7 +116,7 @@ export function FileDrop({ files, onChange, disabled }) {
         className={clsx(
           "rounded-2xl border-2 border-dashed px-4 text-center cursor-pointer transition-colors",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flame",
-          files.length ? "py-4" : "py-9",
+          files.length ? "py-4" : big ? "py-12 sm:py-16" : "py-9",
           dragging ? "border-flame bg-flame-100/60" : "border-ink/15 bg-paper/60 hover:border-flame/60",
           disabled && "opacity-50 pointer-events-none",
         )}

@@ -1,12 +1,8 @@
 import { Header } from "./components/Header.jsx";
-import { Intro } from "./components/Intro.jsx";
-import { Services } from "./components/Services.jsx";
-import { Designer } from "./components/Designer.jsx";
-import { Materials } from "./components/Materials.jsx";
-import { Work } from "./components/Work.jsx";
-import { Shorts } from "./components/Shorts.jsx";
-import { Reviews } from "./components/Reviews.jsx";
-import { Quote } from "./components/Quote.jsx";
+import { Start } from "./components/Start.jsx";
+import { CustomWork } from "./components/CustomWork.jsx";
+import { ShopShelves } from "./components/ShopShelves.jsx";
+import { About, Details } from "./components/About.jsx";
 import { Footer } from "./components/Footer.jsx";
 import { CookieBanner } from "./components/CookieBanner.jsx";
 import { ConsentAnalytics } from "./components/ConsentAnalytics.jsx";
@@ -17,14 +13,11 @@ export function App() {
     <>
       <Header />
       <main>
-        <Intro />
-        <Quote />
-        <Designer />
-        <Services />
-        <Work />
-        <Shorts />
-        <Materials />
-        <Reviews />
+        <Start />
+        <CustomWork />
+        <ShopShelves />
+        <About />
+        <Details />
       </main>
       <Footer />
       <CookieBanner />
