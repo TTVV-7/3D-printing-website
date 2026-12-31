@@ -70,9 +70,9 @@ export const work = [
   },
   {
     title: "Excavator bucket key holder",
-    kind: "Branded two-colour gift",
-    photo: "/work/excavator-bucket-key-holder.webp",
-    alt: "Yellow 3D-printed excavator bucket key holder with SWC Southwest Contracting lettering and black teeth, mounted on a wall with keys hanging from it",
+    kind: "Two-colour gift",
+    photo: "/work/bucket-key-holder-plain.webp",
+    alt: "Yellow 3D-printed excavator bucket key holder with black teeth, mounted on a wall with keys hanging from it",
   },
   {
     title: "Media keys",
@@ -138,20 +138,20 @@ export const work = [
   {
     title: "Mascot phone stand",
     kind: "Multi-colour business gift",
-    photo: "/work/mascot-phone-stand.webp",
+    photo: "/work/mascot-stand-plain.webp",
     focus: "center 45%",
-    alt: "3D-printed orange and white dog mascot in a black 5 Star hard hat and t-shirt on a branded base with a pen cup and card tray",
+    alt: "3D-printed orange and white dog mascot in a black hard hat and t-shirt on a black base with a pen cup and card tray",
   },
   {
     title: "Mascot phone stand, in use",
     kind: "Holds a phone either way",
-    photo: "/work/mascot-phone-stand-in-use.webp",
+    photo: "/work/mascot-stand-in-use-plain.webp",
     alt: "The printed dog mascot holding a phone sideways in its paint scrapers, beside the pen cup and card tray",
   },
   {
     title: "Mascot, straight off the printer",
     kind: "Before the supports come off",
-    photo: "/work/mascot-supports.webp",
+    photo: "/work/mascot-supports-plain.webp",
     alt: "The dog mascot fresh from the printer, wrapped in tree-like support structures before cleanup",
   },
 ];
