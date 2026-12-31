@@ -3,14 +3,14 @@
 // look parents up). Only needed again to move to newer Snapmaker profiles:
 //
 //   git clone https://github.com/Snapmaker/snapmaker-profiles
-//   node slicer/flatten-profiles.mjs snapmaker-profiles/Snapmaker [printer.json]
+//   node slicer/flatten-profiles.mjs snapmaker-profiles/Snapmaker [printer.json] [printer-0.2.json]
 //
 // The checked-in ones are from commit 655b5b7, the one Snapmaker Orca 2.4.2
-// ships, with the printer file from Tom's Mac laid on top.
+// ships, with the printer files from Tom's Mac laid on top.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const [src, printer] = process.argv.slice(2);
+const [src, printer, finePrinter] = process.argv.slice(2);
 const out = new URL("./profiles/", import.meta.url).pathname;
 const read = (file) => JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 
@@ -60,3 +60,10 @@ for (const [file, name] of Object.entries({
   PETG: "Generic PETG @U1 0.4 nozzle",
   TPU: "Generic TPU @U1 0.4 nozzle",
 })) save(`filament-${file}.json`, "filament", named("filament", name));
+
+// The fine-detail choice: a 0.2 mm nozzle. Snapmaker has no TPU profile for
+// it (flexible filament jams in a nozzle that small), so neither does the form.
+const FINE = "Snapmaker U1 (0.2 nozzle)";
+save("machine-fine-nozzle.json", "machine", finePrinter ? read(finePrinter) : named("machine", FINE));
+save("process-fine-nozzle.json", "process", named("process", `0.10mm High Quality @${FINE}`));
+for (const m of ["PLA", "PETG"]) save(`filament-${m}-fine-nozzle.json`, "filament", named("filament", `Generic ${m} @U1 0.2 nozzle`));

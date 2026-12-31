@@ -5,6 +5,10 @@
 import { feePerFile, fileColours } from "./colourPrice.js";
 import { estimateOrder, usageOf } from "./estimateMath.js";
 
+// The form's fine-detail choice. Flexible filament doesn't go through it.
+export const FINE_NOZZLE = "Fine detail 0.2mm nozzle";
+export const fitsFineNozzle = (material) => material !== "TPU";
+
 // The form's Quality options, as the slicer's profiles name them. Adaptive
 // isn't here: the slicer's command line can't do it, so it stays an estimate.
 const PROFILE = {
@@ -13,12 +17,13 @@ const PROFILE = {
   "Standard 0.20mm": "standard",
   "Fine 0.12mm": "fine",
   "Extra fine 0.08mm": "extra-fine",
+  [FINE_NOZZLE]: "fine-nozzle",
 };
 
 // What the slicer needs to know for these form choices, or null if it can't.
 export function sliceOptions({ material, quality }, cfg) {
   const profile = Object.hasOwn(PROFILE, quality || "") ? PROFILE[quality || ""] : null;
-  if (!profile) return null;
+  if (!profile || (quality === FINE_NOZZLE && !fitsFineNozzle(material))) return null;
   return { quality: profile, material: Object.hasOwn(cfg.materials, material || "") ? material : cfg.defaultMaterial };
 }
 

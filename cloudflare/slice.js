@@ -11,7 +11,7 @@
 import { estimate as cfg } from "../site.config.js";
 import { MAX_FILE_BYTES } from "../src/lib/limits.js";
 
-const QUALITIES = ["draft", "standard", "fine", "extra-fine"];
+const QUALITIES = ["draft", "standard", "fine", "extra-fine", "fine-nozzle"];
 const json = (obj, status = 200) => Response.json(obj, { status, headers: { "cache-control": "no-store" } });
 const refuse = (reason, status) => json({ ok: false, reason }, status);
 

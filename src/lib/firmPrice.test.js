@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { estimate as cfg } from "../../site.config.js";
-import { farOff, firmPrice, sliceOptions, typeOf } from "./firmPrice.js";
+import { FINE_NOZZLE, farOff, firmPrice, sliceOptions, typeOf } from "./firmPrice.js";
 import { withFirmPrice } from "../../cloudflare/firm-price.js";
-import slice from "../../cloudflare/slice.js";
+import slice, { sliceQuery } from "../../cloudflare/slice.js";
 import quoteConfirm from "../../api/quote-confirm.js";
 import { LIMITS, WORST_SECONDS, add, current, hasRoom } from "../../slicer/worker/usage.js";
 
@@ -194,4 +194,11 @@ test("a colour costs more in PETG and TPU; black and white stay free", () => {
   assert.deepEqual(["PLA", "PETG", "TPU", "", null].map((m) => add(m, ["red"])), [1, 2, 5, 1, 1]);
   assert.deepEqual(["PLA", "PETG", "TPU"].map((m) => add(m, ["black", "white"])), [0, 0, 0]);
   assert.equal(add("TPU", ["red", "blue"]), 10);
+});
+
+test("fine detail is sliced on the 0.2 mm nozzle, and never in TPU", () => {
+  assert.deepEqual(sliceOptions({ quality: FINE_NOZZLE, material: "PETG" }, cfg), { quality: "fine-nozzle", material: "PETG" });
+  assert.equal(sliceOptions({ quality: FINE_NOZZLE, material: "TPU" }, cfg), null);
+  assert.ok(cfg.gramsPerHour[FINE_NOZZLE], "the estimate knows its speed");
+  assert.ok(sliceQuery({ type: "stl", quality: "fine-nozzle", material: "PLA", scale: 1 }));
 });
