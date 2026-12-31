@@ -288,7 +288,11 @@ export function ModelsPage() {
   const [filter, setFilter] = useState("All");
   // Opened after the first render, so the page matches its prerendered HTML.
   const [open, setOpenState] = useState(null);
-  const cards = filter === "All" ? LISTED : LISTED.filter((m) => m.collection === filter);
+  // Everything, one heading per category, or just the chosen category.
+  const groups = CATEGORIES.filter((c) => filter === "All" || c.name === filter).map((c) => ({
+    ...c,
+    cards: LISTED.filter((m) => m.collection === c.name),
+  }));
 
   // Keep the address in step with the open model, and follow back/forward.
   function setOpen(m) {
@@ -388,8 +392,11 @@ export function ModelsPage() {
           )}
 
           {/* Two small cards a row on phones: full-width cards made the page very long. */}
-          <ul className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
-            {cards.map((m) => (
+          {groups.map((g) => (
+          <section key={g.slug} aria-labelledby={`category-${g.slug}`} className="mt-10 first-of-type:mt-8">
+          <h2 id={`category-${g.slug}`} className="font-display text-xl font-semibold tracking-tight sm:text-2xl">{g.name}</h2>
+          <ul className="mt-4 grid grid-cols-2 gap-3 sm:mt-5 sm:gap-5 lg:grid-cols-3">
+            {g.cards.map((m) => (
                   <li key={m.id}>
                     <a
                       href={pathOf(m)}
@@ -423,6 +430,8 @@ export function ModelsPage() {
                   </li>
             ))}
           </ul>
+          </section>
+          ))}
 
           <p className="mt-10 max-w-2xl text-sm text-ink/60">
             Prices are in CAD for one of each design or set, in the colours in the photo, before tax and shipping. Black and white are free
