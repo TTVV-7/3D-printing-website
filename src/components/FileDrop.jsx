@@ -33,7 +33,8 @@ function Thumb({ file }) {
 
 const hasFiles = (e) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
-export function FileDrop({ files, onChange, disabled }) {
+// `big`: a taller box with larger words, for the top of the home page.
+export function FileDrop({ files, onChange, disabled, big }) {
   const inputRef = useRef(null);
   const boxRef = useRef(null);
   const [dragging, setDragging] = useState(false);
@@ -113,23 +114,22 @@ export function FileDrop({ files, onChange, disabled }) {
         role="button"
         tabIndex={0}
         className={clsx(
-          "rounded-2xl border-2 border-dashed px-4 py-7 text-center cursor-pointer transition-colors",
+          "rounded-2xl border-2 border-dashed px-4 text-center cursor-pointer transition-colors",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flame",
+          files.length ? "py-4" : big ? "py-12 sm:py-16" : "py-9",
           dragging ? "border-flame bg-flame-100/60" : "border-ink/15 bg-paper/60 hover:border-flame/60",
           disabled && "opacity-50 pointer-events-none",
         )}
       >
-        <UploadCloud size={22} className={clsx("mx-auto mb-2", dragging ? "text-flame" : "text-ink/40")} />
-        <p className="text-sm text-ink/70">
-          {dragging ? (
-            <span className="font-medium text-flame">Drop to add</span>
-          ) : (
-            <><span className="font-medium text-flame">Choose photos or files</span>, or drop them here</>
-          )}
-        </p>
-        <p className="mt-1 text-xs text-ink/45">
-          Photos or a sketch of what you need, or a model (STL, 3MF, STEP, OBJ, ZIP) · up to {MAX_FILES} files, {MAX_FILE_MB} MB each
-        </p>
+        {!files.length && <UploadCloud size={26} className={clsx("mx-auto mb-2", dragging ? "text-flame" : "text-ink/40")} />}
+        <p className={clsx("font-display font-semibold", files.length ? "text-base" : "text-lg", dragging && "text-flame")}>{dragging ? "Drop to add" : files.length ? "Add another file" : "Drop your file here"}</p>
+        {!files.length && <span className="btn-primary mt-3 h-10 px-5 text-sm">Choose a file</span>}
+        {!files.length && (
+          <p className="mt-3 text-xs text-ink/50">
+            STL or 3MF for a price right away. STEP, OBJ, ZIP, photos and sketches work too.
+            <span className="block">Up to {MAX_FILES} files, {MAX_FILE_MB} MB each</span>
+          </p>
+        )}
         <input
           ref={inputRef}
           type="file"

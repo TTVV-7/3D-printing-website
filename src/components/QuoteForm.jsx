@@ -5,6 +5,7 @@ import { FileDrop } from "./FileDrop.jsx";
 import { InstantEstimate, useInstantEstimate } from "./InstantEstimate.jsx";
 import { useFirmPrice } from "../lib/useFirmPrice.js";
 import { DELIVERY_EMPTY, Delivery, deliveryEntry, useDelivery } from "./Delivery.jsx";
+import { FINE_NOZZLE, fitsFineNozzle } from "../lib/firmPrice.js";
 import { track } from "@vercel/analytics";
 import { printRequests as api } from "../lib/api.js";
 import { NOT_VERIFIED, turnstileHeaders, useTurnstile } from "../lib/turnstile.js";
@@ -18,17 +19,22 @@ import { PHOTO_EXTENSIONS } from "../lib/photos.js";
 import { pickupBanner, pickupTitle } from "../lib/pickup.js";
 
 const MATERIALS = [
-  { value: "", label: "Not sure, recommend one" },
-  { value: "PLA", label: "PLA: general purpose, best detail" },
-  { value: "PETG", label: "PETG: tougher, water resistant" },
-  { value: "TPU", label: "TPU: flexible" },
+  { value: "", name: "Not sure", note: "I'll recommend one" },
+  { value: "PLA", name: "PLA", note: "Everyday parts and models" },
+  { value: "PETG", name: "PETG", note: "Tougher, water resistant" },
+  { value: "TPU", name: "TPU", note: "Flexible, like rubber" },
 ];
 
-const QUALITIES = [
-  { value: "", label: "Not sure, standard is fine" },
+const NOZZLES = [
+  { value: "", name: "Standard", size: "0.4 mm nozzle", note: "Right for most parts, and the best price." },
+  { value: FINE_NOZZLE, name: "Fine detail", size: "0.2 mm nozzle", note: "Small text, miniatures, tiny features. Prints 4 to 5 times slower, so it costs more." },
+];
+
+// Layer heights on the standard nozzle, under "More options".
+const LAYERS = [
+  { value: "", label: "Standard: 0.20 mm" },
   { value: "Draft 0.28mm", label: "Draft: 0.28 mm, fastest" },
-  { value: "Standard 0.20mm", label: "Standard: 0.20 mm" },
-  { value: "Fine 0.12mm", label: "Fine: 0.12 mm, best finish" },
+  { value: "Fine 0.12mm", label: "Fine: 0.12 mm, smoother" },
   { value: "Extra fine 0.08mm", label: "Extra fine: 0.08 mm, smoothest, slowest" },
   { value: "Adaptive", label: "Adaptive: fine on curves, quick on straight walls" },
 ];
@@ -102,21 +108,93 @@ function Submitted({ entry, onReset }) {
   );
 }
 
-function MaterialField({ value, onChange }) {
+function Step({ title, children }) {
   return (
-    <Field label="Material">
-      <select className="field" value={value} onChange={onChange}>
-        {MATERIALS.map((m) => <option key={m.label} value={m.value}>{m.label}</option>)}
-      </select>
-    </Field>
+    <fieldset className="space-y-3">
+      {title && <legend className="mb-3 font-display text-lg font-semibold">{title}</legend>}
+      {children}
+    </fieldset>
   );
 }
 
-function QuantityField({ value, onChange }) {
+function Choice({ on, name, size, note, ...button }) {
   return (
-    <Field label="Quantity">
-      <input className="field" type="number" min="1" value={value} onChange={onChange} />
-    </Field>
+    <button
+      type="button"
+      aria-pressed={on}
+      className={clsx("rounded-xl px-3.5 py-3 text-left ring-inset transition disabled:cursor-not-allowed disabled:opacity-45", on ? "bg-flame-100/60 ring-2 ring-flame" : "bg-white ring-1 ring-ink/15 enabled:hover:ring-ink/40")}
+      {...button}
+    >
+      <span className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
+        {name}
+        {size && <span className="text-xs font-medium text-ink/55">{size}</span>}
+      </span>
+      <span className="mt-0.5 block text-xs leading-snug text-ink/60">{note}</span>
+    </button>
+  );
+}
+
+// The nozzle, material and number of copies.
+function PrintChoices({ form, setForm }) {
+  const fine = form.quality === FINE_NOZZLE;
+  const pick = (v) => setForm((f) => ({ ...f, ...v }));
+  return (
+    <div className="space-y-4">
+      <div role="group" aria-label="Detail">
+        <p className="mb-1.5 text-sm font-medium text-ink/75">Detail</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {NOZZLES.map(({ value, ...n }) => {
+            const on = (value === FINE_NOZZLE) === fine;
+            return (
+              <Choice
+                key={n.name}
+                on={on}
+                {...n}
+                onClick={() => !on && pick({ quality: value, ...(value === FINE_NOZZLE && !fitsFineNozzle(form.material) && { material: "" }) })}
+              />
+            );
+          })}
+        </div>
+      </div>
+      <div role="group" aria-label="Material">
+        <p className="mb-1.5 text-sm font-medium text-ink/75">Material</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {MATERIALS.map(({ value, name, note }) => {
+            const no = fine && !fitsFineNozzle(value);
+            return <Choice key={name} on={form.material === value} name={name} note={no ? "Standard nozzle only" : note} disabled={no} onClick={() => pick({ material: value })} />;
+          })}
+        </div>
+      </div>
+      <label className="flex items-center gap-3">
+        <span className="text-sm font-medium text-ink/75">How many?</span>
+        <input className="field w-24" type="number" min="1" value={form.quantity} onChange={(e) => pick({ quantity: e.target.value })} />
+      </label>
+    </div>
+  );
+}
+
+const range = ([low, high]) => (low === high ? `$${Math.round(low)}` : `$${Math.round(low)}–$${Math.round(high)}`);
+
+// Printing and shipping on their own lines, just above the send button.
+function Total({ order, firm, partial, delivery }) {
+  if (!order) return null;
+  const ship = delivery.method === "ship";
+  const post = ship ? delivery.price : 0;
+  const rows = [
+    [partial ? "Printing, for the files I could measure" : "Printing", range([order.low, order.high])],
+    [ship ? "Shipping" : "Pickup", post == null ? "with your quote" : post ? `$${post}` : "Free"],
+  ];
+  return (
+    <div className="rounded-2xl bg-paper/60 p-4 ring-1 ring-ink/10">
+      <dl className="space-y-1 text-sm text-ink/70">
+        {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4"><dt>{k}</dt><dd>{v}</dd></div>)}
+        <div className="flex items-baseline justify-between gap-4 border-t border-ink/10 pt-2 text-ink">
+          <dt className="font-semibold">{firm ? "Total" : "Estimated total"}{post == null && " before shipping"}</dt>
+          <dd className="font-display text-2xl font-semibold">{range([order.low + (post || 0), order.high + (post || 0)])}</dd>
+        </div>
+      </dl>
+      <p className="mt-1 text-xs text-ink/50">CAD, before tax. You don't pay anything now.</p>
+    </div>
   );
 }
 
@@ -128,11 +206,12 @@ function QuantityField({ value, onChange }) {
 export function QuoteForm({
   detailsLabel = "Describe the part",
   detailsPlaceholder = "e.g. Replacement bracket for a shelf, about 8 cm wide, needs to hold ~2 kg.",
-  filesHint = "(a model file, or just a photo or sketch)",
   submitLabel = "Send my request",
   titlePrefix = "",
   initialFiles = [],
   initialDetails = "",
+  // Just the file box to begin with; the other steps follow once something is added.
+  short = false,
 }) {
   const [form, setForm] = useState(() => ({ ...EMPTY, details: initialDetails }));
 
@@ -165,9 +244,8 @@ export function QuoteForm({
   const [error, setError] = useState(null);
   const turnstile = useTurnstile();
   const warmUp = useWarmUp();
-  // Phones get the four fields that matter; the rest opens on request.
-  // Wider screens always show everything.
   const [more, setMore] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
 
   const estimate = useInstantEstimate(files, form, colours);
   // The text and image editor has a part colour of its own: keep it and the
@@ -202,23 +280,21 @@ export function QuoteForm({
   const firm = useFirmPrice({ ...estimate, parts: toSlice }, form, needsALook);
   const delivery = useDelivery(form, firm.order ? { ...estimate, order: firm.order } : estimate);
 
-  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  // A model speaks for itself. Anything else needs a few words or a link.
+  const hasModel = estimate.parts.length > 0;
+  const wantsNote = files.length > 0 && !hasModel;
+  const showNote = noteOpen || wantsNote || Boolean(form.details || form.url);
+  // The rest of the form follows once there's something to print.
+  const started = files.length > 0 || showNote;
 
-  const printOptions = (
-    <div className="grid gap-4 sm:grid-cols-3">
-      <MaterialField value={form.material} onChange={set("material")} />
-      <Field label="Quality">
-        <select className="field" value={form.quality} onChange={set("quality")}>
-          {QUALITIES.map((q) => <option key={q.label} value={q.value}>{q.label}</option>)}
-        </select>
-      </Field>
-      <QuantityField value={form.quantity} onChange={set("quantity")} />
-    </div>
-  );
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError(null);
+    if (!hasModel && !form.details.trim() && !form.url.trim()) {
+      return setError(files.length ? "Add a few words about what you'd like made from this." : "Add a file, a link or a few words about what you need.");
+    }
     if (delivery.method === "ship" && !delivery.zone) {
       return setError("Add your postal code (like V5K 0A1) so I can work out shipping.");
     }
@@ -379,7 +455,7 @@ export function QuoteForm({
       deadline: form.deadline || null,
       budget: null,
       files: uploaded,
-      title: pickupTitle(delivery.spot) + titlePrefix + (form.details.trim().slice(0, 120) || form.url.trim()),
+      title: pickupTitle(delivery.spot) + titlePrefix + (form.details.trim().slice(0, 120) || form.url.trim() || files.map((f) => f.name).join(", ").slice(0, 120)),
       stlName: firstMesh,
       thumbnailUrl,
       weightG: est ? Math.round(est.grams) : null,
@@ -442,97 +518,115 @@ export function QuoteForm({
   if (submitted) return <Submitted entry={submitted} onReset={() => setSubmitted(null)} />;
 
   return (
-    <form ref={warmUp} onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name" required>
-          <input className="field" value={form.name} onChange={set("name")} autoComplete="name" required />
-        </Field>
-        <Field label="Email" required>
-          <input className="field" type="email" value={form.email} onChange={set("email")} autoComplete="email" required />
-        </Field>
-      </div>
+    <form ref={warmUp} onSubmit={handleSubmit} className={short && !started ? "" : "space-y-7"}>
+      <Step title={short && !started ? null : "1. Add your file"}>
+        <FileDrop files={files} onChange={setFiles} disabled={submitting} big={short && !started} />
+        {!showNote && (
+          <button type="button" onClick={() => setNoteOpen(true)} className="text-sm font-medium text-ink/70 underline decoration-flame underline-offset-4 hover:text-flame">
+            {files.length ? "Add a note or a link" : "No file? Describe it or paste a link"}
+          </button>
+        )}
+        {showNote && (
+          <>
+            <Field label={wantsNote ? "What would you like made from this?" : detailsLabel} hint={hasModel || form.url.trim() ? "(optional)" : undefined}>
+              <textarea className="field resize-y" rows={3} value={form.details} onChange={set("details")} placeholder={detailsPlaceholder} />
+            </Field>
+            <Field label="Link" hint="(MakerWorld, Printables, Thingiverse… optional)">
+              <input className="field" type="url" value={form.url} onChange={set("url")} placeholder="https://" />
+            </Field>
+            {/* Model sites don't allow fetching their files from here, so point
+                people at the upload for an instant price. */}
+            {form.url.trim() && !hasModel && (
+              <p className="text-xs text-ink/55">
+                Want a price right away? Download the STL or 3MF from that page and add it above.
+                Otherwise I'll price it from the link.
+              </p>
+            )}
+          </>
+        )}
+      </Step>
 
-      <Field label={detailsLabel} required>
-        <textarea
-          className="field resize-y"
-          rows={4}
-          value={form.details}
-          onChange={set("details")}
-          required
-          placeholder={detailsPlaceholder}
-        />
-      </Field>
-
-      <Field label="Files" hint={filesHint}>
-        <FileDrop files={files} onChange={setFiles} disabled={submitting} />
-      </Field>
-
-      {!estimate.parts.length && (
-        <div className="rounded-2xl bg-white p-4 ring-1 ring-ink/10">
-          <p className="mb-3 flex items-baseline justify-between gap-3">
-            <span className="font-display text-lg font-semibold">What colour?</span>
-            <span className="text-xs text-ink/50">Pick up to 4</span>
-          </p>
-          <Swatches
-            size="named"
-            label="Colours"
-            material={form.material}
-            value={wish}
-            onPick={(k) => setWish((w) => (!k ? [] : w.includes(k) ? w.filter((x) => x !== k) : [...w, k]))}
-            isAllowed={() => wish.length < 4}
-          />
-        </div>
+      {(started || !short) && (
+        <Step title="2. Choose how it's made">
+          {/* With a model attached, the choices sit inside the estimate so the
+              price visibly follows them. */}
+          {hasModel ? (
+            <InstantEstimate
+              estimate={estimate}
+              firm={firm}
+              material={form.material}
+              quality={form.quality}
+              onQuantity={(q) => setForm((f) => ({ ...f, quantity: String(q) }))}
+              personalise={withText}
+              colours={colours}
+              onColour={(key, v) => setColours((c) => ({ ...c, [key]: v }))}
+              onPersonalise={onPersonalise}
+            >
+              <PrintChoices form={form} setForm={setForm} />
+            </InstantEstimate>
+          ) : (
+            <PrintChoices form={form} setForm={setForm} />
+          )}
+          {started && !hasModel && (
+            <div className="rounded-2xl bg-white p-4 ring-1 ring-ink/10">
+              <p className="mb-3 flex items-baseline justify-between gap-3">
+                <span className="font-display text-lg font-semibold">What colour?</span>
+                <span className="text-xs text-ink/50">Pick up to 4</span>
+              </p>
+              <Swatches
+                size="named"
+                label="Colours"
+                material={form.material}
+                value={wish}
+                onPick={(k) => setWish((w) => (!k ? [] : w.includes(k) ? w.filter((x) => x !== k) : [...w, k]))}
+                isAllowed={() => wish.length < 4}
+              />
+            </div>
+          )}
+          {started && (
+            <>
+              <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} className="flex items-center gap-1.5 text-sm font-medium text-ink/70 hover:text-flame">
+                More options <ChevronDown size={16} className={clsx("transition-transform", more && "rotate-180")} />
+              </button>
+              {more && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {form.quality !== FINE_NOZZLE && (
+                    <Field label="Layer height">
+                      <select className="field" value={form.quality} onChange={set("quality")}>
+                        {LAYERS.map((q) => <option key={q.label} value={q.value}>{q.label}</option>)}
+                      </select>
+                    </Field>
+                  )}
+                  <Field label="Needed by" hint="(optional)">
+                    <input className="field" type="date" value={form.deadline} onChange={set("deadline")} />
+                  </Field>
+                </div>
+              )}
+            </>
+          )}
+        </Step>
       )}
 
-      {/* With a model attached, material / quality / quantity sit inside the
-          estimate so the price visibly follows them. */}
-      <InstantEstimate
-        estimate={estimate}
-        firm={firm}
-        material={form.material}
-        quality={form.quality}
-        onQuantity={(q) => setForm((f) => ({ ...f, quantity: String(q) }))}
-        personalise={withText}
-        colours={colours}
-        onColour={(key, v) => setColours((c) => ({ ...c, [key]: v }))}
-        onPersonalise={onPersonalise}
-      >
-        {printOptions}
-      </InstantEstimate>
+      {!started && !short && <p className="text-sm text-ink/55">Next you'll pick free pickup or shipping, and where to send your quote.</p>}
 
-      <Delivery form={form} setForm={setForm} delivery={delivery} hasModel={estimate.parts.some((p) => p.status === "ok" && !p.checks.unreliable)} />
-
-      <button
-        type="button"
-        onClick={() => setMore((m) => !m)}
-        aria-expanded={more}
-        className="flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-ink/15 px-3.5 py-2.5 text-left text-sm font-medium text-ink/70 sm:hidden"
-      >
-        More details ({estimate.parts.length ? "link, date" : "link, material, quantity, date"})
-        <ChevronDown size={16} className={clsx("transition-transform", more && "rotate-180")} />
-      </button>
-
-      <div className={clsx("space-y-4 sm:block", !more && "hidden")}>
-        <Field label="Reference link" hint="(MakerWorld, Printables, Thingiverse…)">
-          <input className="field" type="url" value={form.url} onChange={set("url")} placeholder="https://" />
-        </Field>
-        {/* Model sites don't allow fetching their files from here, so point
-            people at the upload for an instant price. */}
-        {form.url.trim() && !estimate.parts.length && (
-          <p className="-mt-2 text-xs text-ink/55">
-            Want an instant estimate? Download the STL or 3MF from that page and add it under Files.
-            Otherwise I'll price it from the link.
-          </p>
-        )}
-
-        {!estimate.parts.length && printOptions}
-
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Needed by" hint="(optional)">
-            <input className="field" type="date" value={form.deadline} onChange={set("deadline")} />
-          </Field>
-        </div>
-      </div>
+      {started && (
+        <>
+          <Step title="3. Get it to you">
+            <Delivery form={form} setForm={setForm} delivery={delivery} />
+          </Step>
+          <Step title="4. Where should I reply?">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Name" required>
+                <input className="field" value={form.name} onChange={set("name")} autoComplete="name" required />
+              </Field>
+              <Field label="Email" required>
+                <input className="field" type="email" value={form.email} onChange={set("email")} autoComplete="email" required />
+              </Field>
+            </div>
+          </Step>
+          <Total order={firm.order ?? estimate.order} firm={Boolean(firm.order)} partial={estimate.parts.some((p) => p.status !== "ok" || p.checks.unreliable) || Boolean(form.url.trim())} delivery={delivery} />
+        </>
+      )}
 
       {error && (
         <p className="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
@@ -548,16 +642,14 @@ export function QuoteForm({
 
       {turnstile.needed && <div ref={turnstile.box} />}
 
-      <button type="submit" disabled={submitting} className="btn-primary w-full disabled:opacity-60">
+      <button type="submit" disabled={submitting} className={clsx("btn-primary w-full disabled:opacity-60", !started && "hidden")}>
         {submitting ? (
           <><Loader2 size={18} className="animate-spin" /> {progress || "Sending…"}</>
         ) : (
           <>{submitLabel} <ArrowRight size={18} /></>
         )}
       </button>
-      <p className="text-center text-xs text-ink/45">
-        Your details are only used to reply to this request.
-      </p>
+      {started && <p className="text-center text-xs text-ink/45">Your details are only used to reply to this request.</p>}
     </form>
   );
 }

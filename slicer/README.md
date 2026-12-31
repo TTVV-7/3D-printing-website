@@ -28,6 +28,9 @@ the ones picked in the quote form or, for a 3MF saved in colours, the ones the s
 reads from the file (`filaments`). That doesn't cover every slow swap: on six files in
 December 2026, two colours really took $1.07 to $3.71 more, and four $1.46 to $4.13.
 
+The form's "Fine detail" choice is sliced with a 0.2 mm nozzle (the `*-fine-nozzle.json`
+profiles), in PLA or PETG. It takes 4 to 5.5 times as long as the 0.4, and is priced on that.
+
 It stays an estimate, for a person to confirm, when:
 
 - the quality is Adaptive (the slicer's command line can't do it)

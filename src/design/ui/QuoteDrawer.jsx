@@ -59,7 +59,6 @@ export function QuoteDrawer() {
                   titlePrefix="Design your own: "
                   detailsLabel="About this part"
                   detailsPlaceholder="What it's for, how strong it needs to be, anything I should know."
-                  filesHint="(your design is attached as a 3MF; add photos or other files if you like)"
                   submitLabel="Send my design for a quote"
                 />
               </div>

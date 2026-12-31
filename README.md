@@ -26,7 +26,7 @@ so new requests show up in the same admin panel as before. Nothing to migrate.
 | Classic designer link (light-up sign, NFC fob, phone case) | `site.config.js` → `designerUrl` |
 | Sticker page (/stickers): paper colours, finishes, max width, prices | `site.config.js` → `stickers`, code in `src/stickers/` |
 | Full-colour, custom-cut stickers (/stickers/#colour): materials, size limits, prices | `site.config.js` → `stickers.colour`, code in `src/stickers/ColourStudio.jsx` + `colour.js`, crop / auto-crop in `CropDialog.jsx` |
-| Home page "Design your own" section, its pictures | `src/components/Designer.jsx` + `public/designer/` |
+| The designer comparison on its guide page, its picture | `src/content/DesignerCompare.jsx` + `public/designer/` |
 | Part editor (/design): presets, their sizes and clearances | `src/design/kernel/presets.js` (see below) |
 | Portfolio photos | `public/work/` + `src/work.js` |
 | Specs & materials (confirm before launch) | `src/components/Materials.jsx` |

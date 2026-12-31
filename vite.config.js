@@ -1,4 +1,7 @@
 import { fileURLToPath } from "node:url";
+import { AREAS, areaKeys, areaPath, faqFor, spotFor } from "./src/area/areas.js";
+import { contentPages, hubs } from "./src/content/pages.js";
+import { shippingWords } from "./src/lib/quoteShipping.js";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
@@ -104,6 +107,32 @@ const breadcrumbs = (name, path) => ({
   ],
 });
 
+// A pickup-area page: the service there, its questions, and where it sits.
+function areaData(key) {
+  const a = AREAS[key];
+  const spot = spotFor(key);
+  const page = `${url}${areaPath(key)}`;
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "Service",
+      name: a.h1,
+      serviceType: "3D printing",
+      description: a.description,
+      url: page,
+      provider: { "@id": `${url}/#business` },
+      areaServed: { "@type": "Place", name: `${spot.name}, BC` },
+      availableChannel: { "@type": "ServiceChannel", serviceUrl: `${url}/#quote` },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faqFor(key).map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    },
+    breadcrumbs(a.h1, areaPath(key)),
+  ];
+}
+
 // Search-engine details for each page, by its path. Model pages add their
 // own (scripts/model-pages.js).
 const pageData = {
@@ -146,17 +175,18 @@ const pageData = {
     {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
-      name: "Ready-to-print designs from Vancouver",
+      name: "Print Yours shop: 3D printed designs from Vancouver",
       url: `${url}/models/`,
       mainEntity: {
         "@type": "ItemList",
         itemListElement: models
-          .filter((m) => m.show)
+          .filter((m) => m.listed)
           .map((m, i) => ({ "@type": "ListItem", position: i + 1, name: m.search || `${m.name} (${m.collection})`, url: `${url}/models/${m.id}/` })),
       },
     },
     breadcrumbs("Shop", "/models/"),
   ],
+  "/custom/index.html": [breadcrumbs("Custom 3D printing", "/custom/")],
   "/gridfinity/index.html": [
     {
       "@context": "https://schema.org",
@@ -183,6 +213,9 @@ const pageData = {
     },
     breadcrumbs("Gridfinity", "/gridfinity/"),
   ],
+  ...Object.fromEntries(areaKeys.map((k) => [`${areaPath(k)}index.html`, areaData(k)])),
+  // The other guide and project pages get theirs in scripts/prerender.js.
+  "/guides/index.html": [breadcrumbs(hubs["/guides/"].h1, "/guides/")],
   "/design/index.html": [
     {
       "@context": "https://schema.org",
@@ -224,12 +257,12 @@ const lastmod = (() => {
 
 // printyours.ca/llms.txt (https://llmstxt.org): who Print Yours is, what it
 // costs and how to order, in plain Markdown for AI assistants and search tools.
-const SOCIAL_NAMES = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn", facebook: "Facebook", makerworld: "MakerWorld", etsy: "Etsy" };
+const SOCIAL_NAMES = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn", facebook: "Facebook", makerworld: "MakerWorld", snapmaker: "Snapmaker Space", etsy: "Etsy" };
 function llmsTxt() {
   const services = pricing.services
     .map((s) => `- **${s.title}** (${s.price} ${s.unit}): ${s.body} ${s.includes.join(". ")}.`)
     .join("\n");
-  const shown = models.filter((m) => m.show);
+  const shown = models.filter((m) => m.listed);
   const collections = [...new Set(shown.map((m) => m.collection).filter(Boolean))];
   const links = [
     reviews.googleUrl && `- [Google reviews](${reviews.googleUrl})`,
@@ -242,8 +275,17 @@ function llmsTxt() {
     "",
     `> ${site.description}`,
     "",
-    `${site.name} is a small custom 3D printing service based in ${site.city}, ${site.region}, Canada. ` +
-      `It serves Vancouver and Metro Vancouver with free local pickup in ${site.pickupSpots.map((p) => (p.area ? `${p.name} (${p.area})` : p.name)).join(", ").replace(/, ([^,]*)$/, " and $1")}, and ships anywhere in Canada.`,
+    `${site.name} is a small custom 3D printing service based in ${site.city}, ${site.region}, Canada, that ships to every province and territory. ` +
+      `Shipping is ${shippingWords}; bigger parcels are quoted. Vancouver and Metro Vancouver also get free local pickup in ${site.pickupSpots.map((p) => (p.area ? `${p.name} (${p.area})` : p.name)).join(", ").replace(/, ([^,]*)$/, " and $1")}.`,
+    "",
+    ...areaKeys.map((k) => `- [${AREAS[k].h1}](${url}${areaPath(k)}): ${AREAS[k].description}`),
+    "",
+    ...[["What we make to order", "custom"], ["Shop categories", "shop"], ["Guides", "guides"], ["Projects", "work"]].flatMap(([name, section]) => [
+      `## ${name}`,
+      "",
+      ...contentPages.filter((p) => p.section === section).map((p) => `- [${p.h1}](${url}${p.path}): ${p.description}`),
+      "",
+    ]).slice(0, -1),
     "",
     "## Services and prices (CAD, before tax)",
     "",
@@ -257,10 +299,11 @@ function llmsTxt() {
     "",
     "## Pages",
     "",
-    `- [Home](${url}/): services, pricing, recent work, materials and the quote form`,
+    `- [Home](${url}/): the quote form, the shop, recent work, reviews and materials`,
+    `- [Custom 3D printing](${url}/custom/): send a file, photo or sketch; past jobs, prices and materials`,
     `- [Custom stickers](${url}/stickers/)`,
     `- [Gridfinity](${url}/gridfinity/): 3D-printed Gridfinity baseplates and spacers made to fit a drawer (enter its size for the grid and price; $${gridfinity.perCell.toFixed(2)} a baseplate cell, $${gridfinity.spacer.toFixed(2)} a spacer), bins in standard sizes from $${gridfinity.bins[0].prices[0]}, up to four colours and a label, icon, pattern or logo inlaid inside or under each bin at no extra cost, and custom bins quoted on request`,
-    `- [3D models shop](${url}/models/): ready-made designs printed to order in any colours, with prices${collections.length ? ` (${collections.join(", ")})` : ""}`,
+    `- [3D models shop](${url}/models/): the designs published on MakerWorld and Snapmaker Space, printed to order${collections.length ? ` (${collections.join(", ")})` : ""}`,
     `- [Designer](${url}/design/): free parametric CAD in the browser, no account needed. Every step stays in an editable history, so changing one size rebuilds the part. Sketch with constraints and driving dimensions, extrude, fillet and chamfer edges, add names in 48 typefaces, threads, dowels, inserts, magnet pockets, Gridfinity bins and screw-top jars, in up to four colours (by part, painted face or layer height); import STL, 3MF or STEP files, download STL or 3MF, share designs in a public [gallery](${url}/gallery/), or send one for a print quote. A lightweight free alternative to apps like Shapr3D for simple printable parts (no lofts, sweeps or STEP export, and fillets only on straight edges and round rims).`,
     ...(site.designerUrl ? [`- [Classic designer](${site.designerUrl}): light-up signs, NFC fobs and phone cases`] : []),
     ...(links.length ? ["", "## Elsewhere", "", ...links] : []),
@@ -271,15 +314,35 @@ function llmsTxt() {
 // Fills %SITE_*% placeholders in index.html and emits robots.txt + sitemap.xml
 // with the right absolute URLs for whichever domain the build targets.
 
+// %AREA_*% in a pickup-area page's HTML (3d-printing/<key>/index.html).
+const attr = (v) => v.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+// %PAGE_*% in guides/index.html, the guides list (and, via scripts/prerender.js,
+// the template for every guide and project page).
+function fillPage(html, path) {
+  if (path !== "/guides/index.html") return html;
+  const h = hubs["/guides/"];
+  return html.replaceAll("%PAGE_TITLE%", attr(h.title)).replaceAll("%PAGE_DESCRIPTION%", attr(h.description)).replaceAll("%PAGE_H1%", attr(h.h1));
+}
+function fillArea(html, path) {
+  const key = /^\/3d-printing\/([\w-]+)\/index\.html$/.exec(path)?.[1];
+  if (!key || !AREAS[key]) return html;
+  const a = AREAS[key];
+  return html
+    .replaceAll("%AREA_TITLE%", attr(a.title))
+    .replaceAll("%AREA_DESCRIPTION%", attr(a.description))
+    .replaceAll("%AREA_H1%", attr(a.h1))
+    .replaceAll("%AREA_NAME%", attr(spotFor(key).name));
+}
+
 function seo() {
   return {
     name: "site-seo",
     // "pre" so placeholders are filled before Vite parses the URLs in <link> tags.
     transformIndexHtml: {
       order: "pre",
-      handler: (html, ctx) => html
+      handler: (html, ctx) => fillPage(fillArea(html, ctx.path), ctx.path)
         .replaceAll("%SITE_URL%", url)
-        .replaceAll("%SITE_TITLE%", `${site.name} | ${site.tagline}`)
+        .replaceAll("%SITE_TITLE%", `${site.tagline} | ${site.name}`)
         .replaceAll("%SITE_DESCRIPTION%", site.description)
         .replaceAll("%SITE_EMAIL%", site.email)
         .replace(
@@ -305,7 +368,12 @@ function seo() {
           `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
           `  <url><loc>${url}/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>\n` +
           `  <url><loc>${url}/stickers/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
+          `  <url><loc>${url}/custom/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n` +
           `  <url><loc>${url}/gridfinity/</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>\n` +
+          areaKeys.map((k) => `  <url><loc>${url}${areaPath(k)}</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>\n`).join("") +
+          [...Object.keys(hubs), ...contentPages.map((p) => p.path)]
+            .map((p) => `  <url><loc>${url}${p}</loc><lastmod>${lastmod}</lastmod><changefreq>monthly</changefreq><priority>${p.split("/").length > 3 ? 0.7 : 0.6}</priority></url>\n`)
+            .join("") +
           `  <url><loc>${url}/design/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n` +
           `  <url><loc>${url}/gallery/</loc><lastmod>${lastmod}</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>\n` +
           // /bike/ is parked (still served, not listed).
@@ -348,7 +416,10 @@ export default defineConfig({
         account: fileURLToPath(new URL("./account/index.html", import.meta.url)),
         design: fileURLToPath(new URL("./design/index.html", import.meta.url)),
         gallery: fileURLToPath(new URL("./gallery/index.html", import.meta.url)),
+        custom: fileURLToPath(new URL("./custom/index.html", import.meta.url)),
         gridfinity: fileURLToPath(new URL("./gridfinity/index.html", import.meta.url)),
+        guides: fileURLToPath(new URL("./guides/index.html", import.meta.url)),
+        ...Object.fromEntries(areaKeys.map((k) => [`area-${k}`, fileURLToPath(new URL(`./3d-printing/${k}/index.html`, import.meta.url))])),
       },
     },
   },

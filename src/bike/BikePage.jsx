@@ -34,7 +34,7 @@ const PRINTS = [
 ];
 
 const WHY = [
-  { icon: Clock, title: "Fast and local", body: "Pickup in Vancouver, usually in one or two business days." },
+  { icon: Clock, title: "Fast and local", body: "Pickup in Vancouver, usually in one or two business days, or shipped across Canada." },
   { icon: Users, title: "No minimums", body: "Ten stickers or five hundred. Small clubs welcome." },
   { icon: Layers, title: "Stickers and prints", body: "Match a club sticker with mounts, plates or keychains." },
   { icon: ShieldCheck, title: "Your logo, done right", body: "Proofed before printing. Only logos you own or are allowed to use." },

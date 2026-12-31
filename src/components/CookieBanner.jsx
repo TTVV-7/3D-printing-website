@@ -26,7 +26,7 @@ export function CookieBanner() {
       role="dialog"
       aria-live="polite"
       aria-label="Cookie consent"
-      className="fixed inset-x-3 bottom-3 z-50 rounded-2xl bg-ink p-5 text-white shadow-2xl ring-1 ring-white/10 sm:inset-x-auto sm:left-4 sm:bottom-4 sm:max-w-sm"
+      className="fixed inset-x-3 bottom-3 z-[56] rounded-2xl bg-ink p-5 text-white shadow-2xl ring-1 ring-white/10 sm:inset-x-auto sm:left-4 sm:bottom-4 sm:max-w-sm"
     >
       <div className="flex items-start gap-3">
         <Cookie size={22} className="mt-0.5 shrink-0 text-flame" aria-hidden />

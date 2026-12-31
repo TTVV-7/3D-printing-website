@@ -4,14 +4,14 @@ import { personalise, filamentTypes, estimate } from "../../site.config.js";
 // Customer-facing claims. Max part size is the Snapmaker U1's build volume
 // (estimate.maxSizeMm in site.config.js); varieties are filamentTypes there.
 const S = estimate.maxSizeMm;
-const SPECS = [
+export const SPECS = [
   { icon: Ruler, label: "Max part size", value: `${S} × ${S} × ${S} mm` },
   { icon: Layers, label: "Layer height", value: "0.08 – 0.28 mm or adaptive" },
   { icon: Clock, label: "Turnaround", value: "Most jobs 3–5 days" },
   { icon: MapPin, label: "Delivery", value: "Pickup in Vancouver or Burnaby, or shipped" },
 ];
 
-const MATERIALS = [
+export const MATERIALS = [
   { name: "PLA", best: "Display pieces, prototypes, indoor parts", strength: 2, heat: 1, flex: 1, finish: 3 },
   { name: "PETG", best: "Functional parts, outdoor use, anything near water", strength: 3, heat: 2, flex: 2, finish: 2 },
   { name: "TPU", best: "Gaskets, bumpers, grips, phone cases", strength: 2, heat: 2, flex: 3, finish: 1 },

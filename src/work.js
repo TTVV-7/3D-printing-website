@@ -155,3 +155,23 @@ export const work = [
     alt: "The dog mascot fresh from the printer, wrapped in tree-like support structures before cleanup",
   },
 ];
+
+// The home page's Custom work (src/components/CustomWork.jsx): a square tile
+// twice the size, four small ones, then two wide ones. Jobs made for someone,
+// with no customer's name showing. What's in the shop isn't repeated here.
+const from = (title, more) => ({ ...work.find((w) => w.title === title), ...more });
+export const customWork = [
+  from("Downtown Vancouver, framed", { title: "Downtown Vancouver, for a wall", focus: "center 40%" }),
+  from("Drying rack clips", { title: "Clips for a drying rack", focus: "78% center" }),
+  from("Media keys", { title: "Keycaps that light up" }),
+  {
+    title: "Unicycle stand",
+    kind: "Holds an electric unicycle upright",
+    photo: "/work/unicycle-stand.webp",
+    focus: "center bottom",
+    alt: "Black 3D-printed stand holding an electric unicycle upright on a wood floor",
+  },
+  from("Iris iPad holder"),
+  from("Multi-colour cosplay mask", { title: "Cosplay mask", focus: "center 45%" }),
+  from("Vancouver & North Shore mountains", { title: "North Shore relief map", focus: "center 52%" }),
+];

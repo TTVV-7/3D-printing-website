@@ -44,7 +44,7 @@ export function StartCard() {
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-flame">Free parametric CAD · no account</p>
         <h1 className="mt-1.5 text-xl font-bold sm:text-2xl">Design a part, then print it</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink/60">
-          Sketch with constraints and exact sizes, pull it into a solid, and change any step later: the part rebuilds. Export STL or 3MF for your own printer, or have it printed in Vancouver.
+          Sketch with constraints and exact sizes, pull it into a solid, and change any step later: the part rebuilds. Export STL or 3MF for your own printer, or have it printed in Vancouver and shipped anywhere in Canada.
         </p>
         <div className="mt-4 grid gap-2">
           <Choice primary icon={PenLine} title="Sketch on the bed" text="Rectangles, circles, lines and arcs with exact sizes." onClick={() => editor.startSketchOn({ base: "XY" })} />

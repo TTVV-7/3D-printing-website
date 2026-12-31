@@ -20,7 +20,6 @@ const SHOWCASE = ["Drying rack clips", "Welsh dragon phone case", "Art nouveau f
 const DESIGN = {
   detailsLabel: "What did you design?",
   detailsPlaceholder: "e.g. Name keyring for Maya, pink letters on a white base.",
-  filesHint: "(STL or 3MF from the designer)",
   submitLabel: "Send my design",
   titlePrefix: "Design your own: ",
 };
@@ -41,7 +40,7 @@ export function Quote() {
           <p className="eyebrow">Free quote</p>
           <h2 className="mt-3 text-3xl font-bold sm:text-4xl">What do you need printed?</h2>
           <p className="mt-4 text-ink/65 sm:text-lg">
-            The more detail the better, but a rough description is enough to get started.
+            Drop in a file to see the price. No file? A photo or a few words is enough to get started.
           </p>
           <ul className="mt-6 grid grid-cols-4 gap-2 sm:gap-3 lg:grid-cols-2">
             {SHOWCASE.map((w) => (
