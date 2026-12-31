@@ -4,7 +4,7 @@ import { clsx } from "clsx";
 import { track } from "@vercel/analytics";
 import { models, MODELS_REPO } from "./catalog.js";
 import { FILAMENTS } from "./ready.js";
-import { CATEGORIES, MAKERWORLD } from "./profile.js";
+import { CATEGORIES, MAKERWORLD, priceLabel } from "./profile.js";
 import { ShortPlayer } from "../components/ShortPlayer.jsx";
 import { site } from "../../site.config.js";
 
@@ -39,11 +39,12 @@ const defaultColours = (m) => Object.fromEntries((m.colours || []).map((c) => [c
 // Fills in the quote form with the model and takes them there. `picked` is
 // {colours: {slot: filament}, text} for the ready-to-print models.
 function requestPrint(m, sizeMm, picked) {
+  const { pack } = picked;
   track("Get this printed", { model: m.id });
   const choices = m.colours
     ? `\nColours: ${m.colours.map((c) => `${c.label} ${FILAMENTS[picked.colours[c.slot]].name.toLowerCase()}`).join(", ")}.${m.personal ? `\n${m.personal.label}: ${picked.text.trim() || "(please fill in)"}` : ""}\n`
     : " ";
-  const details = `I'd like this printed: ${m.name} (${m.collection}) from the 3D models page${m.price ? ` (listed at $${m.price} in ${priceMaterial(m)})` : ""}${sizeMm ? `, about ${sizeMm.join(" × ")} mm${m.scale ? ` (${m.scale} scale)` : ""}` : ""}.${choices}How many / any changes: `;
+  const details = `I'd like this printed: ${m.name} (${m.collection}) from the 3D models page${pack ? `, ${pack.name.toLowerCase()} (listed at $${pack.price} in ${priceMaterial(m)})` : m.price ? ` (listed at $${m.price} in ${priceMaterial(m)})` : ""}${sizeMm ? `, about ${sizeMm.join(" × ")} mm${m.scale ? ` (${m.scale} scale)` : ""}` : ""}.${choices}${pack ? "Which ones" : "How many"} / any changes: `;
   try {
     sessionStorage.setItem("quote-prefill", JSON.stringify({ details, ...(m.colours && { material: priceMaterial(m) }) }));
   } catch {
@@ -86,6 +87,7 @@ function Viewer({ model, onClose }) {
   const stageRef = useRef(null);
   const [colours, setColours] = useState(() => defaultColours(model));
   const [text, setText] = useState("");
+  const [pack, setPack] = useState(model.packs?.[0]);
   const [state, setState] = useState({ loading: Boolean(model.file) });
   const [watching, setWatching] = useState(false);
   const photos = model.photos || [];
@@ -249,9 +251,28 @@ function Viewer({ model, onClose }) {
             <p className="text-lg font-semibold">{model.name}</p>
             {state.sizeMm && <p className="text-sm text-ink/55">{model.scale ? `${model.scale} scale, about` : "About"} {state.sizeMm.join(" × ")} mm</p>}
             {model.listed && !model.price && <p className="mt-1 text-sm text-ink/55">Priced on request</p>}
+            {model.packs && (
+              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="How many">
+                {model.packs.map((p) => (
+                  <button
+                    key={p.name}
+                    type="button"
+                    aria-pressed={pack === p}
+                    onClick={() => setPack(p)}
+                    className={clsx(
+                      "rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 ring-inset transition",
+                      pack === p ? "bg-ink text-white ring-ink" : "bg-white ring-ink/15 hover:ring-ink/40",
+                    )}
+                  >
+                    {p.name}, ${p.price}
+                  </button>
+                ))}
+              </div>
+            )}
             {model.price && (
               <p className="mt-1 text-sm">
-                <span className="font-semibold text-ink">${model.price}</span>{" "}
+                {model.pieces && <span className="text-ink/75">{model.pieces}, </span>}
+                <span className="font-semibold text-ink">${pack ? pack.price : model.price}</span>{" "}
                 <span className="text-ink/55">printed in {priceMaterial(model)}, before tax</span>
               </p>
             )}
@@ -273,7 +294,7 @@ function Viewer({ model, onClose }) {
                 <ShoppingBag size={16} /> Buy on Etsy
               </a>
             )}
-            <button type="button" onClick={() => requestPrint(model, state.sizeMm || model.sizeMm, { colours, text })} className="btn-primary">
+            <button type="button" onClick={() => requestPrint(model, state.sizeMm || model.sizeMm, { colours, text, pack })} className="btn-primary">
               {model.etsy ? "Custom version" : model.price ? "Get this printed" : "Ask for a price"} <ArrowRight size={16} />
             </button>
           </div>
@@ -422,7 +443,7 @@ export function ModelsPage() {
                       <span className="flex flex-1 items-end justify-between gap-3 p-3 sm:p-5">
                         <span className="min-w-0">
                           <span className="mt-0.5 block text-sm font-semibold leading-snug sm:mt-0 sm:text-lg">{m.name}</span>
-                          <span className="mt-0.5 block text-sm font-semibold text-ink/70 sm:text-base">{m.price ? `$${m.price}` : "Ask for a price"}</span>
+                          <span className="mt-0.5 block text-sm font-semibold text-ink/70 sm:text-base">{priceLabel(m)}</span>
                         </span>
                         <span className="hidden flex-none text-sm font-semibold text-ink/60 group-hover:text-flame sm:block">See it</span>
                       </span>

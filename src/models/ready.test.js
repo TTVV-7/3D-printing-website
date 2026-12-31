@@ -35,5 +35,10 @@ test("every model in the shop has its photos, a MakerWorld page and a collection
     assert.ok(Number.isInteger(m.makerworld), m.id);
     assert.ok(m.collection && m.about, m.id);
     assert.ok(m.price === undefined || m.price >= 10, `${m.id} is under the $10 minimum`);
+    // A bigger pack costs more in all and less each.
+    for (const [i, p] of (m.packs || []).entries()) {
+      const last = m.packs[i - 1];
+      if (last) assert.ok(p.price > last.price && p.price / p.count < last.price / last.count, `${m.id}: ${p.name}`);
+    }
   }
 });
