@@ -17,6 +17,8 @@
 //   packs      sizes to pick from, smallest first, instead of price: each has
 //              a name and a price, and a count if it's more of the same
 //   makerworld its MakerWorld model number; `snapmaker` its Snapmaker Space page
+//   etsy       its Etsy listing: "Buy on Etsy" becomes the way to buy it, so keep the
+//              packs and prices here the same as there
 //   file, mb   optional 3D view, as in catalog.js
 export const IN_SHOP = ["unhinged-ducks", "world-drive-coasters"];
 
@@ -37,13 +39,15 @@ export const CATEGORIES = [
 export const profile = [
   {
     id: "unhinged-ducks", name: "Unhinged little ducks", collection: MAGNETS, search: "Funny duck fridge magnets, 5 or 10",
-    about: "Ten tiny yellow ducks for the fridge, and only one of them is behaving. The rest: big bum, long neck, screaming, two-headed, chonky, melting, diving, pointy hat and dino duck. Get any five or all ten. Flat backs with a magnet in each, so they sit upright on the door.",
-    photos: ["/work/shop/ducks-white.webp", "/work/shop/fridge-ducks-1.webp"], packs: [{ name: "Any 5 ducks", count: 5, price: 10 }, { name: "All 10 ducks", count: 10, price: 18 }], makerworld: 3977524,
+    about: "Ten tiny yellow ducks for the fridge, and only one of them is behaving. The rest: big bum, long neck, screaming, two-headed, chonky, melting, diving, pointy hat and dino duck. The set of five is the regular, big bum, screaming, two-headed and melting ducks. Flat backs with a magnet in each, so they sit upright on the door.",
+    photos: ["/work/shop/ducks-white.webp", "/work/shop/fridge-ducks-1.webp"], packs: [{ name: "5 ducks", count: 5, price: 10 }, { name: "All 10 ducks", count: 10, price: 18 }], makerworld: 3977524,
+    etsy: "https://www.etsy.com/ca/listing/4652672095",
   },
   {
     id: "world-drive-coasters", name: "World Drive coasters", collection: HOME, search: "3D printed coaster set with holder",
     about: "Four drink coasters with a flush four-colour picture on the front and a message on the back. Add the black skyline holder to keep them stacked. The designs are a highway truck, a tugboat, a moon rover and a flying saucer. Each is 100 mm across. PLA can soften under a very hot mug, so ask for PETG if yours will hold hot drinks.",
     photos: ["/work/shop/coasters-white-holder.webp", "/work/shop/coasters-white-fronts.webp", "/work/shop/coasters-white-backs.webp", "/work/shop/coasters-1.webp"], packs: [{ name: "4 coasters", price: 24 }, { name: "4 with holder", price: 30 }], makerworld: 3955806,
+    etsy: "https://www.etsy.com/ca/listing/4650779624",
     snapmaker: "https://space.snapmaker.com/en/model/66068-world-drive-coasters-with-skyline-holder",
   },
   {

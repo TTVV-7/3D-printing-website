@@ -5,7 +5,7 @@ import { track } from "@vercel/analytics";
 import { models, MODELS_REPO } from "./catalog.js";
 import { FILAMENTS } from "./ready.js";
 import { MAKERWORLD, priceLabel, shopCategories, SMALL_SHOP } from "./profile.js";
-import { ShopCards } from "./ShopCards.jsx";
+import { EtsyButton, ShopCards } from "./ShopCards.jsx";
 import { ShortPlayer } from "../components/ShortPlayer.jsx";
 import { quoteShipping, site } from "../../site.config.js";
 import { shippingWords } from "../lib/quoteShipping.js";
@@ -19,6 +19,7 @@ import { shippingWords } from "../lib/quoteShipping.js";
 
 const SHOWN = models.filter((m) => m.show);
 const LISTED = SHOWN.filter((m) => m.listed);
+const ALL_ON_ETSY = LISTED.every((m) => m.etsy);
 const COLLECTIONS = ["All", ...shopCategories.map((c) => c.name)];
 const pathOf = (m) => (m ? `/models/${m.id}/` : "/models/");
 const fromPath = () => SHOWN.find((m) => location.pathname.replace(/\/+$/, "") === `/models/${m.id}`) || null;
@@ -46,7 +47,7 @@ function requestPrint(m, sizeMm, picked) {
   const choices = m.colours
     ? `\nColours: ${m.colours.map((c) => `${c.label} ${FILAMENTS[picked.colours[c.slot]].name.toLowerCase()}`).join(", ")}.${m.personal ? `\n${m.personal.label}: ${picked.text.trim() || "(please fill in)"}` : ""}\n`
     : " ";
-  const details = `I'd like this printed: ${m.name} (${m.collection}) from the 3D models page${pack ? `, ${pack.name.toLowerCase()} (listed at $${pack.price} in ${priceMaterial(m)})` : m.price ? ` (listed at $${m.price} in ${priceMaterial(m)})` : ""}${sizeMm ? `, about ${sizeMm.join(" × ")} mm${m.scale ? ` (${m.scale} scale)` : ""}` : ""}.${choices}${pack?.count ? "Which ones" : "How many"} / any changes: `;
+  const details = `I'd like this printed: ${m.name} (${m.collection}) from the 3D models page${pack ? `, ${pack.name.toLowerCase()} (listed at $${pack.price} in ${priceMaterial(m)})` : m.packs ? ` (listed at ${priceLabel(m)})` : m.price ? ` (listed at $${m.price} in ${priceMaterial(m)})` : ""}${sizeMm ? `, about ${sizeMm.join(" × ")} mm${m.scale ? ` (${m.scale} scale)` : ""}` : ""}.${choices}${pack?.count ? "Which ones" : "How many"} / any changes: `;
   try {
     sessionStorage.setItem("quote-prefill", JSON.stringify({ details, ...(m.colours && { material: priceMaterial(m) }) }));
   } catch {
@@ -89,7 +90,7 @@ function Viewer({ model, onClose }) {
   const stageRef = useRef(null);
   const [colours, setColours] = useState(() => defaultColours(model));
   const [text, setText] = useState("");
-  const [pack, setPack] = useState(model.packs?.[0]);
+  const [pack, setPack] = useState(model.etsy ? undefined : model.packs?.[0]);
   const [state, setState] = useState({ loading: Boolean(model.file) });
   const [watching, setWatching] = useState(false);
   const photos = model.photos || [];
@@ -253,7 +254,7 @@ function Viewer({ model, onClose }) {
             <p className="text-lg font-semibold">{model.name}</p>
             {state.sizeMm && <p className="text-sm text-ink/55">{model.scale ? `${model.scale} scale, about` : "About"} {state.sizeMm.join(" × ")} mm</p>}
             {model.makerworld && !model.price && <p className="mt-1 text-sm text-ink/55">Priced on request</p>}
-            {model.packs && (
+            {model.packs && !model.etsy && (
               <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Pick a set">
                 {model.packs.map((p) => (
                   <button
@@ -271,7 +272,13 @@ function Viewer({ model, onClose }) {
                 ))}
               </div>
             )}
-            {model.price && (
+            {model.etsy && (
+              <p className="mt-1 text-sm">
+                <span className="font-semibold text-ink">{priceLabel(model)}</span>{" "}
+                <span className="text-ink/55">on Etsy, plus ${quoteShipping.tiers[0].price} shipping in Canada</span>
+              </p>
+            )}
+            {model.price && !model.etsy && (
               <p className="mt-1 text-sm">
                 {model.pieces && <span className="text-ink/75">{model.pieces}, </span>}
                 <span className="font-semibold text-ink">${pack ? pack.price : model.price}</span>{" "}
@@ -285,19 +292,9 @@ function Viewer({ model, onClose }) {
                 <Play size={16} fill="currentColor" /> Watch it print
               </button>
             )}
-            {model.etsy && (
-              <a
-                href={model.etsy}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => track("Buy on Etsy", { model: model.id })}
-                className="btn-outline-dark"
-              >
-                <ShoppingBag size={16} /> Buy on Etsy
-              </a>
-            )}
-            <button type="button" onClick={() => requestPrint(model, state.sizeMm || model.sizeMm, { colours, text, pack })} className="btn-primary">
-              {model.etsy ? "Custom version" : model.price ? "Get this printed" : "Ask for a price"} <ArrowRight size={16} />
+            {model.etsy && <EtsyButton model={model} />}
+            <button type="button" onClick={() => requestPrint(model, state.sizeMm || model.sizeMm, { colours, text, pack })} className={model.etsy ? "btn-outline-dark" : "btn-primary"}>
+              {model.etsy ? "Other colours or pickup" : model.price ? "Get this printed" : "Ask for a price"} <ArrowRight size={16} />
             </button>
           </div>
         </div>
@@ -339,7 +336,7 @@ export function ModelsPage() {
           <p className="eyebrow text-flame">Shop</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-bold sm:text-6xl">My designs, printed for you.</h1>
           <p className="mt-5 max-w-2xl text-white/70 sm:text-lg">
-            Made to order in Vancouver and shipped across Canada. Pick a set and I'll print it.
+            Made to order in Vancouver and shipped across Canada.{ALL_ON_ETSY ? " You can buy them in my Etsy shop." : " Pick a set and I'll print it."}
           </p>
           <p className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium">
             {[["MakerWorld", site.social.makerworld], ["Snapmaker Space", site.social.snapmaker]].map(
@@ -436,11 +433,20 @@ export function ModelsPage() {
           </section>
           ))}
 
+          {ALL_ON_ETSY ? (
+          <p className="mt-10 max-w-2xl text-sm text-ink/60">
+            You buy on Etsy and I print and mail it from Vancouver. Shipping is ${quoteShipping.tiers[0].price} anywhere in Canada. Want other
+            colours, or free pickup in Vancouver or Burnaby?{" "}
+            <a href="/#quote" className="font-medium text-ink underline decoration-flame underline-offset-4 hover:text-flame">Ask me</a>{" "}
+            instead. Prices are in CAD, and photos are of real prints, so you'll see fine layer lines.
+          </p>
+          ) : (
           <p className="mt-10 max-w-2xl text-sm text-ink/60">
             Prices are in CAD for the colours in the photos, before tax. Shipping is {SMALL_SHOP ? `$${quoteShipping.tiers[0].price} anywhere in Canada for a small order` : shippingWords}, or pick up free in Vancouver
             or Burnaby. Want other colours? Ask, and I'll confirm the price when I reply. Photos are of real prints, so you'll
             see fine layer lines.
           </p>
+          )}
 
           <p className="mt-4 max-w-2xl text-sm text-ink/60">
             Want something like these, but your own? I design custom parts and gifts from a photo, a sketch or a few

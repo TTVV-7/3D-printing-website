@@ -87,7 +87,7 @@ for (const m of shown) {
   if (m.preview) html = html.replace(/\s*<meta property="og:image:(width|height)"[^>]*>/g, "");
   html = html
     .replace("</head>", () => `  <script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>\n  </head>`)
-    .replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript>\n      <h1>${esc(m.name)}</h1>\n      <p>${esc(description)}</p>\n      <p>To order one, email <a href="mailto:${esc(site.email)}">${esc(site.email)}</a>.</p>\n    </noscript>`);
+    .replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript>\n      <h1>${esc(m.name)}</h1>\n      <p>${esc(description)}</p>\n      ${m.etsy ? `<p><a href="${esc(m.etsy)}">Buy it on Etsy</a></p>\n      ` : ""}<p>To order one, email <a href="mailto:${esc(site.email)}">${esc(site.email)}</a>.</p>\n    </noscript>`);
 
   const dir = new URL(`${m.id}/`, dist);
   await mkdir(dir, { recursive: true });
