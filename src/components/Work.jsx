@@ -1,5 +1,7 @@
-import { Play } from "lucide-react";
+import { useState } from "react";
+import { Expand, Play } from "lucide-react";
 import { work } from "../work.js";
+import { WorkViewer } from "./WorkViewer.jsx";
 
 // Desktop grid is 3 columns. The first photo is a 2x2 feature tile with the
 // next two stacked beside it; after that, photos flow in rows of 3 (`wide`
@@ -22,13 +24,15 @@ function tileSpans(items) {
 
 export function Work() {
   const spans = tileSpans(work);
+  // Which photo is open full screen (WorkViewer), or null.
+  const [open, setOpen] = useState(null);
   return (
-    <section id="work" className="py-20 sm:py-28">
+    <section id="work" className="py-16 sm:py-24">
       <div className="container-page">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
             <p className="eyebrow">Recent work</p>
-            <h2 className="mt-3 text-4xl font-bold sm:text-5xl">Fresh off the build plate.</h2>
+            <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Fresh off the build plate.</h2>
           </div>
           <a href="#quote" className="btn-outline-dark self-start sm:self-auto">
             Start your project
@@ -48,8 +52,19 @@ export function Work() {
                 style={item.focus ? { objectPosition: item.focus } : undefined}
                 className={`${item.wide ? "aspect-[12/5]" : "aspect-[4/3]"} w-full object-cover transition duration-500 group-hover:scale-[1.03] md:aspect-auto md:h-full`}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/10 to-transparent" />
-              <figcaption className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-5 text-white">
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/10 to-transparent" />
+              {/* The whole tile opens the photo; the video button sits above it. */}
+              <button
+                type="button"
+                onClick={() => setOpen(i)}
+                className="absolute inset-0 z-10 cursor-zoom-in focus-visible:outline focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-flame"
+                aria-label={`Open photo: ${item.title}`}
+              >
+                <span className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-ink/50 text-white opacity-0 transition group-hover:opacity-100">
+                  <Expand size={16} />
+                </span>
+              </button>
+              <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-5 text-white">
                 <div>
                   <p className="font-mono text-[11px] uppercase tracking-widest text-white/60">{item.kind}</p>
                   <p className="font-display text-lg font-semibold leading-tight">{item.title}</p>
@@ -59,7 +74,7 @@ export function Work() {
                     href={item.video}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-flame text-white hover:bg-flame-600"
+                    className="pointer-events-auto relative z-20 flex h-10 w-10 flex-none items-center justify-center rounded-full bg-flame text-white hover:bg-flame-600"
                     aria-label={`Watch a video of ${item.title}`}
                   >
                     <Play size={16} className="ml-0.5" fill="currentColor" />
@@ -70,6 +85,7 @@ export function Work() {
           ))}
         </div>
       </div>
+      {open !== null && <WorkViewer items={work} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
     </section>
   );
 }
