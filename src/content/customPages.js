@@ -59,13 +59,13 @@ export const customPages = [
     sections: [
       { h2: "What makes a good magnet", list: ["One clear subject: a tree, a building, a boat, a dog.", "Two to four colours with strong contrast.", "About 40 to 80 mm across, big enough to read from across a kitchen.", "A name or place engraved in the back, if you like."] },
       { h2: "For shops, events and visitors", paras: [`Magnets are light, flat and easy to post, which makes them handy to sell or give away. A plate of them prints in one go, and the price for each comes down with more: ${bulk}.`, "Your own place works better than a stock picture. A lighthouse, a storefront or a ridge line people know will beat a generic souvenir."] },
-      { h2: "Ready-made ones", paras: ["If you only want a few, the shop has trees, ducks, fossils and camper vans ready to order."] },
+      { h2: "Ready-made ones", paras: ["If you only want a few, the shop has little yellow ducks in sets of five or ten, each one less well behaved than the last."] },
     ],
     faq: [
       { q: "Are they safe for small children?", a: "No. Small magnets are dangerous if swallowed, so keep these out of reach of young children and pets." },
       { q: "Can you make one from a photo?", a: `Yes, if the subject is simple. It's drawn from your photo as a custom design, ${design} a design, and you see it before it prints.` },
     ],
-    cta: { href: "/shop/fridge-magnets/", label: "See the magnets in the shop" },
+    cta: { href: "/models/unhinged-ducks/", label: "See the duck magnets" },
     related: ["/work/pnw-tree-magnets/", "/shop/fridge-magnets/", "/custom/business-gifts/"],
   },
   {

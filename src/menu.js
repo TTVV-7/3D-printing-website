@@ -1,7 +1,7 @@
 // The three-line menu (src/components/Header.jsx), on every page. All of it is
 // in the page's HTML, open or closed, so search engines can follow each link.
 // src/menu.test.js checks that every address here is a real page.
-import { CATEGORIES, profile } from "./models/profile.js";
+import { inShop, shopCategories, SMALL_SHOP } from "./models/profile.js";
 import { site, reviews } from "../site.config.js";
 
 // Always open at the top of the menu; the groups below fold away.
@@ -14,15 +14,16 @@ export const top = [
   { href: "/design/", label: "Free 3D designer" },
 ];
 
+const gridfinity = { href: "/gridfinity/", label: "Gridfinity bins and baseplates" };
+const modelLink = (m) => ({ href: `/models/${m.id}/`, label: m.name });
+
 export const menu = [
-  ...CATEGORIES.map((c) => ({
+  ...(SMALL_SHOP ? [{ title: "Shop", href: "/models/", links: inShop.map(modelLink) }] : []),
+  ...shopCategories.map((c) => ({
     title: c.name,
     href: c.path,
     links: [
-      ...profile
-        .filter((m) => m.show && m.collection === c.name)
-        .map((m) => ({ href: `/models/${m.id}/`, label: m.name })),
-      ...(c.slug === "storage" ? [{ href: "/gridfinity/", label: "Gridfinity bins and baseplates" }] : []),
+      ...inShop.filter((m) => m.collection === c.name).map(modelLink),
     ],
   })),
   {
@@ -42,6 +43,7 @@ export const menu = [
       { href: "/custom/game-pieces/", label: "Board game pieces" },
       { href: "/custom/signs/", label: "Signs and nameplates" },
       { href: "/custom/small-batches/", label: "Small batches" },
+      gridfinity,
     ],
   },
   {

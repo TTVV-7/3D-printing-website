@@ -1,7 +1,9 @@
-import { priceLabel } from "../models/profile.js";
+import { inShop, priceLabel, SMALL_SHOP } from "../models/profile.js";
+import { ShopCards } from "../models/ShopCards.jsx";
 import { shelves } from "../models/shelves.js";
 
-// The home page's shop: one shelf per category.
+// The home page's shop: one shelf per category, or just the things on sale
+// while there are only a few.
 export function ShopShelves() {
   return (
     <section id="shop" className="bg-paper-dark py-14 sm:py-20">
@@ -9,11 +11,12 @@ export function ShopShelves() {
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
           <div>
             <h2 className="text-3xl font-bold sm:text-4xl">Shop</h2>
-            <p className="mt-2 text-ink/70 sm:text-lg">My own designs, made to order in the colours you pick.</p>
+            <p className="mt-2 text-ink/70 sm:text-lg">My own designs, printed to order in Vancouver.</p>
           </div>
-          <a href="/models/" className="btn-outline-dark">See the whole shop</a>
+          <a href="/models/" className="btn-outline-dark">See the shop</a>
         </div>
 
+        {SMALL_SHOP && <ShopCards items={inShop} />}
         {shelves.map((s) => (
           <div key={s.slug} className="mt-9">
             <div className="flex items-baseline justify-between gap-4 border-t border-ink/15 pt-4">
