@@ -8,6 +8,7 @@ import { execSync } from "node:child_process";
 import { site, reviews, pricing, stickers, gridfinity } from "./site.config.js";
 import { FAQ as gridfinityFaq } from "./src/gridfinity/faq.js";
 import { models } from "./src/models/catalog.js";
+import { priceLabel } from "./src/models/profile.js";
 
 // Quote requests, uploads and portfolio data are served by the existing store
 // backend (filament-shopping). In production vercel.json proxies /api there;
@@ -263,7 +264,7 @@ function llmsTxt() {
     .map((s) => `- **${s.title}** (${s.price} ${s.unit}): ${s.body} ${s.includes.join(". ")}.`)
     .join("\n");
   const shown = models.filter((m) => m.listed);
-  const collections = [...new Set(shown.map((m) => m.collection).filter(Boolean))];
+  const shopHas = shown.map((m) => `${m.name}: ${priceLabel(m)}`);
   const links = [
     reviews.googleUrl && `- [Google reviews](${reviews.googleUrl})`,
     ...Object.entries(site.social || {})
@@ -280,7 +281,7 @@ function llmsTxt() {
     "",
     ...areaKeys.map((k) => `- [${AREAS[k].h1}](${url}${areaPath(k)}): ${AREAS[k].description}`),
     "",
-    ...[["What we make to order", "custom"], ["Shop categories", "shop"], ["Guides", "guides"], ["Projects", "work"]].flatMap(([name, section]) => [
+    ...[["What we make to order", "custom"], ["Shop categories", "shop"], ["Guides", "guides"], ["Projects", "work"]].filter(([, section]) => contentPages.some((p) => p.section === section)).flatMap(([name, section]) => [
       `## ${name}`,
       "",
       ...contentPages.filter((p) => p.section === section).map((p) => `- [${p.h1}](${url}${p.path}): ${p.description}`),
@@ -303,7 +304,7 @@ function llmsTxt() {
     `- [Custom 3D printing](${url}/custom/): send a file, photo or sketch; past jobs, prices and materials`,
     `- [Custom stickers](${url}/stickers/)`,
     `- [Gridfinity](${url}/gridfinity/): 3D-printed Gridfinity baseplates and spacers made to fit a drawer (enter its size for the grid and price; $${gridfinity.perCell.toFixed(2)} a baseplate cell, $${gridfinity.spacer.toFixed(2)} a spacer), bins in standard sizes from $${gridfinity.bins[0].prices[0]}, up to four colours and a label, icon, pattern or logo inlaid inside or under each bin at no extra cost, and custom bins quoted on request`,
-    `- [3D models shop](${url}/models/): the designs published on MakerWorld and Snapmaker Space, printed to order${collections.length ? ` (${collections.join(", ")})` : ""}`,
+    `- [3D models shop](${url}/models/): our own designs, printed to order. ${shopHas.join("; ")}`,
     `- [Designer](${url}/design/): free parametric CAD in the browser, no account needed. Every step stays in an editable history, so changing one size rebuilds the part. Sketch with constraints and driving dimensions, extrude, fillet and chamfer edges, add names in 48 typefaces, threads, dowels, inserts, magnet pockets, Gridfinity bins and screw-top jars, in up to four colours (by part, painted face or layer height); import STL, 3MF or STEP files, download STL or 3MF, share designs in a public [gallery](${url}/gallery/), or send one for a print quote. A lightweight free alternative to apps like Shapr3D for simple printable parts (no lofts, sweeps or STEP export, and fillets only on straight edges and round rims).`,
     ...(site.designerUrl ? [`- [Classic designer](${site.designerUrl}): light-up signs, NFC fobs and phone cases`] : []),
     ...(links.length ? ["", "## Elsewhere", "", ...links] : []),

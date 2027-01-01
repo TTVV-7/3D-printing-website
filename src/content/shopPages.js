@@ -1,7 +1,8 @@
 // One page per shop category, /shop/<slug>/, with the category's models on it.
 // The models, prices and photos come from src/models/profile.js, so a new model
-// there shows up here too.
-import { CATEGORIES, profile } from "../models/profile.js";
+// there shows up here too. Off while the shop is small (SMALL_SHOP there); check
+// these words still fit what's on sale when it grows again.
+import { inShop, shopCategories } from "../models/profile.js";
 
 const words = {
   magnets: {
@@ -48,7 +49,7 @@ const words = {
   },
 };
 
-export const shopPages = CATEGORIES.map((c) => {
-  const models = profile.filter((m) => m.show && m.collection === c.name);
+export const shopPages = shopCategories.map((c) => {
+  const models = inShop.filter((m) => m.collection === c.name);
   return { section: "shop", cta: { href: "/models/", label: "See the whole shop" }, path: c.path, models: models.map((m) => m.id), photos: [], image: models[0]?.preview, ...words[c.slug] };
 });

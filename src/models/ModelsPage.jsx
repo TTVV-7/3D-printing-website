@@ -4,9 +4,11 @@ import { clsx } from "clsx";
 import { track } from "@vercel/analytics";
 import { models, MODELS_REPO } from "./catalog.js";
 import { FILAMENTS } from "./ready.js";
-import { CATEGORIES, MAKERWORLD, priceLabel } from "./profile.js";
+import { MAKERWORLD, priceLabel, shopCategories, SMALL_SHOP } from "./profile.js";
+import { ShopCards } from "./ShopCards.jsx";
 import { ShortPlayer } from "../components/ShortPlayer.jsx";
-import { site } from "../../site.config.js";
+import { quoteShipping, site } from "../../site.config.js";
+import { shippingWords } from "../lib/quoteShipping.js";
 
 // The /models page: the models Tom has published on MakerWorld and Snapmaker
 // Space (profile.js), each with photos of the real print, a 3D view where there
@@ -17,7 +19,7 @@ import { site } from "../../site.config.js";
 
 const SHOWN = models.filter((m) => m.show);
 const LISTED = SHOWN.filter((m) => m.listed);
-const COLLECTIONS = ["All", ...CATEGORIES.map((c) => c.name)];
+const COLLECTIONS = ["All", ...shopCategories.map((c) => c.name)];
 const pathOf = (m) => (m ? `/models/${m.id}/` : "/models/");
 const fromPath = () => SHOWN.find((m) => location.pathname.replace(/\/+$/, "") === `/models/${m.id}`) || null;
 const extOf = (p) => p.slice(p.lastIndexOf(".") + 1).toLowerCase();
@@ -44,7 +46,7 @@ function requestPrint(m, sizeMm, picked) {
   const choices = m.colours
     ? `\nColours: ${m.colours.map((c) => `${c.label} ${FILAMENTS[picked.colours[c.slot]].name.toLowerCase()}`).join(", ")}.${m.personal ? `\n${m.personal.label}: ${picked.text.trim() || "(please fill in)"}` : ""}\n`
     : " ";
-  const details = `I'd like this printed: ${m.name} (${m.collection}) from the 3D models page${pack ? `, ${pack.name.toLowerCase()} (listed at $${pack.price} in ${priceMaterial(m)})` : m.price ? ` (listed at $${m.price} in ${priceMaterial(m)})` : ""}${sizeMm ? `, about ${sizeMm.join(" × ")} mm${m.scale ? ` (${m.scale} scale)` : ""}` : ""}.${choices}${pack ? "Which ones" : "How many"} / any changes: `;
+  const details = `I'd like this printed: ${m.name} (${m.collection}) from the 3D models page${pack ? `, ${pack.name.toLowerCase()} (listed at $${pack.price} in ${priceMaterial(m)})` : m.price ? ` (listed at $${m.price} in ${priceMaterial(m)})` : ""}${sizeMm ? `, about ${sizeMm.join(" × ")} mm${m.scale ? ` (${m.scale} scale)` : ""}` : ""}.${choices}${pack?.count ? "Which ones" : "How many"} / any changes: `;
   try {
     sessionStorage.setItem("quote-prefill", JSON.stringify({ details, ...(m.colours && { material: priceMaterial(m) }) }));
   } catch {
@@ -92,7 +94,7 @@ function Viewer({ model, onClose }) {
   const [watching, setWatching] = useState(false);
   const photos = model.photos || [];
   // Index into photos, or null for the 3D view. Real photos come first.
-  const [photo, setPhoto] = useState(model.listed && photos.length ? 0 : null);
+  const [photo, setPhoto] = useState(model.makerworld && photos.length ? 0 : null);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -225,7 +227,7 @@ function Viewer({ model, onClose }) {
             </p>
           </div>
         )}
-        {model.listed && (
+        {model.makerworld && (
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto border-b border-ink/10 p-5 text-sm">
             <p className="text-ink/75">{model.about}</p>
             <p className="text-ink/60">
@@ -250,9 +252,9 @@ function Viewer({ model, onClose }) {
             <p className="text-xs font-medium uppercase tracking-wider text-flame">{model.collection}</p>
             <p className="text-lg font-semibold">{model.name}</p>
             {state.sizeMm && <p className="text-sm text-ink/55">{model.scale ? `${model.scale} scale, about` : "About"} {state.sizeMm.join(" × ")} mm</p>}
-            {model.listed && !model.price && <p className="mt-1 text-sm text-ink/55">Priced on request</p>}
+            {model.makerworld && !model.price && <p className="mt-1 text-sm text-ink/55">Priced on request</p>}
             {model.packs && (
-              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="How many">
+              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Pick a set">
                 {model.packs.map((p) => (
                   <button
                     key={p.name}
@@ -310,7 +312,7 @@ export function ModelsPage() {
   // Opened after the first render, so the page matches its prerendered HTML.
   const [open, setOpenState] = useState(null);
   // Everything, one heading per category, or just the chosen category.
-  const groups = CATEGORIES.filter((c) => filter === "All" || c.name === filter).map((c) => ({
+  const groups = shopCategories.filter((c) => filter === "All" || c.name === filter).map((c) => ({
     ...c,
     cards: LISTED.filter((m) => m.collection === c.name),
   }));
@@ -322,7 +324,7 @@ export function ModelsPage() {
     if (location.pathname !== pathOf(m)) history.pushState(null, "", pathOf(m));
   }
   useEffect(() => {
-    const category = CATEGORIES.find((c) => c.slug === new URLSearchParams(location.search).get("category"));
+    const category = shopCategories.find((c) => c.slug === new URLSearchParams(location.search).get("category"));
     if (category) setFilter(category.name);
     setOpenState(fromPath());
     const onPop = () => setOpenState(fromPath());
@@ -337,8 +339,7 @@ export function ModelsPage() {
           <p className="eyebrow text-flame">Shop</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-bold sm:text-6xl">My designs, printed for you.</h1>
           <p className="mt-5 max-w-2xl text-white/70 sm:text-lg">
-            The models I share on MakerWorld and Snapmaker Space, made to order in Vancouver. Pick one, tell me your
-            colours and I'll print it.
+            Made to order in Vancouver and shipped across Canada. Pick a set and I'll print it.
           </p>
           <p className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium">
             {[["MakerWorld", site.social.makerworld], ["Snapmaker Space", site.social.snapmaker]].map(
@@ -391,6 +392,8 @@ export function ModelsPage() {
             </div>
           )}
 
+          {SMALL_SHOP && <ShopCards items={LISTED} onOpen={setOpen} />}
+
           {/* Two small cards a row on phones: full-width cards made the page very long. */}
           {groups.map((g) => (
           <section key={g.slug} aria-labelledby={`category-${g.slug}`} className="mt-10 first-of-type:mt-8">
@@ -434,9 +437,9 @@ export function ModelsPage() {
           ))}
 
           <p className="mt-10 max-w-2xl text-sm text-ink/60">
-            Prices are in CAD for one of each design or set, in the colours in the photo, before tax and shipping. Black and white are free
-            and each other colour adds $1 in PLA, $2 in PETG or $5 in TPU. I'll confirm the price when I reply. Photos are of
-            real prints, so you'll see fine layer lines.
+            Prices are in CAD for the colours in the photos, before tax. Shipping is {SMALL_SHOP ? `$${quoteShipping.tiers[0].price} anywhere in Canada for a small order` : shippingWords}, or pick up free in Vancouver
+            or Burnaby. Want other colours? Ask, and I'll confirm the price when I reply. Photos are of real prints, so you'll
+            see fine layer lines.
           </p>
 
           <p className="mt-4 max-w-2xl text-sm text-ink/60">

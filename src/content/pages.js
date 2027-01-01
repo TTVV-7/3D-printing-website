@@ -493,11 +493,11 @@ export const contentPages = [
       {
         h2: "Order a set",
         paras: [
-          "The trees are in the shop, where you can pick your colours and see the price. Custom magnets with a logo, a building or a name are quoted on the quote form.",
+          "Want a set like this? Say which trees and how many on the quote form. Custom magnets with a logo, a building or a name are quoted on the quote form.",
         ],
       },
     ],
-    cta: { href: "/models/", label: "See them in the shop" },
+    cta: { href: "/custom/fridge-magnets/", label: "Custom magnets" },
     links: [{ href: "https://makerworld.com/en/models/3907154", label: "Free print files on MakerWorld" }],
     related: ["/guides/multi-colour-3d-printing/", "/work/pocket-capybaras/"],
   },
@@ -542,10 +542,9 @@ export const contentPages = [
       },
       {
         h2: "Fidgets, gifts and party favours",
-        paras: ["Flexi animals and fidgets are in the shop in your choice of colours, and they print well in batches for party favours and teacher gifts."],
+        paras: ["Flexi animals and fidgets print well in batches for party favours and teacher gifts. Say how many and which colours on the quote form."],
       },
     ],
-    cta: { href: "/models/", label: "See the shop" },
     related: ["/work/pnw-tree-magnets/", "/guides/3d-printing-cost-canada/"],
   },
   ...moreGuides,

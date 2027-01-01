@@ -3,6 +3,10 @@
 // goes up there, add it at the top here, unless it uses someone else's characters or
 // art: Tom keeps those off the shop (the Predator mask and sword, Good Kid).
 //
+// Only the ids in IN_SHOP are on sale for now (Tom, Jan 1 2027). To bring a model
+// back, add its id there. The others keep their own pages, for anyone with the
+// link, but nothing in the shop, the home page or the menu points to them.
+//
 //   id         its page address, /models/<id>/ (don't change one that's live)
 //   collection the filter it sits under
 //   about      the first sentence is also its description in search results
@@ -11,11 +15,11 @@
 //              out for "Ask for a price". Rounded to the nearest $5.
 //   pieces     what's in a set, shown beside the price
 //   packs      sizes to pick from, smallest first, instead of price: each has
-//              a name, a count and a price
-//              DRAFT prices until Tom says yes. Small one or two-colour magnet
-//              sets are $10; four-colour ones cost more, as they print slower.
+//              a name and a price, and a count if it's more of the same
 //   makerworld its MakerWorld model number; `snapmaker` its Snapmaker Space page
 //   file, mb   optional 3D view, as in catalog.js
+export const IN_SHOP = ["unhinged-ducks", "world-drive-coasters"];
+
 export const MAKERWORLD = "https://makerworld.com/en/models/";
 
 // The filters, in the order they're shown. /models/?category=<slug> opens one.
@@ -33,13 +37,13 @@ export const CATEGORIES = [
 export const profile = [
   {
     id: "unhinged-ducks", name: "Unhinged little ducks", collection: MAGNETS, search: "Funny duck fridge magnets, 5 or 10",
-    about: "Ten tiny yellow ducks for the fridge, and only one of them is behaving. The rest: big bum, long neck, screaming, two-headed, chonky, melting, diving, pointy hat and Duckzilla. Get any five or all ten. Flat backs with a magnet in each, so they sit upright on the door.",
-    photos: ["/work/shop/fridge-ducks-1.webp", "/work/shop/fridge-ducks-2.webp"], packs: [{ name: "Any 5 ducks", count: 5, price: 10 }, { name: "All 10 ducks", count: 10, price: 18 }], makerworld: 3977524,
+    about: "Ten tiny yellow ducks for the fridge, and only one of them is behaving. The rest: big bum, long neck, screaming, two-headed, chonky, melting, diving, pointy hat and dino duck. Get any five or all ten. Flat backs with a magnet in each, so they sit upright on the door.",
+    photos: ["/work/shop/ducks-white.webp", "/work/shop/fridge-ducks-1.webp"], packs: [{ name: "Any 5 ducks", count: 5, price: 10 }, { name: "All 10 ducks", count: 10, price: 18 }], makerworld: 3977524,
   },
   {
-    id: "world-drive-coasters", name: "World Drive coasters with skyline holder", collection: HOME, search: "3D printed coaster set with holder",
-    about: "Four drink coasters with a flush four-colour picture on the front, a message on the back and a skyline holder that keeps them stacked. The designs are a highway truck, a tugboat, a moon rover and a flying saucer. Each is 100 mm across. PLA can soften under a very hot mug, so ask for PETG if yours will hold hot drinks.",
-    photos: ["/work/shop/coasters-2.webp", "/work/shop/coasters-1.webp", "/work/shop/coasters-3.webp"], pieces: "4 coasters and a holder", price: 30, makerworld: 3955806,
+    id: "world-drive-coasters", name: "World Drive coasters", collection: HOME, search: "3D printed coaster set with holder",
+    about: "Four drink coasters with a flush four-colour picture on the front and a message on the back. Add the black skyline holder to keep them stacked. The designs are a highway truck, a tugboat, a moon rover and a flying saucer. Each is 100 mm across. PLA can soften under a very hot mug, so ask for PETG if yours will hold hot drinks.",
+    photos: ["/work/shop/coasters-white-holder.webp", "/work/shop/coasters-white-fronts.webp", "/work/shop/coasters-white-backs.webp", "/work/shop/coasters-1.webp"], packs: [{ name: "4 coasters", price: 24 }, { name: "4 with holder", price: 30 }], makerworld: 3955806,
     snapmaker: "https://space.snapmaker.com/en/model/66068-world-drive-coasters-with-skyline-holder",
   },
   {
@@ -126,11 +130,18 @@ export const profile = [
     about: "A flat, low lamp base for a small lamp or pendant socket. 70 mm across and 13 mm high, with a 32 mm opening for an E27 socket cup. The photo shows it under a shade; the price is for the base only, without the shade or wiring.",
     photos: ["/work/shop/lamp-1.webp"], price: 10, makerworld: 2853069,
   },
-].map((m) => ({ show: true, listed: true, preview: m.photos[0] || null, ...(m.packs && { price: m.packs[0].price }), ...m }));
+].map((m) => ({ show: true, listed: IN_SHOP.includes(m.id), preview: m.photos[0] || null, ...(m.packs && { price: m.packs[0].price }), ...m }));
 
-// The price as the shop shows it: "5 for $10, 10 for $18", "Set of 5, $10", "$20".
+// What's on sale. With only a few things there are no categories: the shop is one
+// short row, and the category pages (/shop/<slug>/) and menu groups are off
+// (cloudflare/write-headers.mjs sends those addresses to the shop).
+export const inShop = profile.filter((m) => m.listed);
+export const SMALL_SHOP = inShop.length <= 4;
+export const shopCategories = SMALL_SHOP ? [] : CATEGORIES.filter((c) => inShop.some((m) => m.collection === c.name));
+
+// The price as the shop shows it: "5 for $10, 10 for $18", "4 coasters $24", "Set of 5, $10", "$20".
 export function priceLabel(m) {
-  if (m.packs) return m.packs.map((p) => `${p.count} for $${p.price}`).join(", ");
+  if (m.packs) return m.packs.map((p) => (p.count ? `${p.count} for $${p.price}` : `${p.name} $${p.price}`)).join(", ");
   if (!m.price) return "Ask for a price";
   return m.pieces ? `${m.pieces}, $${m.price}` : `$${m.price}`;
 }

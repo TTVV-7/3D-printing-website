@@ -212,7 +212,7 @@ export const moreGuides = [
     ],
     faq: [
       { q: "Can you ship it straight to them?", a: "Yes, anywhere in Canada. Say it's a gift when you order." },
-      { q: "What's the least I can spend?", a: `Custom orders start at ${money(estimate.orderMinimum)}, and several things in the shop are about that.` },
+      { q: "What's the least I can spend?", a: `Custom orders start at ${money(estimate.orderMinimum)}, and the shop starts at about the same.` },
     ],
     cta: { href: "/models/", label: "See the shop" },
     related: ["/custom/relief-maps/", "/shop/fridge-magnets/", "/custom/pet-tags/"],
