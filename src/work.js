@@ -9,6 +9,14 @@
 // `gallery: true` also shows the photo on /gallery/, under "Off our printers".
 export const work = [
   {
+    title: "City shuttle bus",
+    kind: "10 cm long, four colours in one print",
+    photo: "/work/shuttle-bus.webp",
+    focus: "52% center",
+    alt: "3D-printed model of a city shuttle bus held in a hand: blue roof, grey and blue sides with a yellow stripe, black bonnet and a yellow 68 on its front sign",
+    gallery: true,
+  },
+  {
     title: "Good Kid figurine",
     kind: "Designed & printed, multi-colour",
     photo: "/work/good-kid-figurine.webp",
@@ -46,6 +54,42 @@ export const work = [
     kind: "Topographic relief map",
     photo: "/work/vancouver-mountains-3.webp",
     alt: "Angled view of the printed Vancouver relief map showing raised North Shore mountains",
+  },
+  {
+    title: "Flying saucer magnet",
+    kind: "Glow-in-the-dark fridge magnet",
+    photo: "/work/glow-saucer.webp",
+    alt: "3D-printed fridge magnet of a flying saucer with an alien in its dome, lifting a black and white cow in a pale green glow-in-the-dark beam",
+    gallery: true,
+  },
+  {
+    title: "Semi truck magnet",
+    kind: "Glow-in-the-dark fridge magnet",
+    photo: "/work/glow-truck.webp",
+    alt: "3D-printed fridge magnet of a white semi truck with grey exhaust stacks, pale green glow-in-the-dark lights and a glowing base",
+    gallery: true,
+  },
+  {
+    title: "Moon magnet",
+    kind: "Glow-in-the-dark fridge magnet",
+    photo: "/work/glow-moon.webp",
+    alt: "3D-printed Moon fridge magnet with raised craters in pale green glow-in-the-dark plastic and dark seas in black and grey",
+    gallery: true,
+  },
+  {
+    title: "Astronaut magnet",
+    kind: "Glow-in-the-dark fridge magnet",
+    photo: "/work/glow-astronaut.webp",
+    alt: "3D-printed fridge magnet of an astronaut in a white suit reaching up to a pale green glow-in-the-dark star",
+    gallery: true,
+  },
+  {
+    title: "Mountain wall holder",
+    kind: "Two colours, hangs on pegboard",
+    photo: "/work/mountain-plate-holder.webp",
+    focus: "center bottom",
+    alt: "White 3D-printed holder with yellow mountains, sun and trees on its front, hanging on a pegboard and holding a black printer plate",
+    gallery: true,
   },
   {
     title: "PNW tree magnets",
@@ -157,13 +201,13 @@ export const work = [
 ];
 
 // The home page's Custom work (src/components/CustomWork.jsx): a square tile
-// twice the size, four small ones, then two wide ones. Jobs made for someone,
-// with no customer's name showing. What's in the shop isn't repeated here.
+// twice the size, four small ones, then four wide ones. No customer's name
+// showing. What's in the shop isn't repeated here.
 const from = (title, more) => ({ ...work.find((w) => w.title === title), ...more });
 export const customWork = [
-  from("Downtown Vancouver, framed", { title: "Downtown Vancouver, for a wall", focus: "center 40%" }),
+  from("City shuttle bus"),
   from("Drying rack clips", { title: "Clips for a drying rack", focus: "78% center" }),
-  from("Media keys", { title: "Keycaps that light up" }),
+  from("Flying saucer magnet", { title: "Glow-in-the-dark magnet", focus: "42% center" }),
   {
     title: "Unicycle stand",
     kind: "Holds an electric unicycle upright",
@@ -172,6 +216,8 @@ export const customWork = [
     alt: "Black 3D-printed stand holding an electric unicycle upright on a wood floor",
   },
   from("Iris iPad holder"),
+  from("Downtown Vancouver, framed", { title: "Downtown Vancouver, for a wall", focus: "center 40%" }),
+  from("Media keys", { title: "Keycaps that light up" }),
   from("Multi-colour cosplay mask", { title: "Cosplay mask", focus: "center 45%" }),
   from("Vancouver & North Shore mountains", { title: "North Shore relief map", focus: "center 52%" }),
 ];
