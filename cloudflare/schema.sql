@@ -115,3 +115,9 @@ CREATE TABLE IF NOT EXISTS monthly (id TEXT PRIMARY KEY, kind TEXT NOT NULL, wha
 CREATE TABLE IF NOT EXISTS filament (id TEXT PRIMARY KEY, date TEXT NOT NULL, brand TEXT NOT NULL, material TEXT NOT NULL, variety TEXT NOT NULL DEFAULT '', colour TEXT NOT NULL DEFAULT '', grams INTEGER NOT NULL, spools INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS filament_used (key TEXT PRIMARY KEY, grams INTEGER NOT NULL, counted TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS printers (id TEXT PRIMARY KEY, name TEXT NOT NULL, ordered TEXT, arrived TEXT);
+
+-- Stripe payment links made from quotes (cloudflare/payment-links.js, which
+-- also makes this table on first use). `orders` is a JSON list of order ids;
+-- `cents` is the total and `pst_cents` the PST in it. `live` is 0 for links made
+-- with the test key. Status: open, paid or off.
+CREATE TABLE IF NOT EXISTS payment_links (id TEXT PRIMARY KEY, url TEXT NOT NULL, email TEXT NOT NULL, orders TEXT NOT NULL, cents INTEGER NOT NULL, pst_cents INTEGER NOT NULL, live INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL DEFAULT (datetime('now')), checked_at TEXT, paid_at TEXT);

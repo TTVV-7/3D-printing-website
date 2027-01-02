@@ -282,6 +282,14 @@ export const quoteShipping = {
   solidGuess: 0.25,
 };
 
+// Tax added to payment links (src/lib/payLink.js). Prices everywhere else on
+// the site are before tax. Put your PST number in pstNumber and it's printed on
+// the PST line customers see when they pay.
+export const salesTax = {
+  pstRate: 0.07,
+  pstNumber: "",
+};
+
 // Customer reviews. The section (and its nav link) stays hidden until there's at
 // least one review or one link. Copy reviews word-for-word from where they were left
 // and only post ones you have permission to share -- first name + initial is plenty.
