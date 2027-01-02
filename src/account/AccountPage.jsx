@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowRight, Box, CheckCircle2, ChevronDown, Clapperboard, Download, Loader2, LogOut, Mail, Package, Paperclip, PenTool, RotateCcw, Trash2 } from "lucide-react";
 import { clsx } from "clsx";
+import { PayLink } from "./PayLink.jsx";
 import { ACCOUNTS, fetchMe, refreshMe, reorder } from "./client.js";
 import { NOT_VERIFIED, turnstileHeaders, useTurnstile } from "../lib/turnstile.js";
 
@@ -597,12 +598,25 @@ function Admin({ statuses, account }) {
   const [saved, setSaved] = useState({});
   const [filter, setFilter] = useState(() => remembered("py_admin_filter", "all"));
   const [sort, setSort] = useState(() => remembered("py_admin_sort", "newest"));
+  const [pay, setPay] = useState({ links: null });
   const load = () =>
     fetch("/api/account/orders")
       .then((r) => r.json())
       .then((d) => setOrders(d.orders || []));
+  // Payment links come on their own: Stripe being slow or down shouldn't hold
+  // up the orders. One found paid has changed its orders, so those load again.
+  const loadLinks = () =>
+    fetch("/api/account/payment-links")
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) return setPay({ links: null, error: d.error || "Payment links didn't load. Reload to try again." });
+        setPay({ links: d.links, error: d.error });
+        if (d.changed) load();
+      })
+      .catch(() => setPay({ links: null, error: "Payment links didn't load. Reload to try again." }));
   useEffect(() => {
     load();
+    loadLinks();
   }, []);
   if (!orders) return <Loader2 className="animate-spin text-ink/40" />;
   if (!orders.length) return <p className="text-sm text-ink/60">No orders yet. New quotes and sticker orders show up here as they come in.</p>;
@@ -656,6 +670,7 @@ function Admin({ statuses, account }) {
           </select>
         </label>
       </div>
+      {pay.error && <p className="mb-4 rounded-xl bg-flame-100 px-3 py-2 text-sm text-flame-600">{pay.error}</p>}
       {!shown.length && <p className="text-sm text-ink/60">No orders with that status right now.</p>}
       <ul className="space-y-3">
         {shown.map((o) => {
@@ -663,7 +678,7 @@ function Admin({ statuses, account }) {
           const emailable = e.status !== o.status && (e.status === "shipped" || e.status === "ready");
           return (
             <OrderCard key={o.id} order={o} edge onRemoveTimelapse={removeTimelapse}>
-              <p className="mt-1 text-xs text-ink/50">{o.email}</p>
+              <PayLink order={o} orders={orders} links={pay.links} account={account} onChange={() => (loadLinks(), load())} />
               <FullRequest order={o} account={account} />
               <div className="mt-3 grid gap-2 sm:grid-cols-[10rem_1fr_10rem_auto]">
                 <select value={e.status} onChange={set(o, "status")} className="field h-10 py-1" aria-label="Status">

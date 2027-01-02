@@ -10,6 +10,7 @@
 //   /api/auth/*, /api/account/*      -> cloudflare/accounts.js (customer accounts)
 //   /api/account/stats               -> cloudflare/stats.js (admin charts)
 //   /api/account/etransfers          -> cloudflare/etransfers.js (payments in Stats)
+//   /api/account/payment-links       -> cloudflare/payment-links.js (Stripe links for quotes)
 //   /api/unsubscribe                 -> cloudflare/unsubscribe.js (outreach emails)
 //   any other /api/...               -> the store backend on thomasverigin.ca,
 //                                       as vercel.json's catch-all rewrite does
@@ -37,6 +38,7 @@ import { adminStats } from "./stats.js";
 import { etransfers, receiveEmail } from "./etransfers.js";
 import { isShopMail, receiveShopEmail } from "./email-quotes.js";
 import { money } from "./money.js";
+import { paymentLinks } from "./payment-links.js";
 import { shop } from "./shop.js";
 import unsubscribe from "./unsubscribe.js";
 import quoteConfirm from "../api/quote-confirm.js";
@@ -58,7 +60,7 @@ const SECRET_ALIASES = { RESEND_API_KEY: "ReSend", STRIPE_PRODUCTION: "Stripe_Cl
 
 // On the real domain these routes take payments; without a live Stripe key
 // they'd quietly fall back to the test key, so they're turned off instead.
-const PAYMENT_ROUTES = new Set(["sticker-checkout", "sticker-confirm"]);
+const PAYMENT_ROUTES = new Set(["sticker-checkout", "sticker-confirm", "account/payment-links"]);
 const LIVE_KEY = /^(sk|rk)_live_/;
 
 // Routes that store files, file requests or send email without a payment:
@@ -80,6 +82,7 @@ const routes = {
   "account/stats": adminStats,
   "account/etransfers": etransfers,
   "account/money": money,
+  "account/payment-links": paymentLinks,
   "account/shop": shop,
   "quote-confirm": confirmQuote,
   "sticker-checkout": toNode(stickerCheckout),

@@ -105,6 +105,23 @@ Interac's "You've received..." emails become payments on `/account/` → Stats
 3. Gmail filter: from `notify@payments.interac.ca`, subject `You've received`
    → forward to that address. Leave "forward all mail" off.
 
+## Payment links for quotes
+
+On `/account/` → All orders, click a customer's name or **Payment link** on any
+of their requests (`src/account/PayLink.jsx`, `cloudflare/payment-links.js`).
+Tick the requests to bill, change any price, and it makes one Stripe link for
+the lot with PST on top. Nothing is emailed: copy the link, or open a draft in
+Gmail. Making a new link for a request turns its old one off.
+
+- **Paid**: Stripe is asked each time the page is opened. Requests on a paid link
+  that were still Received or Quote sent become Paid.
+- **PST**: the rate and your PST number are `salesTax` in `site.config.js`. It
+  starts ticked, except when everything ticked is mailed outside BC.
+- **Key**: a restricted Stripe key needs write access to Payment Links, Products,
+  Prices and Checkout Sessions, and read access to PaymentIntents.
+- **Testing**: on the workers.dev address links are made with the test key, are
+  marked as test links, and never change an order.
+
 ## Emailed quote requests
 
 New requests sent to hello@, inquiries@, orders@ or info@ show up in **All
