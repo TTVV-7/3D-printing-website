@@ -109,7 +109,18 @@ export function parse3mf(buffer, seen = {}) {
     if (!n) continue;
     const g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(n === out.length ? out : out.slice(0, n), 3));
+    // A colour given as a base material (as the /design editor writes them).
+    const top = models[item.path || rootPath]?.objects[item.objectid];
+    const hex = top?.hex ?? meshes.find(([o]) => o.hex)?.[0].hex ?? null;
+    if (hex) g.userData.hex = hex;
     geometries.push(g);
+  }
+  // Parts in different base material colours: a coloured file, like one
+  // painted in Bambu Studio. `seen.colours` lists them for the price.
+  const hexes = [...new Set(geometries.map((g) => g.userData.hex))];
+  if (hexes.length > 1 && hexes.every(Boolean)) {
+    seen.coloured = true;
+    seen.colours = hexes;
   }
   return geometries;
 }
@@ -143,7 +154,8 @@ function addGeometry(acc, geometry, matrix) {
 // Returns { measure, geometries, coloured }: measure is { volume (mm³), area (mm²),
 // size [x, y, z] (mm), triangles } assuming the file is in millimetres, and
 // geometries are the parsed meshes (transforms applied) for the 3D preview.
-// coloured is true for a 3MF saved in more than one colour.
+// coloured is true for a 3MF saved in more than one colour; colours lists them
+// ("#rrggbb") when the file names them as base materials, else null.
 // Throws if the file can't be read.
 export async function measureFile(file) {
   const buffer = await file.arrayBuffer();
@@ -184,7 +196,7 @@ export async function measureFile(file) {
     biggest,
     triangles: acc.triangles,
   };
-  return { measure, geometries, coloured: Boolean(seen.coloured) };
+  return { measure, geometries, coloured: Boolean(seen.coloured), colours: seen.colours ?? null };
 }
 
 // Applies a unit scale (25.4 for inches) to a measurement.
